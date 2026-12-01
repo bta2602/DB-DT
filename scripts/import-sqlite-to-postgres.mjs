@@ -39,9 +39,10 @@ const importedTables = [
   'school_demo_seeds',
   'studyhub_settings',
 ];
-const temporaryTables = ['auth_sessions', 'auth_limits'];
-// Earlier backups predate the academic extension and separate semester marks.
-const optionalTables = ['school_academic_seed_map', 'school_period_marks'];
+const requiredTemporaryTables = ['auth_sessions', 'auth_limits'];
+const temporaryTables = [...requiredTemporaryTables, 'auth_session_modes'];
+// Earlier backups predate these features. Personal profile links survive a transfer.
+const optionalTables = ['school_academic_seed_map', 'school_period_marks', 'auth_account_modes'];
 const allTables = [...importedTables, ...optionalTables, ...temporaryTables];
 const applicationViews = ['school_academic_lessons', 'school_academic_groups'];
 
@@ -123,7 +124,7 @@ export async function readSqliteSnapshot(filename) {
       .map((row) => row.name);
     if (
       names.some((name) => !allTables.includes(name)) ||
-      [...importedTables, ...temporaryTables].some((name) => !names.includes(name))
+      [...importedTables, ...requiredTemporaryTables].some((name) => !names.includes(name))
     ) {
       throw new ImportError('Состав таблиц исходной базы не соответствует текущей схеме StudyHUB.');
     }
@@ -163,10 +164,12 @@ export async function readSqliteSnapshot(filename) {
       throw new ImportError('Маркер архива занятий не соответствует исходной схеме.');
     }
     const skipped = Object.fromEntries(
-      temporaryTables.map((name) => [
-        name,
-        source.prepare(`SELECT count(*) AS count FROM ${identifier(name)}`).get().count,
-      ]),
+      temporaryTables
+        .filter((name) => names.includes(name))
+        .map((name) => [
+          name,
+          source.prepare(`SELECT count(*) AS count FROM ${identifier(name)}`).get().count,
+        ]),
     );
     source.exec('COMMIT;');
     return { tables, manifest: manifest(tables), skipped };
@@ -266,9 +269,7 @@ async function verifyTarget(db, snapshot) {
     if (
       Number((await db.prepare(`SELECT count(*) AS count FROM ${identifier(name)}`).get()).count)
     ) {
-      throw new ImportError(
-        'В целевой базе появились академические данные, отсутствующие в снимке.',
-      );
+      throw new ImportError('В целевой базе появились данные, отсутствующие в снимке.');
     }
   }
   const periodSource = snapshot.tables.school_period_marks;

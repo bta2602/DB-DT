@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { Bootstrap, Role, Session, User } from '@/lib/studyhub/api-contract';
+import type { AccountMode, Bootstrap, Session, User } from '@/lib/studyhub/api-contract';
 import { emptyData } from '@/lib/studyhub/client-utils';
 import { useI18n } from './preferences';
 
@@ -31,11 +31,13 @@ type StudyHubContextValue = {
   error: string;
   now: number;
   demoEnabled: boolean;
+  availableModes: AccountMode[];
+  accountEmail?: string;
   switchingRole: boolean;
   request: <T = unknown>(path: string, options?: RequestOptions) => Promise<T>;
   refresh: () => Promise<void>;
   reloadSession: () => Promise<Session>;
-  switchRole: (role: Role) => Promise<Session>;
+  switchRole: (role: AccountMode, source: 'account' | 'demo') => Promise<Session>;
   mutate: (method: string, path: string, body: unknown) => Promise<void>;
   notify: (message: string) => void;
   downloadFile: (id: string, name?: string) => Promise<void>;
@@ -67,10 +69,10 @@ export function StudyHubProvider({
     translator.current = t;
   }, [t]);
   const [now, setNow] = useState(initialNow);
-  const [user, setUser] = useState<User | null>(initialSession?.user || null);
+  const [session, setSession] = useState<Session | null>(initialSession);
+  const user = session?.user ?? null;
   const [data, setData] = useState<Bootstrap>(initialData);
   const [ready, setReady] = useState(Boolean(initialSession));
-  const [demoEnabled, setDemoEnabled] = useState(Boolean(initialSession?.demoEnabled));
   const [switchingRole, setSwitchingRole] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -123,7 +125,7 @@ export function StudyHubProvider({
       if (!response.ok) {
         if (response.status === 401) {
           loadEpoch.current++;
-          setUser(null);
+          setSession(null);
           setData(emptyData());
           token.current = '';
           // Get a guest token so the login form can be used after a session expires.
@@ -137,7 +139,7 @@ export function StudyHubProvider({
               if (recovery.ok) {
                 const session: Session = await recovery.json();
                 token.current = session.csrfToken;
-                setDemoEnabled(Boolean(session.demoEnabled));
+                if (!session.user) setSession(session);
               }
             } catch {
               setError('Не удалось обновить сессию. Нажмите «Повторить».');
@@ -158,7 +160,7 @@ export function StudyHubProvider({
       if (typeof result.csrfToken === 'string') token.current = result.csrfToken;
       if (path === '/api/auth/logout') {
         loadEpoch.current++;
-        setUser(null);
+        setSession(null);
         setData(emptyData());
       }
       return result as T;
@@ -177,16 +179,14 @@ export function StudyHubProvider({
         : emptyData();
       if (epoch !== loadEpoch.current) return session;
       // Replace the account and its records together after login or role switching.
-      setUser(session.user);
+      setSession(session);
       setData(next);
-      setDemoEnabled(Boolean(session.demoEnabled));
       setError('');
       return session;
     } catch (cause) {
       if (epoch === loadEpoch.current) {
-        setUser(session?.user || null);
+        setSession(session);
         setData(emptyData());
-        if (session) setDemoEnabled(Boolean(session.demoEnabled));
         setError(cause instanceof Error ? cause.message : 'Не удалось обновить данные.');
       }
       throw cause;
@@ -195,17 +195,24 @@ export function StudyHubProvider({
     }
   }, [request]);
 
-  // Saving a record only needs new data; the authenticated session stays the same.
   const refresh = useCallback(async () => {
     if (!user || roleSwitch.current) return;
+    // Another tab can change the active mode in this browser's session.
+    if (session?.availableModes?.length) {
+      await reloadSession();
+      return;
+    }
     const epoch = ++loadEpoch.current;
     try {
       const next = validateData(await request<Bootstrap>('/api/bootstrap'));
       if (epoch !== loadEpoch.current) return;
       setData(next);
-      setUser((current) =>
-        current ? next.users.find((item) => item.id === current.id) || current : null,
-      );
+      setSession((current) => {
+        if (!current?.user) return current;
+        const userId = current.user.id;
+        const updated = next.users.find((item) => item.id === userId);
+        return updated ? { ...current, user: updated } : current;
+      });
       setError('');
     } catch (cause) {
       if (epoch === loadEpoch.current) {
@@ -213,7 +220,7 @@ export function StudyHubProvider({
       }
       throw cause;
     }
-  }, [request, user]);
+  }, [request, user, session?.availableModes, reloadSession]);
 
   useEffect(() => {
     if (!initialSession && !startup.current) {
@@ -224,13 +231,14 @@ export function StudyHubProvider({
   }, [initialSession, reloadSession]);
 
   const switchRole = useCallback(
-    async (role: Role) => {
+    async (role: AccountMode, source: 'account' | 'demo') => {
       if (roleSwitch.current) throw new ApiError('Дождитесь переключения роли.');
       roleSwitch.current = true;
       setSwitchingRole(true);
       loadEpoch.current++;
       try {
-        await request('/api/auth/demo', { method: 'POST', body: { role } });
+        const path = source === 'account' ? '/api/auth/mode' : '/api/auth/demo';
+        await request(path, { method: 'POST', body: { role } });
         return await reloadSession();
       } finally {
         roleSwitch.current = false;
@@ -304,7 +312,9 @@ export function StudyHubProvider({
         ready,
         error: t(error),
         now,
-        demoEnabled,
+        demoEnabled: Boolean(session?.demoEnabled),
+        availableModes: session?.availableModes ?? [],
+        accountEmail: session?.accountEmail,
         switchingRole,
         request,
         refresh,

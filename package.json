@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "admin:create": "node --env-file-if-exists=.env.local scripts/create-admin.mjs",
+    "account:modes": "node --env-file-if-exists=.env.local scripts/provision-account-modes.mjs",
     "demo:seed": "node --env-file-if-exists=.env.local scripts/seed-demo.mjs",
     "demo:setup": "node scripts/setup-demo.mjs",
     "db:import": "node --env-file-if-exists=.env.local scripts/import-sqlite-to-postgres.mjs",

@@ -50,6 +50,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const initialSession = stored
     ? ({
         user: stored.user,
+        availableModes: stored.availableModes,
+        accountEmail: stored.accountEmail,
         csrfToken: stored.csrfToken,
         demoEnabled: await isDemoEnabled(),
       } as Session)

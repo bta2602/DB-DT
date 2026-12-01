@@ -44,14 +44,14 @@ async function run(args, extraEnvironment = {}) {
   if (code !== 0) throw new Error(`Test command failed: ${args[0]} (exit ${code})`);
 }
 
-async function startServer(demoMode = 'true') {
+async function startServer(demoMode = 'true', dataDirectory = directory) {
   serverOutput = '';
   server = spawn(
     process.execPath,
     [nextBin, 'start', '--hostname', '127.0.0.1', '--port', String(port)],
     {
       cwd: root,
-      env: { ...environment, STUDYHUB_DEMO_MODE: demoMode },
+      env: { ...environment, STUDYHUB_DEMO_MODE: demoMode, STUDYHUB_DATA_DIR: dataDirectory },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     },
@@ -141,11 +141,15 @@ try {
   );
 
   await stopServer();
-  await startServer('false');
+  const personalDirectory = join(directory, 'personal-accounts');
+  await startServer('false', personalDirectory);
   const normal = new TestClient(baseUrl);
   assert.equal((await normal.session()).demoEnabled, false);
   await normal.call('/api/auth/demo', { method: 'POST', body: { role: 'admin' } }, [403, 404]);
-  console.log('PASS: role switching is unavailable when demo mode is disabled.');
+  await run(['--test', 'tests/account-modes-api.test.mjs'], {
+    STUDYHUB_DEMO_MODE: 'false',
+    STUDYHUB_DATA_DIR: personalDirectory,
+  });
   passed = true;
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

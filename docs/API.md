@@ -20,6 +20,8 @@ PostgreSQL в Neon. При пустом значении сервер испол
 ```
 
 После входа `user` содержит id, имя, почту, роль, группу и версию записи.
+У личного аккаунта с тремя режимами `user` описывает активный учебный профиль.
+Поле `accountEmail` содержит общий логин, а `availableModes` перечисляет доступные кабинеты.
 Пароль, его хеш и идентификатор cookie в JSON не передаются.
 
 Все изменяющие запросы отправляют cookie сессии, заголовок
@@ -32,6 +34,7 @@ Content-Type с границей multipart выставляет браузер.
 | POST /api/auth/register | `familyName, givenName, patronymic?, email, password, passwordConfirmation` |
 | POST /api/auth/login    | `email, password`                                                           |
 | POST /api/auth/logout   | Пустой объект                                                               |
+| POST /api/auth/mode     | `role` из `availableModes`. Возвращает новый CSRF-токен и cookie сессии.    |
 | POST /api/auth/demo     | `role: student / teacher / admin`; только в деморежиме                      |
 | GET /api/bootstrap      | Все доступные этой роли учебные массивы                                     |
 | PATCH /api/profile      | `familyName, givenName, patronymic?, version`                               |

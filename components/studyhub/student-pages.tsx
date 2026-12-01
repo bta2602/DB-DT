@@ -759,7 +759,7 @@ export function SubjectsPage() {
 
 function ProfileForm({ user }: { user: User }) {
   const { t } = useI18n();
-  const { data, mutate, notify } = useStudyHub();
+  const { data, mutate, notify, accountEmail } = useStudyHub();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [nameErrors, setNameErrors] = useState<Record<string, string>>({});
@@ -784,7 +784,7 @@ function ProfileForm({ user }: { user: User }) {
     <form onSubmit={submit} className="card card-pad profile-form" aria-busy={busy}>
       <UserNameFields user={user} errors={nameErrors} disabled={busy} />
       <Field label={t('Электронная почта')}>
-        <input type="email" value={user.email} disabled />
+        <input type="email" value={accountEmail ?? user.email} disabled />
       </Field>
       <p className="muted">
         {t(roles[user.role])}

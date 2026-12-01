@@ -23,6 +23,7 @@ import {
   saveSubmission,
   isDemoEnabled,
   signInDemo,
+  switchAccountMode,
   runAuthRequest,
   saveMaterial,
   deleteMaterial,
@@ -211,6 +212,8 @@ export function getSession(request: NextRequest) {
       user: session.user,
       csrfToken: session.csrfToken,
       demoEnabled: await isDemoEnabled(),
+      availableModes: existing?.availableModes,
+      accountEmail: existing?.accountEmail,
     });
     return existing ? response : writeCookie(response, request, session.token, session.expiresAt);
   });
@@ -225,6 +228,20 @@ export function demoLogin(request: NextRequest) {
     const session = await signInDemo(input.role, previous.token);
     return writeCookie(
       json({ ok: true, csrfToken: session.csrfToken, demoEnabled: true }),
+      request,
+      session.token,
+      session.expiresAt,
+    );
+  });
+}
+
+export function changeAccountMode(request: NextRequest) {
+  return execute(request, async () => {
+    const previous = await mutationSession(request, true);
+    const input = await body(request, ['role']);
+    const session = await switchAccountMode(input.role, previous.token);
+    return writeCookie(
+      json({ ok: true, csrfToken: session.csrfToken }),
       request,
       session.token,
       session.expiresAt,

@@ -3,6 +3,19 @@
 
 export const authUserRoleCheck = "CHECK (role IN ('student','teacher','admin','dean'))";
 
+export const accountModesSchema = `
+  CREATE TABLE IF NOT EXISTS auth_account_modes (
+    account_id TEXT PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
+    student_id TEXT NOT NULL UNIQUE REFERENCES auth_users(id) ON DELETE CASCADE,
+    teacher_id TEXT NOT NULL UNIQUE REFERENCES auth_users(id) ON DELETE CASCADE,
+    CHECK (account_id <> student_id AND account_id <> teacher_id AND student_id <> teacher_id)
+  );
+  CREATE TABLE IF NOT EXISTS auth_session_modes (
+    token_hash TEXT PRIMARY KEY REFERENCES auth_sessions(token_hash) ON DELETE CASCADE,
+    profile_id TEXT NOT NULL REFERENCES auth_users(id)
+  );
+`;
+
 export const authSchema = `
     PRAGMA busy_timeout = 5000;
     PRAGMA foreign_keys = ON;
@@ -27,6 +40,7 @@ export const authSchema = `
       expires_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS auth_sessions_expiry ON auth_sessions(expires_at);
+    ${accountModesSchema}
     CREATE TABLE IF NOT EXISTS auth_limits (
       bucket TEXT PRIMARY KEY,
       attempts INTEGER NOT NULL,

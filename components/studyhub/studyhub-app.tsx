@@ -7,7 +7,7 @@ import { formatDate, dateKey, homeSection, initials, roles } from '@/lib/studyhu
 import type { Role } from '@/lib/studyhub/api-contract';
 import { useStudyHub } from './context';
 import { AuthPage } from './auth-page';
-import { DemoRoleControl } from './demo-role-control';
+import { RoleControl } from './role-control';
 import { Brand, EmptyState, Icon, Modal } from './shared';
 import { useI18n } from './preferences';
 import { PreferenceControls } from './preference-controls';
@@ -60,8 +60,19 @@ export function StudyHubApp({
   children?: ReactNode;
 }) {
   const { t, locale } = useI18n();
-  const { user, data, ready, error, now, request, reloadSession, refresh, notify, switchingRole } =
-    useStudyHub();
+  const {
+    user,
+    data,
+    ready,
+    error,
+    now,
+    request,
+    reloadSession,
+    refresh,
+    notify,
+    switchingRole,
+    accountEmail,
+  } = useStudyHub();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -305,7 +316,7 @@ export function StudyHubApp({
             <div>
               <h3>{user.name}</h3>
               <p className="account-role">{t(roles[user.role])}</p>
-              <p className="account-email">{user.email}</p>
+              <p className="account-email">{accountEmail ?? user.email}</p>
             </div>
           </div>
           <Link
@@ -320,7 +331,7 @@ export function StudyHubApp({
             <Icon name="users" className="sm" />
             {t('Открыть профиль')}
           </Link>
-          <DemoRoleControl inAccount disabled={busy} onSelected={() => setAccountOpen(false)} />
+          <RoleControl inAccount disabled={busy} onSelected={() => setAccountOpen(false)} />
           <div className="account-actions">
             <button
               type="button"

@@ -5,6 +5,7 @@ import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import {
+  accountModesSchema,
   authSchema,
   schoolSchema,
   learningSchema,
@@ -241,6 +242,38 @@ test('Supabase import rejects unrelated public relations before DDL or privilege
     target.sqlite.prepare("SELECT count(*) AS count FROM sqlite_master WHERE type='table'").get()
       .count,
     0,
+  );
+});
+
+test('Supabase import preserves personal profile links and discards active sessions and modes', async (t) => {
+  const filename = await sourceFixture(t, false);
+  const source = new DatabaseSync(filename);
+  try {
+    source.exec(accountModesSchema);
+    source.exec(`
+      INSERT INTO auth_users(id,email,name,password_hash,role,created_at)
+        VALUES ('owner','owner@example.test','Owner','retained-hash','admin',1);
+      INSERT INTO auth_account_modes(account_id,student_id,teacher_id) VALUES ('owner','student','teacher');
+      INSERT INTO auth_sessions(token_hash,user_id,csrf_token,expires_at) VALUES ('session','owner','csrf',1);
+      INSERT INTO auth_session_modes(token_hash,profile_id) VALUES ('session','teacher');
+    `);
+  } finally {
+    source.close();
+  }
+  const snapshot = await readSqliteSnapshot(filename);
+  const target = recordingTarget(t);
+  const result = await importSqliteSnapshot(target.adapter, snapshot, { supabase: true });
+  assert.equal(result.counts.auth_account_modes, 1);
+  assert.equal(result.skipped.auth_session_modes, 1);
+  assert.equal(result.counts.auth_session_modes, 0);
+  assert.equal(result.counts.auth_sessions, 0);
+  assert.deepEqual(
+    {
+      ...target.sqlite
+        .prepare('SELECT account_id,student_id,teacher_id FROM auth_account_modes')
+        .get(),
+    },
+    { account_id: 'owner', student_id: 'student', teacher_id: 'teacher' },
   );
 });
 

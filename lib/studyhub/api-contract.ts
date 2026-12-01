@@ -6,6 +6,7 @@
 export type Id = string;
 
 export type Role = 'student' | 'teacher' | 'dean' | 'admin';
+export type AccountMode = 'student' | 'teacher' | 'admin';
 export type LessonKind = 'lecture' | 'practice' | 'srsp';
 export type LessonSlotId = `p${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12}`;
 export type TeachingLanguage = 'kk' | 'ru';
@@ -213,6 +214,8 @@ export type Session = {
   user: User | null;
   csrfToken: string;
   demoEnabled: boolean;
+  availableModes?: AccountMode[];
+  accountEmail?: string;
 };
 
 export type MutationResult = {
@@ -232,7 +235,8 @@ export type LoginInput = {
   password: string;
 };
 
-export type DemoLoginInput = { role: Exclude<Role, 'dean'> };
+export type RoleSelectionInput = { role: AccountMode };
+export type DemoLoginInput = RoleSelectionInput;
 export type AnnouncementInput = Pick<Announcement, 'title' | 'body'>;
 
 /** Самостоятельная регистрация создаёт только студента без назначенной группы. */
@@ -358,6 +362,13 @@ export const endpoints = {
     method: 'POST',
     path: '/api/auth/demo',
     request: 'DemoLoginInput',
+    response: 'MutationResult',
+  },
+
+  switchAccountMode: {
+    method: 'POST',
+    path: '/api/auth/mode',
+    request: 'RoleSelectionInput',
     response: 'MutationResult',
   },
 

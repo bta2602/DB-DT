@@ -324,6 +324,22 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       assert.ok(
         (await student.bootstrap()).periodMarks.every((row) => row.studentId === studentUser.id),
       );
+
+      let version = (await find(teacher)).version;
+      for (const [examScore, finalGrade] of [
+        [70, 79],
+        [90, 87],
+        [0, 51],
+        [null, null],
+      ]) {
+        await put(teacher, { ...value, r1: 80, r2: 90, examScore, version });
+        version += 1;
+        const teacherResult = await find(teacher);
+        assert.deepEqual(await find(student), teacherResult);
+        assert.equal(teacherResult.examScore, examScore);
+        assert.equal(teacherResult.finalGrade, finalGrade);
+        assert.equal(teacherResult.version, version);
+      }
     },
   );
 
@@ -677,6 +693,11 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     assert.equal(assignment.teacherId, teacherUser.id);
     assert.equal(assignment.lessonId, lesson.id);
     assert.equal(assignment.type, 'practice');
+    assert.ok(
+      !(await teacher.bootstrap()).submissions.some(
+        (row) => row.assignmentId === assignment.id && row.studentId === studentUser.id,
+      ),
+    );
   });
 
   await t.test('File upload checks formats and stores actual SQL contents', async () => {
@@ -717,6 +738,7 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     });
     work = (await teacher.bootstrap()).submissions.find((row) => row.id === submission.id);
     assert.notEqual(work.file.id, oldFileId);
+    assert.equal(work.status, 'submitted');
     await student.call(`/api/files/${oldFileId}`, {}, [403, 404]);
     await student.call(
       path,

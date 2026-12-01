@@ -268,5 +268,81 @@ test(
         );
       },
     );
+
+    await t.test('A dean creates first-semester lessons without gaining admin access', async () => {
+      const dean = new TestClient(baseUrl);
+      const deanEmail = `dean-${tag}@example.test`;
+      await admin.call('/api/users', {
+        method: 'POST',
+        body: { name: `Декан ${tag}`, email: deanEmail, password, role: 'dean', groupId: null },
+      });
+      assert.equal((await dean.login(deanEmail, password)).user.role, 'dean');
+      const schedule = await dean.bootstrap();
+      assert.ok(schedule.groups.some((group) => group.id === common.groupId));
+      assert.ok(schedule.subjects.some((subject) => subject.id === common.subjectId));
+      assert.ok(schedule.rooms.some((room) => room.id === common.roomId));
+      assert.equal(schedule.users.find((user) => user.id === common.teacherId)?.email, '');
+      assert.ok(!schedule.users.some((user) => user.id === studentUser.id));
+      for (const key of ['assignments', 'submissions', 'grades', 'attendance', 'periodMarks']) {
+        assert.deepEqual(schedule[key], [], `Dean directory exposed ${key}`);
+      }
+
+      const academicYear = lessonPeriod(campusDate()).academicYear + 1;
+      const firstTerm = { ...common, date: `${academicYear}-12-31`, note: `dean-${tag}` };
+      const secondTerm = { ...common, date: `${academicYear + 1}-01-01`, note: `admin-${tag}` };
+      for (const { date } of [firstTerm, secondTerm]) {
+        await config('group-subjects', {
+          groupId: common.groupId,
+          ...lessonPeriod(date),
+          subjectIds: [common.subjectId],
+        });
+      }
+      const create = (client, body, status = 200) =>
+        client.call('/api/lessons', { method: 'POST', body }, status);
+      await guest.call('/api/auth/demo', { method: 'POST', body: { role: 'dean' } }, 422);
+      await create(guest, firstTerm, 401);
+      await create(teacher, firstTerm, 403);
+      await create(student, firstTerm, 403);
+      await create(dean, { ...firstTerm, teacherId: users[1].id }, 422);
+      await dean.call(
+        `/api/rooms/availability?date=${firstTerm.date}&slotId=${firstTerm.slotId}&groupId=${firstTerm.groupId}`,
+      );
+      await create(dean, firstTerm);
+      await create(dean, firstTerm, 409);
+
+      const inTeacherJournal = (await teacher.bootstrap()).lessons.find(
+        (lesson) => lesson.note === firstTerm.note,
+      );
+      assert.ok(inTeacherJournal, 'The new lesson must be available to the teacher journal');
+      assert.equal(inTeacherJournal.groupId, common.groupId);
+      assert.equal(inTeacherJournal.subjectId, common.subjectId);
+      assert.equal(inTeacherJournal.date, firstTerm.date);
+
+      const { data: denied } = await create(dean, secondTerm, 403);
+      assert.equal(denied.error.code, 'DEAN_FIRST_SEMESTER_ONLY');
+      await create(admin, secondTerm);
+      const secondPractice = (await admin.bootstrap()).lessons.find(
+        (lesson) => lesson.note === secondTerm.note,
+      );
+      const linked = {
+        kind: 'srsp',
+        groupId: common.groupId,
+        subjectId: common.subjectId,
+        teacherId: common.teacherId,
+        note: `dean-srsp-${tag}`,
+      };
+      await create(dean, { ...linked, practiceId: secondPractice.id }, 403);
+      await create(dean, { ...linked, practiceId: inTeacherJournal.id });
+      assert.ok(
+        (await teacher.bootstrap()).lessons.some(
+          (lesson) => lesson.note === linked.note && lesson.date === firstTerm.date,
+        ),
+      );
+
+      const path = `/api/lessons/${inTeacherJournal.id}`;
+      await dean.call(path, { method: 'PATCH', body: { version: inTeacherJournal.version } }, 403);
+      await dean.call(path, { method: 'DELETE', body: { version: inTeacherJournal.version } }, 403);
+      await dean.call('/api/users', { method: 'POST', body: {} }, 403);
+    });
   },
 );

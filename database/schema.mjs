@@ -1,6 +1,8 @@
 // Рабочая схема SQLite. CREATE IF NOT EXISTS сохраняет существующие записи.
 // Пароли, сессии и учебные данные находятся в одной серверной базе.
 
+export const authUserRoleCheck = "CHECK (role IN ('student','teacher','admin','dean'))";
+
 export const authSchema = `
     PRAGMA busy_timeout = 5000;
     PRAGMA foreign_keys = ON;
@@ -13,7 +15,7 @@ export const authSchema = `
       given_name TEXT,
       patronymic TEXT,
       password_hash TEXT NOT NULL,
-      role TEXT NOT NULL CHECK (role IN ('student','teacher','admin')),
+      role TEXT NOT NULL ${authUserRoleCheck},
       version INTEGER NOT NULL DEFAULT 1,
       is_demo INTEGER NOT NULL DEFAULT 0 CHECK(is_demo IN (0,1)),
       created_at INTEGER NOT NULL

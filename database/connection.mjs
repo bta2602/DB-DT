@@ -8,6 +8,7 @@ import { migrateSqliteEveningSlots } from './migrations/evening-slots.mjs';
 import { migrateSqliteLessonArchive } from './migrations/lesson-archive.mjs';
 import { migrateSqliteUserNames } from './migrations/user-names.mjs';
 import { migrateSqlitePeriodMarks } from './migrations/period-marks.mjs';
+import { migrateSqliteDeanRole } from './migrations/dean-role.mjs';
 
 // Academic data upgrades require explicit maintenance commands.
 export { migrateSqliteAcademic, migratePostgresAcademic } from './migrations/academic-data.mjs';
@@ -212,6 +213,7 @@ async function connect(key) {
   migrateSqliteLessonArchive(sqlite);
   migrateSqliteUserNames(sqlite);
   migrateSqlitePeriodMarks(sqlite);
+  migrateSqliteDeanRole(sqlite);
   chmodSync(filename, 0o600);
   const queue = serialQueue();
   const query = (sql, args) => {

@@ -11,6 +11,10 @@ import {
   periodMarksSchema,
 } from '../database/schema.mjs';
 import { postgresSchema } from '../database/connection.mjs';
+import {
+  migrateSqliteDeanRole,
+  postgresDeanRoleUpgrade,
+} from '../database/migrations/dean-role.mjs';
 import { periodExamScoreUpgrade } from '../database/migrations/period-marks.mjs';
 import { migrateSqliteAcademic as migrateBackendAcademic } from '../database/migrations/academic-rules.mjs';
 import {
@@ -104,6 +108,8 @@ function recordingTarget(
         if (legacyPeriodMarks && !initialized)
           sqlite.exec('ALTER TABLE school_period_marks DROP COLUMN exam_score');
         initialized = true;
+      } else if (sql === postgresDeanRoleUpgrade) {
+        events.push('upgrade-dean-role');
       } else if (sql === periodExamScoreUpgrade) {
         if (
           !sqlite
@@ -199,11 +205,18 @@ test('Importer copies academic rows before installing their rules, and repeats w
   const result = await importSqliteSnapshot(target.adapter, snapshot);
   assert.equal(result.imported, true);
   assert.equal(result.counts.school_academic_seed_map, 1);
-  assert.deepEqual(target.events, ['begin', 'extend-empty-target', 'install', 'commit']);
+  assert.deepEqual(target.events, [
+    'begin',
+    'upgrade-dean-role',
+    'extend-empty-target',
+    'install',
+    'commit',
+  ]);
   const repeated = await importSqliteSnapshot(target.adapter, snapshot);
   assert.equal(repeated.imported, false);
   assert.deepEqual(target.events, [
     'begin',
+    'upgrade-dean-role',
     'extend-empty-target',
     'install',
     'commit',
@@ -229,6 +242,27 @@ test('Supabase import rejects unrelated public relations before DDL or privilege
       .count,
     0,
   );
+});
+
+test('A migrated SQLite snapshot imports the dean role', async (t) => {
+  const filename = await sourceFixture(t, false);
+  const source = new DatabaseSync(filename);
+  try {
+    migrateSqliteDeanRole(source);
+    source.exec(`INSERT INTO auth_users(id,email,name,password_hash,role,created_at)
+      VALUES ('dean','dean@example.test','Dean','retained-hash','dean',1)`);
+  } finally {
+    source.close();
+  }
+  const snapshot = await readSqliteSnapshot(filename);
+  const target = recordingTarget(t);
+  const result = await importSqliteSnapshot(target.adapter, snapshot, { supabase: true });
+  assert.equal(result.imported, true);
+  assert.equal(
+    target.sqlite.prepare("SELECT role FROM auth_users WHERE id='dean'").get().role,
+    'dean',
+  );
+  assert.ok(target.events.includes('upgrade-dean-role'));
 });
 
 test('Repeated Supabase import rejects newly added unrelated relations without changing its snapshot', async (t) => {
@@ -321,7 +355,13 @@ test('Importer rolls back copied rows and markers if academic object installatio
   const snapshot = await readSqliteSnapshot(await sourceFixture(t));
   const target = recordingTarget(t, { failInstallation: true });
   await assert.rejects(importSqliteSnapshot(target.adapter, snapshot), /Installation failed/);
-  assert.deepEqual(target.events, ['begin', 'extend-empty-target', 'install', 'rollback']);
+  assert.deepEqual(target.events, [
+    'begin',
+    'upgrade-dean-role',
+    'extend-empty-target',
+    'install',
+    'rollback',
+  ]);
   assert.equal(target.sqlite.prepare('SELECT count(*) AS count FROM auth_users').get().count, 0);
   assert.equal(
     target.sqlite.prepare('SELECT count(*) AS count FROM school_lessons').get().count,
@@ -344,7 +384,7 @@ test('Backend-only snapshots remain supported without installing data-extension 
   assert.equal(snapshot.tables.school_academic_seed_map, undefined);
   const target = recordingTarget(t);
   assert.equal((await importSqliteSnapshot(target.adapter, snapshot)).imported, true);
-  assert.deepEqual(target.events, ['begin', 'extend-empty-target', 'commit']);
+  assert.deepEqual(target.events, ['begin', 'upgrade-dean-role', 'extend-empty-target', 'commit']);
   assert.equal((await importSqliteSnapshot(target.adapter, snapshot)).imported, false);
   assert.equal(target.sqlite.prepare('SELECT count(*) AS count FROM school_groups').get().count, 2);
 });

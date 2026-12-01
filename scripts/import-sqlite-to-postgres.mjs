@@ -4,6 +4,7 @@ import { isAbsolute, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { closeDatabase, getDatabase, postgresSchema } from '../database/connection.mjs';
+import { postgresDeanRoleUpgrade } from '../database/migrations/dean-role.mjs';
 import { academicSeedMapSchema } from '../database/schema.mjs';
 import { periodExamScoreUpgrade } from '../database/migrations/period-marks.mjs';
 import {
@@ -346,6 +347,7 @@ export async function importSqliteSnapshot(db, snapshot, { supabase = false } = 
     if (Object.values(initialCounts).some((count) => count !== 0)) {
       throw new ImportError('Целевая база не пуста; перенос без точного маркера запрещён.');
     }
+    await tx.exec(postgresDeanRoleUpgrade);
     // A previously initialized but empty backend schema may predate the data extension.
     // Add its nullable lesson fields only after verifying that this target is empty.
     await tx.exec(`

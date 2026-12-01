@@ -581,6 +581,8 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   Проверено: ['Тексерілді', 'Reviewed'],
   'На доработке': ['Түзетуге қайтарылды', 'Needs revision'],
   'Не сдано': ['Тапсырылмаған', 'Not submitted'],
+  'Сдано, ожидает проверки': ['Тапсырылды, тексеруді күтуде', 'Submitted, awaiting review'],
+  'Сдано и проверено': ['Тапсырылды және тексерілді', 'Submitted and reviewed'],
   'Не удалось сохранить изменения. Повторите попытку.': [
     'Өзгерістерді сақтау мүмкін болмады. Қайталаңыз.',
     'Could not save changes. Please try again.',

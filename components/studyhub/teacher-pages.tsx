@@ -52,7 +52,13 @@ import { SearchSelect } from './search-select';
 import { lessonToolsLabels } from '@/lib/studyhub/lesson-tools-labels';
 import { nextSort, sortRows, type SortState } from '@/lib/studyhub/table-sort';
 import { SortHeading } from './sort-heading';
-import { PeriodJournal } from './period-marks';
+import {
+  journalPeriodOf,
+  journalPeriods,
+  periodKey,
+  periodLabel,
+  PeriodJournal,
+} from './period-marks';
 import { reviewedJournalTarget, reviewJournalHref } from '@/lib/studyhub/review-journal';
 import { assessmentKind, recognizedAssessmentKind } from '@/lib/studyhub/assessment-kind.mjs';
 import {
@@ -71,6 +77,11 @@ const workLabels = {
   missing: 'Не сдано',
 };
 type WorkStatus = keyof typeof workLabels;
+const journalWorkLabels = {
+  ...workLabels,
+  submitted: 'Сдано, ожидает проверки',
+  reviewed: 'Сдано и проверено',
+};
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Не удалось сохранить изменения. Повторите попытку.';
@@ -691,6 +702,8 @@ function JournalContent({
   const [sort, setSort] = useState<SortState>({ key: 'name', direction: 'asc' });
   const [mode, setMode] = useState<JournalMode | 'period'>('all');
   const [infoKey, setInfoKey] = useState<string | null>(null);
+  const [periodSelection, setPeriodSelection] = useState('');
+  const [reviewWorkId, setReviewWorkId] = useState<string | null>(null);
   const modeLabels = journalModeLabels[locale];
   const ui = lessonToolsLabels[locale];
   useEffect(() => {
@@ -734,19 +747,34 @@ function JournalContent({
   );
   const inSubject = (item: { groupId: string; subjectId: string }) =>
     item.groupId === groupId && item.subjectId === subjectId;
+  const currentPeriod = journalPeriodOf(now);
+  const periods = journalPeriods(data, currentPeriod, groupId, subjectId);
+  const linkedDate =
+    linkedRecord?.assignment.dueAt || (requestedLesson && lessonDay(requestedLesson));
+  const linkedPeriod = fromLink && linkedDate ? journalPeriodOf(linkedDate) : currentPeriod;
+  const period = periods.get(periodSelection) ?? linkedPeriod;
+  const selectedPeriod = periodKey(period);
+  const showFinal = mode === 'all';
   const columns = journalColumns(
     scope.historyLessons.filter(inSubject),
     scope.assignments.filter(inSubject),
     data.grades,
     mode === 'period' ? 'all' : mode,
-  ).map((column) => {
-    const category = academicTypeLabel(column.category, locale);
-    return {
-      ...column,
-      categoryLabel: category,
-      label: column.title ? `${category} · ${column.title}` : category,
-    };
-  });
+  )
+    .filter((column) => !showFinal || periodKey(journalPeriodOf(column.date)) === selectedPeriod)
+    .map((column) => {
+      const category = academicTypeLabel(column.category, locale);
+      return {
+        ...column,
+        categoryLabel: category,
+        label: column.title ? `${category} · ${column.title}` : category,
+      };
+    });
+  const marks = new Map(
+    data.periodMarks
+      .filter((item) => inSubject(item) && periodKey(item) === selectedPeriod)
+      .map((item) => [item.studentId, item]),
+  );
   const infoColumn = infoKey
     ? columns.find((column) => column.kind + ':' + column.id === infoKey)
     : undefined;
@@ -771,6 +799,7 @@ function JournalContent({
     sort,
     (student, key) => {
       if (key === 'name') return journalStudentName(student);
+      if (key === 'examScore' || key === 'finalGrade') return marks.get(student.id)?.[key] ?? null;
       if (key === 'average') return average(columns.map((column) => scoreFor(column, student.id)));
       const column = columns.find((item) => item.kind + ':' + item.id === key);
       return column ? scoreFor(column, student.id) : null;
@@ -787,6 +816,7 @@ function JournalContent({
     const rows: (string | number | null)[][] = [
       [t('Группа'), title(data.groups, groupId)],
       [t('Предмет'), title(data.subjects, subjectId)],
+      ...(showFinal ? [[t('Семестр'), periodLabel(period, t('Семестр'))]] : []),
       [
         t('Студент'),
         ...columns.map((column) => {
@@ -794,11 +824,12 @@ function JournalContent({
           return `${journalDate(column.date)}${time} · ${column.label}`;
         }),
         t('Средний балл'),
+        ...(showFinal ? [t('Экзамен'), t('Итог')] : []),
       ],
     ];
 
     for (const student of visibleStudents) {
-      const marks = columns.map((column) =>
+      const scores = columns.map((column) =>
         column.kind === 'lesson'
           ? t(String(gradeLabel(grades.get(`${column.id}:${student.id}`))))
           : (scoreFor(column, student.id) ?? '—'),
@@ -808,12 +839,15 @@ function JournalContent({
 
       rows.push([
         journalStudentName(student),
-        ...marks,
+        ...scores,
         mean === null
           ? '—'
           : new Intl.NumberFormat(locale, {
               maximumFractionDigits: 1,
             }).format(mean),
+        ...(showFinal
+          ? [marks.get(student.id)?.examScore ?? null, marks.get(student.id)?.finalGrade ?? null]
+          : []),
       ]);
     }
 
@@ -822,6 +856,9 @@ function JournalContent({
 
   const editingLesson = scope.lessons.find((lesson) => lesson.id === editing?.lessonId);
   const editingStudent = students.find((student) => student.id === editing?.studentId);
+  const reviewing = reviewWorkId
+    ? scope.records.find((record) => record.work?.id === reviewWorkId)
+    : undefined;
   return (
     <>
       <PageHeading
@@ -832,7 +869,7 @@ function JournalContent({
             <button
               type="button"
               className="button"
-              disabled={!columns.length || !visibleStudents.length}
+              disabled={(!columns.length && !showFinal) || !visibleStudents.length}
               onClick={exportJournal}
             >
               {exportLabel}
@@ -907,6 +944,25 @@ function JournalContent({
               placeholder={t('Предмет')}
               onChange={(value) => updateFilters({ subjectId: value })}
             />
+            {(showFinal || mode === 'period') && (
+              <Field label={t('Семестр')}>
+                <select
+                  value={selectedPeriod}
+                  onChange={(event) => {
+                    setPeriodSelection(event.target.value);
+                    setSort({ key: 'name', direction: 'asc' });
+                  }}
+                >
+                  {[...periods]
+                    .sort(([a], [b]) => b.localeCompare(a))
+                    .map(([key, item]) => (
+                      <option key={key} value={key}>
+                        {periodLabel(item, t('Семестр'))}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+            )}
             <Field label={t('Поиск студента')}>
               <input
                 type="search"
@@ -918,12 +974,13 @@ function JournalContent({
           </TeacherFilterPanel>
           {mode === 'period' ? (
             <PeriodJournal
-              key={groupId + ':' + subjectId}
+              key={groupId + ':' + subjectId + ':' + selectedPeriod}
               groupId={groupId}
               subjectId={subjectId}
               students={visibleStudents}
+              period={period}
             />
-          ) : !columns.length ? (
+          ) : !columns.length && !showFinal ? (
             <EmptyState
               title={t('Нет занятий или заданий')}
               description={t('Они появятся после добавления в расписание или создания задания.')}
@@ -998,6 +1055,22 @@ function JournalContent({
                         sort={sort}
                         onSort={(key) => setSort(nextSort(sort, key))}
                       />
+                      {showFinal && (
+                        <>
+                          <SortHeading
+                            label={t('Экзамен')}
+                            column="examScore"
+                            sort={sort}
+                            onSort={(key) => setSort(nextSort(sort, key))}
+                          />
+                          <SortHeading
+                            label={t('Итог')}
+                            column="finalGrade"
+                            sort={sort}
+                            onSort={(key) => setSort(nextSort(sort, key))}
+                          />
+                        </>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -1012,6 +1085,7 @@ function JournalContent({
                             const record = grades.get(`${column.id}:${student.id}`);
                             const work = works.get(`${column.id}:${student.id}`);
                             const score = scoreFor(column, student.id);
+                            const workStatus = t(journalWorkLabels[work?.status ?? 'missing']);
                             return (
                               <td
                                 key={`${column.kind}-${column.id}`}
@@ -1040,18 +1114,27 @@ function JournalContent({
                               >
                                 {column.kind === 'assignment' ? (
                                   work ? (
-                                    <Link
-                                      className={`grade-cell ${score == null ? 'blank' : score < 50 ? 'low' : ''}`}
-                                      href={`/review?work=${encoded(work.id)}`}
-                                      aria-label={t('Работа: {name}, {title}', {
-                                        name: journalStudentName(student),
-                                        title: column.label,
-                                      })}
+                                    <button
+                                      type="button"
+                                      className={`grade-cell journal-work-cell ${score == null ? 'blank' : score < 50 ? 'low' : ''}`}
+                                      aria-haspopup="dialog"
+                                      aria-label={[
+                                        t('Работа: {name}, {title}', {
+                                          name: journalStudentName(student),
+                                          title: column.label,
+                                        }),
+                                        workStatus,
+                                        score,
+                                      ]
+                                        .filter((piece) => piece != null)
+                                        .join(' · ')}
+                                      onClick={() => setReviewWorkId(work.id)}
                                     >
-                                      {score ?? '—'}
-                                    </Link>
+                                      <span>{workStatus}</span>
+                                      {score != null && <strong>{score}</strong>}
+                                    </button>
                                   ) : (
-                                    <span className="teacher-empty-cell">—</span>
+                                    <span className="teacher-empty-cell">{workStatus}</span>
                                   )
                                 ) : (
                                   <button
@@ -1084,12 +1167,18 @@ function JournalContent({
                                   }).format(score)}
                             </span>
                           </td>
+                          {showFinal && (
+                            <>
+                              <td>{marks.get(student.id)?.examScore ?? '—'}</td>
+                              <td>{marks.get(student.id)?.finalGrade ?? '—'}</td>
+                            </>
+                          )}
                         </tr>
                       );
                     })}
                     {!visibleStudents.length && (
                       <tr>
-                        <td colSpan={columns.length + 2}>
+                        <td colSpan={columns.length + (showFinal ? 4 : 2)}>
                           <EmptyState
                             title={t('Студентов не найдено')}
                             description={t('Измените поиск или выберите другую группу.')}
@@ -1161,6 +1250,15 @@ function JournalContent({
             )}
           </dl>
         </Modal>
+      )}
+      {reviewing?.work && (
+        <ReviewWorkspace
+          key={reviewing.work.id}
+          work={reviewing.work}
+          assignment={reviewing.assignment}
+          student={reviewing.student}
+          onBack={() => setReviewWorkId(null)}
+        />
       )}
       {editingLesson && editingStudent && (
         <GradeEditor
@@ -1280,10 +1378,11 @@ function ReviewWorkspace({
   assignment: Assignment;
   student: User;
   onBack: () => void;
-  onNext: () => void;
+  onNext?: () => void;
 }) {
   const { t, locale } = useI18n();
   const { data, mutate, notify, refresh } = useStudyHub();
+  const inJournal = !onNext;
   const drafts = useTeacherDrafts();
   const draft = drafts.reviews[work.id] || {
     grade: work.status === 'reviewed' ? work.grade : null,
@@ -1335,7 +1434,8 @@ function ReviewWorkspace({
       });
       drafts.finishReview(work.id, draft);
       notify(action === 'return' ? t('Работа возвращена на доработку.') : t('Оценка сохранена.'));
-      if (next) onNext();
+      if (inJournal) onBack();
+      else if (next) onNext();
     } catch (error) {
       setError(errorMessage(error));
       if (error instanceof ApiError && error.status === 409) {
@@ -1347,14 +1447,16 @@ function ReviewWorkspace({
       setBusy(false);
     }
   }
-  return (
+  const workspace = (
     <>
-      <button type="button" className="text-link back-link" onClick={onBack} disabled={busy}>
-        <Icon name="left" className="sm" /> {t('К списку работ')}{' '}
-      </button>
+      {!inJournal && (
+        <button type="button" className="text-link back-link" onClick={onBack} disabled={busy}>
+          <Icon name="left" className="sm" /> {t('К списку работ')}{' '}
+        </button>
+      )}
       <div className="review-workspace-head">
         <div>
-          <h1>{student.name}</h1>
+          {inJournal ? <h2>{student.name}</h2> : <h1>{student.name}</h1>}
           <p>
             {title(data.groups, student.groupId)} · {assignment.title}
           </p>
@@ -1499,7 +1601,7 @@ function ReviewWorkspace({
               {t(error)}
             </p>
           )}
-          {work.status === 'reviewed' && !busy && !drafts.reviews[work.id] && (
+          {!inJournal && work.status === 'reviewed' && !busy && !drafts.reviews[work.id] && (
             <Link
               className="button primary full"
               href={reviewJournalHref(assignment.id, student.id, work.id)}
@@ -1508,26 +1610,28 @@ function ReviewWorkspace({
             </Link>
           )}
           <div className="feedback-actions">
+            {!inJournal && (
+              <button
+                type="button"
+                className="button primary full"
+                disabled={
+                  busy ||
+                  !drafts.ready ||
+                  stale ||
+                  draft.grade == null ||
+                  !Number.isInteger(draft.grade) ||
+                  draft.grade < 0 ||
+                  draft.grade > 100
+                }
+                onClick={() => void publish('grade', true)}
+              >
+                {busy ? t('Сохранение…') : t('Сохранить и следующая')}{' '}
+                <Icon name="arrow" className="sm" />
+              </button>
+            )}
             <button
               type="button"
-              className="button primary full"
-              disabled={
-                busy ||
-                !drafts.ready ||
-                stale ||
-                draft.grade == null ||
-                !Number.isInteger(draft.grade) ||
-                draft.grade < 0 ||
-                draft.grade > 100
-              }
-              onClick={() => void publish('grade', true)}
-            >
-              {busy ? t('Сохранение…') : t('Сохранить и следующая')}{' '}
-              <Icon name="arrow" className="sm" />
-            </button>
-            <button
-              type="button"
-              className="button full"
+              className={`button ${inJournal ? 'primary ' : ''}full`}
               disabled={
                 busy ||
                 !drafts.ready ||
@@ -1571,6 +1675,18 @@ function ReviewWorkspace({
         </aside>
       </div>
     </>
+  );
+  return inJournal ? (
+    <Modal
+      title={t('Проверка работ')}
+      className="journal-review-dialog"
+      closeDisabled={busy}
+      onClose={onBack}
+    >
+      {workspace}
+    </Modal>
+  ) : (
+    workspace
   );
 }
 

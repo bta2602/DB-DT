@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useRef, useState, type FormEvent } from 'react';
-import type { PeriodMarks, User } from '@/lib/studyhub/api-contract';
+import type { Bootstrap, PeriodMarks, User } from '@/lib/studyhub/api-contract';
 import { lessonPeriod, campusDate } from '@/lib/studyhub/lesson-rules.mjs';
 import { downloadCsv } from '@/lib/studyhub/journal-csv';
 import { journalStudentName } from '@/lib/studyhub/journal-columns';
@@ -28,9 +28,42 @@ const fullLabels = {
   finalGrade: 'Итоговая оценка',
 };
 type Period = Pick<PeriodMarks, 'academicYear' | 'semester'>;
-const periodKey = (p: Period) => p.academicYear + '-' + p.semester;
-const periodLabel = (p: Period, semesterLabel: string) =>
+export const periodKey = (p: Period) => p.academicYear + '-' + p.semester;
+export const periodLabel = (p: Period, semesterLabel: string) =>
   `${p.academicYear}/${p.academicYear + 1} · ${semesterLabel} ${p.semester}`;
+
+export function journalPeriodOf(value: string | number): Period {
+  const { academicYear, semester } = lessonPeriod(
+    campusDate(typeof value === 'string' ? Date.parse(value) : value),
+  );
+  return { academicYear, semester: semester === 1 ? 1 : 2 };
+}
+
+export function journalPeriods(
+  data: Bootstrap,
+  current: Period,
+  groupId: string,
+  subjectId: string,
+) {
+  const matches = (item: { groupId: string; subjectId: string }) =>
+    item.groupId === groupId && item.subjectId === subjectId;
+  const periods = new Map<string, Period>();
+  for (const period of [
+    current,
+    ...data.groupSubjects.filter(matches),
+    ...data.periodMarks.filter(matches),
+    ...data.lessons
+      .filter(matches)
+      .flatMap((lesson) => (lesson.date ? [journalPeriodOf(lesson.date)] : [])),
+    ...data.assignments.filter(matches).flatMap((assignment) => {
+      const due = Date.parse(assignment.dueAt);
+      return Number.isFinite(due) ? [journalPeriodOf(due)] : [];
+    }),
+  ]) {
+    periods.set(periodKey(period), period);
+  }
+  return periods;
+}
 
 function PeriodEditor({
   record,
@@ -172,49 +205,33 @@ export function PeriodJournal({
   groupId,
   subjectId,
   students,
+  period,
 }: {
   groupId: string;
   subjectId: string;
   students: User[];
+  period: Period;
 }) {
-  const { data, now } = useStudyHub();
+  const { data } = useStudyHub();
   const { t } = useI18n();
-  const [selected, setSelected] = useState('');
   const [editor, setEditor] = useState<{ student: User; record: PeriodMarks } | null>(null);
-  const matches = (item: { groupId: string; subjectId: string }) =>
-    item.groupId === groupId && item.subjectId === subjectId;
-  const marks = data.periodMarks.filter(matches);
-  const periodOf = (date: string): Period => {
-    const { academicYear, semester } = lessonPeriod(date);
-    return { academicYear, semester: semester === 1 ? 1 : 2 };
-  };
-  const current = periodOf(campusDate(now));
-  const periods = new Map<string, Period>();
-  for (const p of [
-    current,
-    ...data.groupSubjects.filter(matches),
-    ...marks,
-    ...data.lessons
-      .filter(matches)
-      .flatMap((lesson) => (lesson.date ? [periodOf(lesson.date)] : [])),
-    ...data.assignments.filter(matches).flatMap((assignment) => {
-      const due = Date.parse(assignment.dueAt);
-      return Number.isFinite(due) ? [periodOf(campusDate(due))] : [];
-    }),
-  ]) {
-    periods.set(periodKey(p), p);
-  }
-  const active = periods.get(selected) ?? current;
   const byStudent = new Map(
-    marks.filter((m) => periodKey(m) === periodKey(active)).map((m) => [m.studentId, m]),
+    data.periodMarks
+      .filter(
+        (marks) =>
+          marks.groupId === groupId &&
+          marks.subjectId === subjectId &&
+          periodKey(marks) === periodKey(period),
+      )
+      .map((marks) => [marks.studentId, marks]),
   );
   const subjectName = data.subjects.find((s) => s.id === subjectId)?.name ?? '';
   const groupName = data.groups.find((g) => g.id === groupId)?.name ?? '';
   function exportMarks() {
-    downloadCsv(`studyhub-period-${periodKey(active)}.csv`, [
+    downloadCsv(`studyhub-period-${periodKey(period)}.csv`, [
       [t('Группа'), groupName],
       [t('Предмет'), subjectName],
-      [t('Семестр'), periodLabel(active, t('Семестр'))],
+      [t('Семестр'), periodLabel(period, t('Семестр'))],
       [t('Студент'), ...fields.map((f) => t(shortLabels[f]))],
       ...students.map((s) => [
         journalStudentName(s),
@@ -231,17 +248,6 @@ export function PeriodJournal({
           </h2>
           <p>{t('Рубежный контроль и рейтинг за каждый период семестра.')}</p>
         </div>
-        <Field label={t('Семестр')}>
-          <select value={periodKey(active)} onChange={(e) => setSelected(e.target.value)}>
-            {[...periods.entries()]
-              .sort(([a], [b]) => b.localeCompare(a))
-              .map(([key, p]) => (
-                <option key={key} value={key}>
-                  {periodLabel(p, t('Семестр'))}
-                </option>
-              ))}
-          </select>
-        </Field>
         <button type="button" className="button" disabled={!students.length} onClick={exportMarks}>
           {t('Скачать CSV')}
         </button>
@@ -282,8 +288,8 @@ export function PeriodJournal({
                             groupId,
                             subjectId,
                             studentId: student.id,
-                            academicYear: active.academicYear,
-                            semester: active.semester,
+                            academicYear: period.academicYear,
+                            semester: period.semester,
                             rk1: null,
                             r1: null,
                             rk2: null,

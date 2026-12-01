@@ -29,7 +29,9 @@ export function journalColumns(
       .filter(
         (lesson) =>
           graded.has(lesson.id) ||
-          (lesson.kind !== 'srsp' && !lesson.archivedAt && lesson.status !== 'cancelled'),
+          ((lesson.kind !== 'srsp' || lesson.practiceId) &&
+            !lesson.archivedAt &&
+            lesson.status !== 'cancelled'),
       )
       .map((lesson) => ({
         kind: 'lesson' as const,

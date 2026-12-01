@@ -14,7 +14,7 @@ import {
   lessonDay,
   lessonKindLabel,
 } from '@/lib/studyhub/client-utils';
-import { lessonSlots, slotForInterval } from '@/lib/studyhub/lesson-rules.mjs';
+import { lessonPeriod, lessonSlots, slotForInterval } from '@/lib/studyhub/lesson-rules.mjs';
 import {
   formLessonKind,
   practicesForGroup,
@@ -61,6 +61,14 @@ export function LessonTypeButtons({
   );
 }
 
+function isFirstSemester(date: string) {
+  try {
+    return lessonPeriod(date).semester === 1;
+  } catch {
+    return false;
+  }
+}
+
 export function LessonEditor({
   lesson,
   initialDate,
@@ -73,7 +81,8 @@ export function LessonEditor({
   const { t, locale } = useI18n();
   const labels = lessonFormLabels[locale];
   const ui = lessonToolsLabels[locale];
-  const { data, mutate, notify, now } = useStudyHub();
+  const { data, mutate, notify, now, user } = useStudyHub();
+  const firstSemesterOnly = !lesson && user?.role === 'dean';
   const [kind, setKind] = useState<LessonKind | ''>(
     lesson ? formLessonKind(lesson.kind) : 'lecture',
   );
@@ -109,7 +118,10 @@ export function LessonEditor({
     failed?: boolean;
   }>({ key: '' });
   const selfStudy = kind === 'srsp';
-  const practices = practicesForGroup(data, groupId, lesson?.id).filter((item) => !item.archivedAt);
+  const practices = practicesForGroup(data, groupId, lesson?.id).filter(
+    (item) => !firstSemesterOnly || isFirstSemester(item.date),
+  );
+  const invalidDateForDean = firstSemesterOnly && !!date && !isFirstSemester(date);
   const subjects = selfStudy
     ? data.subjects.filter((subject) =>
         practices.some((practice) => practice.subjectId === subject.id),
@@ -127,7 +139,7 @@ export function LessonEditor({
   );
   const practice = matchingPractices.find((item) => item.id === practiceId);
   const query =
-    !selfStudy && groupId && date && slotId
+    !selfStudy && !invalidDateForDean && groupId && date && slotId
       ? new URLSearchParams({
           groupId,
           date,
@@ -180,7 +192,7 @@ export function LessonEditor({
     teachers.some((item) => item.id === teacherId) &&
     (selfStudy
       ? Boolean(practice)
-      : Boolean(slotId && roomState?.available && roomState.capacityOk));
+      : Boolean(!invalidDateForDean && slotId && roomState?.available && roomState.capacityOk));
 
   useEffect(() => {
     if (!query) return;
@@ -412,6 +424,11 @@ export function LessonEditor({
           {!selfStudy && (
             <>
               {timingFields}
+              {invalidDateForDean && (
+                <p className="small error-text" role="status">
+                  {t('Декан может добавлять занятия только в первый семестр.')}
+                </p>
+              )}
               <p className="small muted">{labels.break}</p>
             </>
           )}

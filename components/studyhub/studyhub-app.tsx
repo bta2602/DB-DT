@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { formatDate, dateKey, initials, roles } from '@/lib/studyhub/client-utils';
+import { formatDate, dateKey, homeSection, initials, roles } from '@/lib/studyhub/client-utils';
 import type { Role } from '@/lib/studyhub/api-contract';
 import { useStudyHub } from './context';
 import { AuthPage } from './auth-page';
@@ -28,6 +28,7 @@ const titles: Record<string, string> = {
   academic: 'Учебные настройки',
 };
 const menus: Record<Role, [string, string][]> = {
+  dean: [['schedule', 'calendar']],
   admin: [
     ['overview', 'grid'],
     ['schedule', 'calendar'],
@@ -69,7 +70,7 @@ export function StudyHubApp({
   const accountButton = useRef<HTMLButtonElement>(null);
   const mobileMenuButton = useRef<HTMLButtonElement>(null);
   const accountReturnFocus = useRef<HTMLElement | null>(null);
-  const page = section || (user?.role === 'admin' ? 'overview' : 'today');
+  const page = section || homeSection(user?.role);
   const refreshLabel = t('Обновить данные');
 
   useEffect(() => {

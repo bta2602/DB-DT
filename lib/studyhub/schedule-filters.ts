@@ -31,14 +31,15 @@ export function isScheduleFilters(value: unknown): value is ScheduleFilters {
 
 /** Scope records before applying any optional user-selected filter. */
 export function scheduleScope(data: Bootstrap, user: User | null) {
+  const schoolWide = user?.role === 'admin' || user?.role === 'dean';
   const lessons = data.lessons.filter((lesson) => {
     if (lesson.archivedAt) return false;
-    if (user?.role === 'admin') return true;
+    if (schoolWide) return true;
     if (user?.role === 'teacher') return lesson.teacherId === user.id;
     return Boolean(user?.groupId && lesson.groupId === user.groupId);
   });
   const assignments = data.teachingAssignments.filter((item) => {
-    if (user?.role === 'admin') return true;
+    if (schoolWide) return true;
     if (user?.role === 'teacher') return item.teacherId === user.id;
     return Boolean(user?.groupId && item.groupId === user.groupId);
   });
@@ -46,15 +47,14 @@ export function scheduleScope(data: Bootstrap, user: User | null) {
   const subjectIds = new Set([...lessons, ...assignments].map((item) => item.subjectId));
   const teacherIds = new Set([...lessons, ...assignments].map((item) => item.teacherId));
   const roomIds = new Set(lessons.map((item) => item.roomId));
-  const admin = user?.role === 'admin';
   return {
     lessons,
-    groups: data.groups.filter((item) => admin || groupIds.has(item.id)),
-    subjects: data.subjects.filter((item) => admin || subjectIds.has(item.id)),
+    groups: data.groups.filter((item) => schoolWide || groupIds.has(item.id)),
+    subjects: data.subjects.filter((item) => schoolWide || subjectIds.has(item.id)),
     teachers: data.users.filter(
-      (item) => item.role === 'teacher' && (admin || teacherIds.has(item.id)),
+      (item) => item.role === 'teacher' && (schoolWide || teacherIds.has(item.id)),
     ),
-    rooms: data.rooms.filter((item) => admin || roomIds.has(item.id)),
+    rooms: data.rooms.filter((item) => schoolWide || roomIds.has(item.id)),
     kinds: [...new Set(lessons.map((item) => item.kind))].sort(),
   };
 }

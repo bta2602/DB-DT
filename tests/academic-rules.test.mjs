@@ -55,13 +55,20 @@ test('Academic rules protect real storage and retain historical records', async 
   process.env.STUDYHUB_DATA_DIR = directory;
   process.env.STUDYHUB_DEMO_MODE = 'false';
   const { getDatabase, closeDatabase } = await import('../database/connection.mjs');
-  const { saveAcademicConfig, saveDirectory, saveLesson, bootstrapFor, getRoomAvailability } =
-    await import('../lib/studyhub/auth-store.mjs');
+  const {
+    archiveLesson,
+    bootstrapFor,
+    getRoomAvailability,
+    saveAcademicConfig,
+    saveDirectory,
+    saveLesson,
+  } = await import('../lib/studyhub/auth-store.mjs');
   const admin = { id: 'admin' };
   try {
     const db = await getDatabase();
     for (const [id, role] of [
       ['admin', 'admin'],
+      ['dean', 'dean'],
       ['teacher', 'teacher'],
       ['teacher2', 'teacher'],
       ['student', 'student'],
@@ -422,6 +429,93 @@ test('Academic rules protect real storage and retain historical records', async 
         '2024-01-01T04:50:00.000Z',
       );
     });
+
+    await t.test(
+      'A dean reads the schedule and adds lessons only in the first semester',
+      async () => {
+        const dean = { id: 'dean' };
+        const practice = { ...ordinary, kind: 'practice', date: '2090-12-01', slotId: 'p2' };
+        const secondSemester = { ...practice, date: '2091-01-10' };
+        await saveAcademicConfig(admin, 'group-subjects', {
+          groupId: practice.groupId,
+          ...lessonPeriod(secondSemester.date),
+          subjectIds: [practice.subjectId],
+        });
+        await assert.rejects(() => saveLesson(dean, secondSemester), {
+          code: 'DEAN_FIRST_SEMESTER_ONLY',
+        });
+        await saveLesson(admin, { ...secondSemester, note: 'second-semester-practice' });
+        const second = await db
+          .prepare("SELECT id FROM school_lessons WHERE note='second-semester-practice'")
+          .get();
+        const first = { ...practice, note: 'dean-practice' };
+        await saveLesson(dean, first);
+        const saved = await db
+          .prepare("SELECT id, version FROM school_lessons WHERE note='dean-practice'")
+          .get();
+        const srsp = {
+          groupId: practice.groupId,
+          subjectId: practice.subjectId,
+          teacherId: practice.teacherId,
+          kind: 'srsp',
+          practiceId: saved.id,
+        };
+        await saveLesson(dean, srsp);
+        await assert.rejects(() => saveLesson(dean, { ...srsp, practiceId: second.id }), {
+          code: 'DEAN_FIRST_SEMESTER_ONLY',
+        });
+        await assert.rejects(
+          () => saveLesson(dean, { note: 'Edit', version: saved.version }, saved.id),
+          {
+            code: 'FORBIDDEN',
+          },
+        );
+        await assert.rejects(() => archiveLesson(dean, saved.id, { version: saved.version }), {
+          code: 'FORBIDDEN',
+        });
+        const availability = await getRoomAvailability(dean, {
+          groupId: practice.groupId,
+          date: practice.date,
+          slotId: practice.slotId,
+        });
+        assert.equal(
+          availability.rooms.find((room) => room.roomId === practice.roomId).available,
+          false,
+        );
+        const data = await bootstrapFor(dean);
+        assert.ok(
+          data.lessons.some(
+            (lesson) => lesson.practiceId === saved.id && lesson.date === practice.date,
+          ),
+        );
+        assert.ok(data.lessons.some((lesson) => lesson.id === second.id));
+        assert.ok(data.users.some((user) => user.role === 'teacher'));
+        assert.ok(
+          data.users.every(
+            (user) => user.id === dean.id || (user.role === 'teacher' && !user.email),
+          ),
+        );
+        assert.ok((await bootstrapFor(admin)).assignments.length > 0);
+        for (const field of [
+          'assignments',
+          'submissions',
+          'grades',
+          'periodMarks',
+          'attendance',
+          'materials',
+          'announcements',
+        ]) {
+          assert.deepEqual(data[field], []);
+        }
+        await archiveLesson(admin, saved.id, { version: saved.version });
+        const visible = await bootstrapFor(dean);
+        assert.ok(
+          visible.lessons.every(
+            (lesson) => lesson.id !== saved.id && lesson.practiceId !== saved.id,
+          ),
+        );
+      },
+    );
   } finally {
     await closeDatabase();
     assert.equal(dirname(directory), tmpdir());

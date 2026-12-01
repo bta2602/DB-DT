@@ -5,7 +5,7 @@
 
 export type Id = string;
 
-export type Role = 'student' | 'teacher' | 'admin';
+export type Role = 'student' | 'teacher' | 'dean' | 'admin';
 export type LessonKind = 'lecture' | 'practice' | 'srsp';
 export type LessonSlotId = `p${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12}`;
 export type TeachingLanguage = 'kk' | 'ru';
@@ -232,7 +232,7 @@ export type LoginInput = {
   password: string;
 };
 
-export type DemoLoginInput = { role: Role };
+export type DemoLoginInput = { role: Exclude<Role, 'dean'> };
 export type AnnouncementInput = Pick<Announcement, 'title' | 'body'>;
 
 /** Самостоятельная регистрация создаёт только студента без назначенной группы. */

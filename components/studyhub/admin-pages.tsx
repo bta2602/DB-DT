@@ -693,6 +693,7 @@ export function SchedulePage() {
   );
   const [editing, setEditing] = useState<Lesson | 'new' | null>(null);
   const admin = user?.role === 'admin';
+  const canCreateLesson = admin || user?.role === 'dean';
   const labels = scheduleFilterLabels[locale];
 
   function moveDate(direction: -1 | 1) {
@@ -719,7 +720,7 @@ export function SchedulePage() {
         title={t('Расписание')}
         description={t('Занятия, преподаватели и аудитории.')}
         action={
-          admin && (
+          canCreateLesson && (
             <button type="button" className="button primary" onClick={() => setEditing('new')}>
               <Icon name="plus" className="sm" />
               {t('Добавить занятие')}
@@ -818,7 +819,7 @@ export function SchedulePage() {
           </section>
         ))}
       </div>
-      {admin && editing && (
+      {editing && (admin || (canCreateLesson && editing === 'new')) && (
         <LessonEditor
           lesson={editing === 'new' ? undefined : editing}
           initialDate={date}

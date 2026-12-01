@@ -5,7 +5,15 @@ export const roles: Record<Role, string> = {
   student: 'Студент',
   teacher: 'Преподаватель',
   admin: 'Администратор',
+  dean: 'Декан',
 };
+
+export function homeSection(role?: Role) {
+  if (role === 'admin') return 'overview';
+  if (role === 'dean') return 'schedule';
+  return 'today';
+}
+
 export const statusNames: Record<string, string> = {
   submitted: 'На проверке',
   reviewed: 'Проверено',

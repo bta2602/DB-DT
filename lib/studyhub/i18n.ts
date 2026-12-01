@@ -952,6 +952,15 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   ],
   'Некорректный статус занятия.': ['Сабақ күйі дұрыс емес.', 'Invalid class status.'],
   Администратор: ['Әкімші', 'Administrator'],
+  Декан: ['Декан', 'Dean'],
+  'Добавлять занятия могут администратор и декан.': [
+    'Сабақтарды әкімші мен декан қоса алады.',
+    'Administrators and deans can add classes.',
+  ],
+  'Декан может добавлять занятия только в первый семестр.': [
+    'Декан сабақтарды тек бірінші семестрге қоса алады.',
+    'The dean can add classes only in the first semester.',
+  ],
   Предстоит: ['Алда', 'Upcoming'],
   Завершено: ['Аяқталды', 'Finished'],
   Отменено: ['Болдырылмады', 'Cancelled'],

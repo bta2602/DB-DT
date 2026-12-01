@@ -29,7 +29,7 @@ import {
   saveAnnouncement,
   deleteAnnouncement,
 } from './auth-store.mjs';
-import { maxSubmissionBytes } from './api-contract';
+import { maxSubmissionBytes, type Role } from './api-contract';
 import { userNameFields } from './user-names.mjs';
 import { databaseErrorInfo } from '../../database/connection.mjs';
 import { periodMarksFields } from './period-marks.mjs';
@@ -302,9 +302,16 @@ const directoryFields: Record<DirectoryKind, string[]> = {
   'teaching-assignments': ['teacherId', 'groupId', 'subjectId', 'date'],
 };
 
-async function adminSession(request: NextRequest) {
+async function sessionForRoles(request: NextRequest, ...roles: Role[]) {
   const session = await mutationSession(request, true);
-  if (session.user!.role !== 'admin') {
+  if (!roles.includes(session.user!.role)) {
+    if (roles.includes('dean')) {
+      throw new AuthError(
+        403,
+        'SCHEDULE_ROLE_REQUIRED',
+        'Добавлять занятия могут администратор и декан.',
+      );
+    }
     throw new AuthError(
       403,
       'ADMIN_REQUIRED',
@@ -316,7 +323,7 @@ async function adminSession(request: NextRequest) {
 
 export function directoryMutation(request: NextRequest, kind: DirectoryKind, id = '') {
   return execute(request, async () => {
-    const session = await adminSession(request);
+    const session = await sessionForRoles(request, 'admin');
     const fields = [...directoryFields[kind]];
     if (id) fields.push('version');
     else if (kind === 'users') fields.push('password');
@@ -327,7 +334,9 @@ export function directoryMutation(request: NextRequest, kind: DirectoryKind, id 
 
 export function lessonMutation(request: NextRequest, id = '') {
   return execute(request, async () => {
-    const session = await adminSession(request);
+    const session = id
+      ? await sessionForRoles(request, 'admin')
+      : await sessionForRoles(request, 'admin', 'dean');
     const fields = [
       'subjectId',
       'groupId',
@@ -350,7 +359,7 @@ export function lessonMutation(request: NextRequest, id = '') {
 
 export function lessonArchive(request: NextRequest, id: string) {
   return execute(request, async () => {
-    const session = await adminSession(request);
+    const session = await sessionForRoles(request, 'admin');
     const input = await body(request, ['version']);
     return json(await archiveLesson(session.user!, id, input));
   });
@@ -430,7 +439,7 @@ const academicFields: Record<AcademicKind, string[]> = {
 
 export function academicMutation(request: NextRequest, kind: AcademicKind) {
   return execute(request, async () => {
-    const session = await adminSession(request);
+    const session = await sessionForRoles(request, 'admin');
     const input = await body(request, academicFields[kind]);
     return json(await saveAcademicConfig(session.user!, kind, input));
   });
@@ -551,7 +560,7 @@ export function materialDeletion(request: NextRequest, id: string) {
 
 export function announcementMutation(request: NextRequest) {
   return execute(request, async () => {
-    const session = await adminSession(request);
+    const session = await sessionForRoles(request, 'admin');
     const input = await body(request, ['title', 'body']);
     return json(await saveAnnouncement(session.user!, input));
   });
@@ -559,7 +568,7 @@ export function announcementMutation(request: NextRequest) {
 
 export function announcementDeletion(request: NextRequest, id: string) {
   return execute(request, async () => {
-    const session = await adminSession(request);
+    const session = await sessionForRoles(request, 'admin');
     await body(request, []);
     return json(await deleteAnnouncement(session.user!, id));
   });

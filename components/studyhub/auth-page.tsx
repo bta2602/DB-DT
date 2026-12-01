@@ -4,6 +4,7 @@ import { useI18n } from './preferences';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { homeSection } from '@/lib/studyhub/client-utils';
 import { ApiError, useStudyHub } from './context';
 import { Brand, Icon } from './shared';
 import { DemoRoleControl } from './demo-role-control';
@@ -114,8 +115,12 @@ export function AuthPage({
           : { email, password },
       });
       const session = await reloadSession();
-      const home = session.user?.role === 'admin' ? '/overview' : '/today';
-      router.replace(returnPath === '/' ? home : returnPath + window.location.search);
+      const home = '/' + homeSection(session.user?.role);
+      const unavailableForDean =
+        session.user?.role === 'dean' && !['/schedule', '/profile'].includes(returnPath);
+      router.replace(
+        returnPath === '/' || unavailableForDean ? home : returnPath + window.location.search,
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('Не удалось войти.'));
       if (cause instanceof ApiError) setFields(cause.fields);

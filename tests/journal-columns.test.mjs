@@ -82,6 +82,20 @@ test('archived lesson marks and imported direct SRSP marks remain accessible but
   );
 });
 
+test('a new linked SRSP lesson appears in the common journal as read-only', () => {
+  const lessons = [
+    lesson('linked', 'srsp', '2026-11-29', { practiceId: 'practice' }),
+    lesson('cancelled-linked', 'srsp', '2026-11-29', {
+      practiceId: 'practice',
+      status: 'cancelled',
+    }),
+  ];
+  assert.deepEqual(
+    journalColumns(lessons, [], [], 'all').map(({ id, editable }) => [id, editable]),
+    [['linked', false]],
+  );
+});
+
 test('journal uses DD.MM in the college timezone and puts the family name first', () => {
   assert.equal(journalDate('2026-11-30'), '30.11');
   assert.equal(journalDate('2026-11-29T20:00:00Z'), '30.11');

@@ -325,6 +325,15 @@
   text-decoration: none;
   cursor: pointer;
 }
+.journal-work-cell {
+  min-width: 104px;
+  max-width: 156px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.journal-work-cell strong {
+  font-size: 14px;
+}
 .grade-cell.blank,
 .grade-cell.unmarked {
   border-style: dashed;
@@ -474,6 +483,12 @@
   font-size: 10px;
   color: var(--muted);
   flex-shrink: 0;
+}
+.studyhub-dialog.journal-review-dialog {
+  width: min(94vw, 1024px);
+}
+.journal-review-dialog .review-workspace-head {
+  margin-bottom: 16px;
 }
 .review-layout {
   display: grid;

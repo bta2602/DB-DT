@@ -4,7 +4,7 @@ import { useI18n } from './preferences';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { homeSection } from '@/lib/studyhub/client-utils';
+import { homeSection, teachingMenu } from '@/lib/studyhub/client-utils';
 import { ApiError, useStudyHub } from './context';
 import { Brand, Icon } from './shared';
 import { RoleControl } from './role-control';
@@ -117,7 +117,9 @@ export function AuthPage({
       const session = await reloadSession();
       const home = '/' + homeSection(session.user?.role);
       const unavailableForDean =
-        session.user?.role === 'dean' && !['/schedule', '/profile'].includes(returnPath);
+        session.user?.role === 'dean' &&
+        returnPath !== '/profile' &&
+        !teachingMenu.some(([section]) => '/' + section === returnPath);
       router.replace(
         returnPath === '/' || unavailableForDean ? home : returnPath + window.location.search,
       );
@@ -185,7 +187,7 @@ export function AuthPage({
               </button>
             </div>
           )}
-          <RoleControl disabled={busy} />
+          <RoleControl disabled={busy} registration={register} />
           <form
             className="auth-form"
             onSubmit={submit}

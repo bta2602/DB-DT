@@ -65,6 +65,32 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     assert.equal((await admin.session()).user.role, 'admin');
   });
 
+  await t.test(
+    'A loopback alias accepts its own origin on the configured port',
+    { skip: new URL(baseUrl).hostname !== '127.0.0.1' },
+    async () => {
+      const url = new URL(baseUrl);
+      url.hostname = 'localhost';
+      const local = new TestClient(url.origin);
+      await local.session();
+      const path = '/api/auth/demo';
+      const request = { method: 'POST', body: { role: 'student' } };
+      const differentPort = url.port === '3000' ? '3001' : '3000';
+      for (const origin of [baseUrl, `http://localhost:${differentPort}`]) {
+        const rejected = await local.call(path, { ...request, headers: { Origin: origin } }, 403);
+        assert.equal(rejected.data.error.code, 'INVALID_ORIGIN');
+      }
+      const missingCsrf = await local.call(
+        path,
+        { ...request, headers: { 'X-CSRF-Token': '' } },
+        403,
+      );
+      assert.equal(missingCsrf.data.error.code, 'INVALID_CSRF');
+      assert.equal((await local.demo('student')).user.role, 'student');
+      await local.call('/api/auth/logout', { method: 'POST', body: {} });
+    },
+  );
+
   await t.test('All three demo accounts have persisted and scoped data', async () => {
     const studentSession = await student.demo('student');
     const teacherSession = await teacher.demo('teacher');

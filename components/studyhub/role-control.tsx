@@ -2,37 +2,43 @@
 
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
-import type { AccountMode } from '@/lib/studyhub/api-contract';
+import type { Role } from '@/lib/studyhub/api-contract';
 import { homeSection, roles } from '@/lib/studyhub/client-utils';
-import { useStudyHub } from './context';
+import { useStudyHub, type RoleSelection } from './context';
 import { useI18n } from './preferences';
 import { Icon } from './shared';
 
-const demoRoles: AccountMode[] = ['student', 'teacher', 'admin'];
+const defaultDemoRoles: Role[] = ['student', 'teacher', 'admin'];
 
 export function RoleControl({
   inAccount = false,
+  registration = false,
   disabled = false,
   onSelected,
 }: {
   inAccount?: boolean;
+  registration?: boolean;
   disabled?: boolean;
   onSelected?: () => void;
 }) {
   const { t } = useI18n();
-  const { user, demoEnabled, availableModes, ready, switchRole, switchingRole } = useStudyHub();
+  const { user, demoEnabled, demoRoles, availableModes, ready, switchRole, switchingRole } =
+    useStudyHub();
   const router = useRouter();
   const labelId = useId();
   const [error, setError] = useState('');
 
   const personal = inAccount && availableModes.length > 0;
   if (!personal && !demoEnabled) return null;
-  const options = personal ? availableModes : demoRoles;
+  const options: RoleSelection[] = personal
+    ? availableModes.map((role) => ({ role, source: 'account' }))
+    : (demoRoles ?? defaultDemoRoles).map((role) => ({ role, source: 'demo' }));
+  if (!options.length) return null;
 
-  async function chooseRole(role: AccountMode) {
+  async function chooseRole(selection: RoleSelection) {
     setError('');
     try {
-      const session = await switchRole(role, personal ? 'account' : 'demo');
+      const session = await switchRole(selection);
       onSelected?.();
       router.replace('/' + homeSection(session.user?.role));
     } catch (cause) {
@@ -47,7 +53,7 @@ export function RoleControl({
       aria-busy={switchingRole}
     >
       <strong className="role-control-label" id={labelId}>
-        {personal ? t('Режим аккаунта') : t('Учебный доступ')}
+        {t(personal ? 'Режим аккаунта' : registration ? 'Вход в демо-аккаунт' : 'Учебный доступ')}
       </strong>
       {!inAccount && (
         <p className="role-control-description">
@@ -55,17 +61,19 @@ export function RoleControl({
         </p>
       )}
       <div className="role-control-options" role="group" aria-labelledby={labelId}>
-        {options.map((role) => (
+        {options.map((option) => (
           <button
             type="button"
-            key={role}
-            className={`role-control-button ${user?.role === role ? 'active' : ''}`}
-            aria-pressed={user?.role === role}
-            disabled={disabled || !ready || switchingRole || (personal && user?.role === role)}
-            onClick={() => void chooseRole(role)}
+            key={option.role}
+            className={`role-control-button ${user?.role === option.role ? 'active' : ''}`}
+            aria-pressed={user?.role === option.role}
+            disabled={
+              disabled || !ready || switchingRole || (personal && user?.role === option.role)
+            }
+            onClick={() => void chooseRole(option)}
           >
-            <span>{t(roles[role])}</span>
-            {inAccount && user?.role === role && <Icon name="check" className="sm" />}
+            <span>{t(roles[option.role])}</span>
+            {inAccount && user?.role === option.role && <Icon name="check" className="sm" />}
           </button>
         ))}
       </div>

@@ -13,6 +13,7 @@ import {
   postgresDeanRoleUpgrade,
 } from '../database/migrations/dean-role.mjs';
 import { parseDeanTarget } from '../scripts/migrate-dean-role.mjs';
+import { migrateSqliteAcademic } from '../database/migrations/academic-data.mjs';
 
 const legacyAuthSchema = authSchema.replace(
   authUserRoleCheck,
@@ -37,6 +38,56 @@ test('Fresh SQLite accepts the dean role and continues to reject unknown roles',
   db.prepare(insertUser).run('dean', 'dean@example.test', 'Dean', 'hash', 'dean', 10);
   assert.equal(db.prepare("SELECT role FROM auth_users WHERE id='dean'").get().role, 'dean');
   assert.throws(() => db.exec("UPDATE auth_users SET role='unknown'"), /CHECK/);
+});
+
+test('Existing academic guards allow a dean to teach and preserve prior assignments', (t) => {
+  const db = openSchool(t, authSchema);
+  migrateSqliteAcademic(db);
+  db.prepare(insertUser).run('teacher', 'teacher@example.test', 'Teacher', 'hash', 'teacher', 10);
+  db.prepare(insertUser).run('dean', 'dean@example.test', 'Dean', 'hash', 'dean', 11);
+  db.exec(`
+    INSERT INTO school_groups(id,name,name_key,course,program,intake_year,language)
+      VALUES ('g','Group','group',1,'IS',2026,'ru');
+    INSERT INTO school_subjects(id,name,name_key) VALUES ('s','Subject','subject');
+    INSERT INTO school_group_subjects VALUES ('g','s',2026,1);
+    INSERT INTO school_teacher_languages VALUES ('teacher','ru');
+    INSERT INTO school_teacher_subjects VALUES ('teacher','s');
+    INSERT INTO school_teaching_assignments VALUES ('teacher','g','s');
+  `);
+  const oldDefinitions = db
+    .prepare(
+      "SELECT name,sql FROM sqlite_schema WHERE type='trigger' AND sql LIKE '%(''teacher'',''dean'')%'",
+    )
+    .all();
+  assert.equal(oldDefinitions.length, 7);
+  for (const { name, sql } of oldDefinitions) {
+    db.exec(`DROP TRIGGER ${name};`);
+    db.exec(sql.replaceAll("IN ('teacher','dean')", "= 'teacher'").replace('NOT =', '<>'));
+  }
+  assert.throws(
+    () => db.exec("INSERT INTO school_teacher_languages VALUES ('dean','ru')"),
+    /teacher account/,
+  );
+  assert.deepEqual(migrateSqliteDeanRole(db), { migrated: true });
+  assert.deepEqual(migrateSqliteDeanRole(db), { migrated: false });
+
+  db.exec(`
+    INSERT INTO school_teacher_languages VALUES ('dean','ru');
+    INSERT INTO school_teacher_subjects VALUES ('dean','s');
+    INSERT INTO school_teaching_assignments VALUES ('dean','g','s');
+    UPDATE auth_users SET role='dean' WHERE id='teacher';
+  `);
+  assert.deepEqual(
+    db
+      .prepare('SELECT teacher_id FROM school_teaching_assignments ORDER BY teacher_id')
+      .all()
+      .map((row) => row.teacher_id),
+    ['dean', 'teacher'],
+  );
+  assert.throws(
+    () => db.exec("UPDATE auth_users SET role='student' WHERE id='dean'"),
+    /Teacher role/,
+  );
 });
 
 test('Legacy SQLite migration preserves auth, academic data, indexes, views and triggers', (t) => {
@@ -118,12 +169,25 @@ test('PostgreSQL command locks the table and applies the same upgrade as import'
   const client = {
     async query(sql) {
       queries.push(sql);
+      if (sql.includes('pg_get_functiondef')) {
+        return {
+          rows: [
+            { name: 'academic_language_insert', definition: "role='teacher'" },
+            { name: 'academic_language_update', definition: "role IN ('teacher','dean')" },
+          ],
+        };
+      }
     },
   };
   await migratePostgresDeanRole(client);
   assert.equal(queries[0], 'BEGIN');
   assert.ok(queries.includes('LOCK TABLE auth_users IN ACCESS EXCLUSIVE MODE'));
   assert.ok(queries.includes(postgresDeanRoleUpgrade));
+  const refresh = queries.find((sql) =>
+    sql.includes('CREATE OR REPLACE FUNCTION academic_language_insert_fn'),
+  );
+  assert.match(refresh, /role IN \('teacher','dean'\)/);
+  assert.doesNotMatch(refresh, /academic_language_update_fn|CREATE TRIGGER|DROP TRIGGER/);
   assert.equal(queries.at(-1), 'COMMIT');
 
   const failure = new Error('migration failure');

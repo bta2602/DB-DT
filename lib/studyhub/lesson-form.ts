@@ -1,5 +1,6 @@
 import type { Bootstrap, Lesson, LessonInput, LessonKind } from './api-contract';
 import { lessonPeriod, normalizeLessonKind } from './lesson-rules.mjs';
+import { isInstructorRole } from './roles.mjs';
 
 export function formLessonKind(value: string): LessonKind | '' {
   try {
@@ -34,7 +35,7 @@ export function teachersForSubject(data: Bootstrap, groupId: string, subjectId: 
   if (!group?.language || !subjectId) return [];
   return data.users.filter(
     (user) =>
-      user.role === 'teacher' &&
+      isInstructorRole(user.role) &&
       data.teacherSubjects.some(
         (row) => row.teacherId === user.id && row.subjectId === subjectId,
       ) &&

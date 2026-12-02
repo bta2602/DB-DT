@@ -6,6 +6,7 @@ import { lessonToolsLabels } from '@/lib/studyhub/lesson-tools-labels';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Group } from '@/lib/studyhub/api-contract';
 import { campusDate, lessonPeriod } from '@/lib/studyhub/lesson-rules.mjs';
+import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { assignmentOptions, groupDisplayName } from '@/lib/studyhub/campus-filters';
 import { campusLabels } from '@/lib/studyhub/campus-labels';
 import { useStudyHub } from './context';
@@ -499,7 +500,7 @@ export function AcademicSettings() {
   const [groupId, setGroupId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const teachers = data.users.filter((user) => user.role === 'teacher');
+  const teachers = data.users.filter((user) => isInstructorRole(user.role));
   const teacher = teachers.some((user) => user.id === teacherId) ? teacherId : teachers[0]?.id;
   const group = data.groups.find((row) => row.id === groupId) || data.groups[0];
   const teacherSubjectsKey = JSON.stringify(

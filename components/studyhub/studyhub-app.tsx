@@ -3,8 +3,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { formatDate, dateKey, homeSection, initials, roles } from '@/lib/studyhub/client-utils';
+import {
+  formatDate,
+  dateKey,
+  homeSection,
+  initials,
+  roles,
+  teachingMenu,
+} from '@/lib/studyhub/client-utils';
 import type { Role } from '@/lib/studyhub/api-contract';
+import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { useStudyHub } from './context';
 import { AuthPage } from './auth-page';
 import { RoleControl } from './role-control';
@@ -28,7 +36,7 @@ const titles: Record<string, string> = {
   academic: 'Учебные настройки',
 };
 const menus: Record<Role, [string, string][]> = {
-  dean: [['schedule', 'calendar']],
+  dean: teachingMenu,
   admin: [
     ['overview', 'grid'],
     ['schedule', 'calendar'],
@@ -36,13 +44,7 @@ const menus: Record<Role, [string, string][]> = {
     ['people', 'users'],
     ['academic', 'book'],
   ],
-  teacher: [
-    ['today', 'home'],
-    ['journal', 'book'],
-    ['review', 'tasks'],
-    ['assignments', 'file'],
-    ['schedule', 'calendar'],
-  ],
+  teacher: teachingMenu,
   student: [
     ['today', 'home'],
     ['schedule', 'calendar'],
@@ -165,12 +167,11 @@ export function StudyHubApp({
   const nav = menus[user.role];
   const allowed = nav.some(([item]) => item === page) || page === 'profile';
   const waiting = data.submissions.filter((submission) => submission.status === 'submitted').length;
-  const workspaceDescription =
-    user.role === 'teacher'
-      ? t('Журнал и проверка работ')
-      : user.role === 'admin'
-        ? t('Управление платформой')
-        : data.groups.find((group) => group.id === user.groupId)?.name || t('Личный кабинет');
+  const workspaceDescription = isInstructorRole(user.role)
+    ? t('Журнал и проверка работ')
+    : user.role === 'admin'
+      ? t('Управление платформой')
+      : data.groups.find((group) => group.id === user.groupId)?.name || t('Личный кабинет');
 
   return (
     <>
@@ -277,7 +278,7 @@ export function StudyHubApp({
         </header>
         <main
           id="main"
-          className={`content ${user.role === 'teacher' ? 'teacher-content' : ''}`}
+          className={`content ${isInstructorRole(user.role) ? 'teacher-content' : ''}`}
           tabIndex={-1}
         >
           {error && (

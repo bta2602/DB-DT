@@ -1,4 +1,5 @@
 import type { Bootstrap, Lesson, User } from './api-contract';
+import { isInstructorRole } from './roles.mjs';
 
 export type ScheduleFilters = {
   group: string;
@@ -52,7 +53,7 @@ export function scheduleScope(data: Bootstrap, user: User | null) {
     groups: data.groups.filter((item) => schoolWide || groupIds.has(item.id)),
     subjects: data.subjects.filter((item) => schoolWide || subjectIds.has(item.id)),
     teachers: data.users.filter(
-      (item) => item.role === 'teacher' && (schoolWide || teacherIds.has(item.id)),
+      (item) => isInstructorRole(item.role) && (schoolWide || teacherIds.has(item.id)),
     ),
     rooms: data.rooms.filter((item) => schoolWide || roomIds.has(item.id)),
     kinds: [...new Set(lessons.map((item) => item.kind))].sort(),

@@ -7,6 +7,7 @@ import { SearchSelect } from './search-select';
 import { SearchField } from './search-field';
 import { SortHeading } from './sort-heading';
 import { sortRows, nextSort, type SortState } from '@/lib/studyhub/table-sort';
+import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { LessonEditor } from './lesson-editor';
 import { ScheduleLessonCard } from './schedule-lesson-card';
 import scheduleStyles from './schedule.module.css';
@@ -301,7 +302,7 @@ function missingReferences(data: Bootstrap) {
       kind: 'users' as const,
       label: 'Преподаватель',
       action: 'Добавить преподавателя',
-      ready: data.users.some((user) => user.role === 'teacher'),
+      ready: data.users.some((user) => isInstructorRole(user.role)),
     },
     {
       kind: 'rooms' as const,
@@ -350,7 +351,7 @@ function DirectoryEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [nameErrors, setNameErrors] = useState<Record<string, string>>({});
-  const teachers = data.users.filter((user) => user.role === 'teacher');
+  const teachers = data.users.filter((user) => isInstructorRole(user.role));
   const incompleteAssignment =
     kind === 'teachingAssignments' &&
     (!teachers.length || !data.groups.length || !data.subjects.length);
@@ -1089,7 +1090,7 @@ export function PeoplePage() {
         items={[
           [data.users.filter((user) => user.role === 'student').length, t('Студентов'), 'users'],
           [
-            data.users.filter((user) => user.role === 'teacher').length,
+            data.users.filter((user) => isInstructorRole(user.role)).length,
             t('Преподавателей'),
             'book',
           ],
@@ -1160,7 +1161,7 @@ export function PeoplePage() {
                   setPage(0);
                 }}
               />
-              {role === 'teacher' && (
+              {isInstructorRole(role) && (
                 <SearchSelect
                   resetKey={filterResetKey}
                   label={t('Предмет')}

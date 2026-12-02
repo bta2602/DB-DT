@@ -26,6 +26,7 @@ const columns = {
 };
 
 const slots = lessonSlots.map((slot) => slot.start);
+const teachingRoles = "('teacher','dean')";
 const slotTime = `CASE NEW.slot_id ${slots.map((time, i) => `WHEN 'p${i + 1}' THEN '${time}:00.000'`).join(' ')} END`;
 const identity = ['group_id', 'subject_id', 'teacher_id'];
 const scheduleFields = [
@@ -134,7 +135,7 @@ function triggerDefinitions(dialect, supportsArchive = true) {
   ];
   const teachingRules = [
     [
-      "NOT EXISTS (SELECT 1 FROM auth_users WHERE id=NEW.teacher_id AND role='teacher')",
+      `NOT EXISTS (SELECT 1 FROM auth_users WHERE id=NEW.teacher_id AND role IN ${teachingRoles})`,
       'Teaching assignment requires a teacher',
     ],
     [
@@ -152,7 +153,7 @@ function triggerDefinitions(dialect, supportsArchive = true) {
   ];
   const teachers = [
     [
-      "NOT EXISTS (SELECT 1 FROM auth_users WHERE id=NEW.teacher_id AND role='teacher')",
+      `NOT EXISTS (SELECT 1 FROM auth_users WHERE id=NEW.teacher_id AND role IN ${teachingRoles})`,
       'Teacher profile requires a teacher account',
     ],
   ];
@@ -256,7 +257,7 @@ function triggerDefinitions(dialect, supportsArchive = true) {
     'UPDATE',
     [
       [
-        `NEW.role<>'teacher' AND (EXISTS (SELECT 1 FROM school_teacher_subjects WHERE teacher_id=OLD.id) OR EXISTS (SELECT 1 FROM school_teacher_languages WHERE teacher_id=OLD.id))`,
+        `NEW.role NOT IN ${teachingRoles} AND (EXISTS (SELECT 1 FROM school_teacher_subjects WHERE teacher_id=OLD.id) OR EXISTS (SELECT 1 FROM school_teacher_languages WHERE teacher_id=OLD.id))`,
         'Teacher role is required by the academic profile',
       ],
     ],
@@ -278,7 +279,7 @@ function sqliteTriggers(names, supportsArchive = true) {
     .join('\n');
 }
 
-function postgresTriggers(names, supportsArchive = true) {
+function postgresTriggers(names, supportsArchive = true, replaceFunctionsOnly = false) {
   return triggerDefinitions('postgres', supportsArchive)
     .filter((rule) => !names || names.includes(rule.name))
     .map(
@@ -292,10 +293,54 @@ function postgresTriggers(names, supportsArchive = true) {
       RETURN ${event === 'DELETE' ? 'OLD' : 'NEW'};
     END;
     $body$;
-    CREATE TRIGGER ${name} BEFORE ${event} ON ${table} FOR EACH ROW EXECUTE FUNCTION ${name}_fn();
+    ${replaceFunctionsOnly ? '' : `CREATE TRIGGER ${name} BEFORE ${event} ON ${table} FOR EACH ROW EXECUTE FUNCTION ${name}_fn();`}
   `,
     )
     .join('\n');
+}
+
+const teachingRoleTriggerNames = [
+  'academic_teacher_role',
+  ...['teaching', 'language', 'specialty'].flatMap((name) => [
+    `academic_${name}_insert`,
+    `academic_${name}_update`,
+  ]),
+];
+
+function outdatedTeachingRoleTriggers(triggers) {
+  return triggers
+    .filter(({ definition }) => !definition.includes(teachingRoles))
+    .map(({ name }) => name);
+}
+
+/** Return only the replacements required by a SQLite database with older academic guards. */
+export function sqliteTeachingRoleUpgrade(db) {
+  const parameters = teachingRoleTriggerNames.map(() => '?').join(',');
+  const triggers = db
+    .prepare(
+      `SELECT name,sql AS definition FROM sqlite_schema WHERE type='trigger' AND name IN (${parameters})`,
+    )
+    .all(...teachingRoleTriggerNames);
+  const outdated = outdatedTeachingRoleTriggers(triggers);
+  return outdated.length
+    ? outdated.map((name) => `DROP TRIGGER ${name};`).join('\n') + sqliteTriggers(outdated)
+    : '';
+}
+
+/** Replace functions in place so existing trigger states and older schemas are preserved. */
+export async function refreshPostgresTeachingRoleTriggers(client) {
+  const { rows } = await client.query(
+    `SELECT t.tgname::text AS name, pg_get_functiondef(p.oid) AS definition
+     FROM pg_trigger t
+     JOIN pg_class c ON c.oid=t.tgrelid
+     JOIN pg_proc p ON p.oid=t.tgfoid
+     WHERE NOT t.tgisinternal AND t.tgname::text=ANY($1::text[])
+       AND c.relnamespace=current_schema()::regnamespace
+       AND p.pronamespace=c.relnamespace AND p.proname::text=t.tgname::text||'_fn'`,
+    [teachingRoleTriggerNames],
+  );
+  const outdated = outdatedTeachingRoleTriggers(rows);
+  if (outdated.length) await client.query(postgresTriggers(outdated, true, true));
 }
 
 function views(dialect) {

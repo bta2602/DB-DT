@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import {
   discardPublishedReviewDraft,
   isReviewDrafts,
@@ -22,7 +23,7 @@ const emptyReviews: Record<string, ReviewDraft> = {};
 function DraftProvider({ children }: { children: ReactNode }) {
   const { user } = useStudyHub();
   const storage = useBrowserStorage({
-    userId: user?.role === 'teacher' ? user.id : null,
+    userId: user && isInstructorRole(user.role) ? user.id : null,
     area: 'reviews',
     fallback: emptyReviews,
     validate: isReviewDrafts,

@@ -1,5 +1,6 @@
 import type { Bootstrap, Room, RoomType } from './api-contract';
 import { lessonPeriod } from './lesson-rules.mjs';
+import { isInstructorRole } from './roles.mjs';
 
 export const roomTypes: RoomType[] = ['computer', 'lecture', 'laboratory', 'ordinary'];
 export type RoomFilters = { query: string; floor: string; type: string; occupancy: string };
@@ -82,7 +83,7 @@ export function assignmentOptions(
     allowed.has(subjectId) && group?.language
       ? data.users.filter(
           (user) =>
-            user.role === 'teacher' &&
+            isInstructorRole(user.role) &&
             data.teacherSubjects.some(
               (row) => row.teacherId === user.id && row.subjectId === subjectId,
             ) &&

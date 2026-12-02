@@ -13,7 +13,12 @@ import {
   normalizeTheme,
   translate,
 } from '@/lib/studyhub/i18n';
-import { bootstrapFor, isDemoEnabled, readSession } from '@/lib/studyhub/auth-store.mjs';
+import {
+  bootstrapFor,
+  getDemoRoles,
+  isDemoEnabled,
+  readSession,
+} from '@/lib/studyhub/auth-store.mjs';
 import { emptyData } from '@/lib/studyhub/client-utils';
 import type { Bootstrap, Session } from '@/lib/studyhub/api-contract';
 import './styles/tokens.css';
@@ -47,13 +52,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const theme = normalizeTheme(cookieStore.get(THEME_COOKIE)?.value);
   const token = cookieStore.get('studyhub_session')?.value;
   const stored = token ? await readSession(token) : null;
+  const demoEnabled = stored ? await isDemoEnabled() : false;
   const initialSession = stored
     ? ({
         user: stored.user,
         availableModes: stored.availableModes,
         accountEmail: stored.accountEmail,
         csrfToken: stored.csrfToken,
-        demoEnabled: await isDemoEnabled(),
+        demoEnabled,
+        demoRoles: await getDemoRoles(demoEnabled),
       } as Session)
     : null;
   const initialData: Bootstrap = stored?.user

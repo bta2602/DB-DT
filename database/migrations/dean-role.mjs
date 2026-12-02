@@ -1,4 +1,8 @@
 import { authUserRoleCheck } from '../schema.mjs';
+import {
+  refreshPostgresTeachingRoleTriggers,
+  sqliteTeachingRoleUpgrade,
+} from './academic-data.mjs';
 
 const roleCheck =
   /CHECK\s*\(\s*role\s+IN\s*\(\s*'student'\s*,\s*'teacher'\s*,\s*'admin'\s*(,\s*'dean'\s*)?\)\s*\)/i;
@@ -16,7 +20,8 @@ function sqliteRoleDefinition(db) {
 
 export function migrateSqliteDeanRole(db) {
   if (db.isTransaction) throw new Error('Dean role migration requires its own transaction.');
-  if (sqliteRoleDefinition(db).includesDean) return { migrated: false };
+  if (sqliteRoleDefinition(db).includesDean && !sqliteTeachingRoleUpgrade(db))
+    return { migrated: false };
 
   const { foreign_keys: foreignKeys } = db.prepare('PRAGMA foreign_keys').get();
   const { legacy_alter_table: legacyAlter } = db.prepare('PRAGMA legacy_alter_table').get();
@@ -47,8 +52,10 @@ export function migrateSqliteDeanRole(db) {
       if (db.prepare('PRAGMA foreign_key_check').get())
         throw new Error('Foreign key check failed after the dean role migration.');
     }
+    const teachingUpgrade = sqliteTeachingRoleUpgrade(db);
+    if (teachingUpgrade) db.exec(teachingUpgrade);
     db.exec('COMMIT');
-    return { migrated: !includesDean };
+    return { migrated: !includesDean || Boolean(teachingUpgrade) };
   } catch (error) {
     if (db.isTransaction) db.exec('ROLLBACK');
     throw error;
@@ -85,6 +92,7 @@ export async function migratePostgresDeanRole(client) {
     await client.query('SELECT pg_advisory_xact_lock(62846321)');
     await client.query('LOCK TABLE auth_users IN ACCESS EXCLUSIVE MODE');
     await client.query(postgresDeanRoleUpgrade);
+    await refreshPostgresTeachingRoleTriggers(client);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});

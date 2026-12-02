@@ -16,7 +16,12 @@ PostgreSQL в Neon. При пустом значении сервер испол
 `GET /api/session` создаёт гостевую сессию при необходимости и возвращает:
 
 ```json
-{ "user": null, "csrfToken": "...", "demoEnabled": true }
+{
+  "user": null,
+  "csrfToken": "...",
+  "demoEnabled": true,
+  "demoRoles": ["student", "teacher", "admin", "dean"]
+}
 ```
 
 После входа `user` содержит id, имя, почту, роль, группу и версию записи.
@@ -35,7 +40,7 @@ Content-Type с границей multipart выставляет браузер.
 | POST /api/auth/login    | `email, password`                                                           |
 | POST /api/auth/logout   | Пустой объект                                                               |
 | POST /api/auth/mode     | `role` из `availableModes`. Возвращает новый CSRF-токен и cookie сессии.    |
-| POST /api/auth/demo     | `role: student / teacher / admin`; только в деморежиме                      |
+| POST /api/auth/demo     | `role` из `demoRoles`; только в деморежиме                                  |
 | GET /api/bootstrap      | Все доступные этой роли учебные массивы                                     |
 | PATCH /api/profile      | `familyName, givenName, patronymic?, version`                               |
 
@@ -70,8 +75,9 @@ Content-Type с границей multipart выставляет браузер.
 Декан может создавать занятия через `POST /api/lessons` в первом семестре
 (с сентября по декабрь). Для СРСП учитывается дата связанной практики.
 Изменение и скрытие занятий доступны администратору. В `GET /api/bootstrap`
-декану доступны расписание и учебные справочники. Списки оценок и сданных
-работ для этой роли пусты.
+декану доступны общее расписание и учебные справочники. Для своих назначенных
+групп и предметов декан может публиковать задания, проверять работы и ставить
+оценки с теми же ограничениями, что и преподаватель.
 
 `program` группы — `IS`, `VTIPO` или `DS`; `language` — `kk` или `ru`.
 Если задан `intakeYear`, курс вычисляется из года поступления и текущего учебного

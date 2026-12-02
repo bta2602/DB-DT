@@ -299,7 +299,11 @@ test(
       }
       const create = (client, body, status = 200) =>
         client.call('/api/lessons', { method: 'POST', body }, status);
-      await guest.call('/api/auth/demo', { method: 'POST', body: { role: 'dean' } }, 422);
+      const demo = new TestClient(baseUrl);
+      const { demoRoles } = await demo.session();
+      assert.ok(['student', 'teacher', 'admin'].every((role) => demoRoles.includes(role)));
+      if (demoRoles.includes('dean')) assert.equal((await demo.demo('dean')).user.id, 'demo-dean');
+      else await demo.call('/api/auth/demo', { method: 'POST', body: { role: 'dean' } }, 503);
       await create(guest, firstTerm, 401);
       await create(teacher, firstTerm, 403);
       await create(student, firstTerm, 403);

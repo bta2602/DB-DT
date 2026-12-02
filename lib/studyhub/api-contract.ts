@@ -214,6 +214,7 @@ export type Session = {
   user: User | null;
   csrfToken: string;
   demoEnabled: boolean;
+  demoRoles?: Role[];
   availableModes?: AccountMode[];
   accountEmail?: string;
 };
@@ -236,7 +237,7 @@ export type LoginInput = {
 };
 
 export type RoleSelectionInput = { role: AccountMode };
-export type DemoLoginInput = RoleSelectionInput;
+export type DemoLoginInput = { role: Role };
 export type AnnouncementInput = Pick<Announcement, 'title' | 'body'>;
 
 /** Самостоятельная регистрация создаёт только студента без назначенной группы. */

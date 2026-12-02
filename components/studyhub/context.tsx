@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { AccountMode, Bootstrap, Session, User } from '@/lib/studyhub/api-contract';
+import type { AccountMode, Bootstrap, Role, Session, User } from '@/lib/studyhub/api-contract';
 import { emptyData } from '@/lib/studyhub/client-utils';
 import { useI18n } from './preferences';
 
@@ -24,6 +24,8 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = { method?: string; body?: unknown | FormData };
+export type RoleSelection =
+  { role: AccountMode; source: 'account' } | { role: Role; source: 'demo' };
 type StudyHubContextValue = {
   user: User | null;
   data: Bootstrap;
@@ -31,13 +33,14 @@ type StudyHubContextValue = {
   error: string;
   now: number;
   demoEnabled: boolean;
+  demoRoles?: Role[];
   availableModes: AccountMode[];
   accountEmail?: string;
   switchingRole: boolean;
   request: <T = unknown>(path: string, options?: RequestOptions) => Promise<T>;
   refresh: () => Promise<void>;
   reloadSession: () => Promise<Session>;
-  switchRole: (role: AccountMode, source: 'account' | 'demo') => Promise<Session>;
+  switchRole: (selection: RoleSelection) => Promise<Session>;
   mutate: (method: string, path: string, body: unknown) => Promise<void>;
   notify: (message: string) => void;
   downloadFile: (id: string, name?: string) => Promise<void>;
@@ -231,7 +234,7 @@ export function StudyHubProvider({
   }, [initialSession, reloadSession]);
 
   const switchRole = useCallback(
-    async (role: AccountMode, source: 'account' | 'demo') => {
+    async ({ role, source }: RoleSelection) => {
       if (roleSwitch.current) throw new ApiError('Дождитесь переключения роли.');
       roleSwitch.current = true;
       setSwitchingRole(true);
@@ -313,6 +316,7 @@ export function StudyHubProvider({
         error: t(error),
         now,
         demoEnabled: Boolean(session?.demoEnabled),
+        demoRoles: session?.demoRoles,
         availableModes: session?.availableModes ?? [],
         accountEmail: session?.accountEmail,
         switchingRole,

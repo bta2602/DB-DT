@@ -8,6 +8,14 @@ export const roles: Record<Role, string> = {
   dean: 'Декан',
 };
 
+export const teachingMenu: [section: string, icon: string][] = [
+  ['today', 'home'],
+  ['journal', 'book'],
+  ['review', 'tasks'],
+  ['assignments', 'file'],
+  ['schedule', 'calendar'],
+];
+
 export function homeSection(role?: Role) {
   if (role === 'admin') return 'overview';
   if (role === 'dean') return 'schedule';

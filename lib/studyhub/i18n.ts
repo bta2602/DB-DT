@@ -391,6 +391,7 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
     'This profile is used to switch modes. Keep its current role.',
   ],
   'Учебный доступ': ['Оқу үшін кіру', 'Learning access'],
+  'Вход в демо-аккаунт': ['Демо аккаунтқа кіру', 'Sign in to a demo account'],
   'Выберите роль и откройте учебное пространство без регистрации.': [
     'Рөлді таңдап, оқу кеңістігін тіркелусіз ашыңыз.',
     'Choose a role to open the learning space without registering.',

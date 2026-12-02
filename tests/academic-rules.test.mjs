@@ -60,7 +60,9 @@ test('Academic rules protect real storage and retain historical records', async 
     bootstrapFor,
     getRoomAvailability,
     saveAcademicConfig,
+    saveAssignment,
     saveDirectory,
+    saveGrade,
     saveLesson,
   } = await import('../lib/studyhub/auth-store.mjs');
   const admin = { id: 'admin' };
@@ -516,6 +518,74 @@ test('Academic rules protect real storage and retain historical records', async 
         );
       },
     );
+
+    await t.test('A teaching dean sees and grades only their own coursework', async () => {
+      const dean = { id: 'dean' };
+      await saveAcademicConfig(admin, 'teacher-subjects', {
+        teacherId: dean.id,
+        subjectIds: ['s'],
+      });
+      await saveAcademicConfig(admin, 'teacher-languages', {
+        teacherId: dean.id,
+        languages: ['kk'],
+      });
+      await saveAcademicConfig(admin, 'group-subjects', {
+        groupId: 'g',
+        ...lessonPeriod('2024-12-02'),
+        subjectIds: ['s'],
+      });
+      await saveDirectory(admin, 'teaching-assignments', {
+        teacherId: dean.id,
+        groupId: 'g',
+        subjectId: 's',
+        date: '2024-12-02',
+      });
+      await saveLesson(dean, {
+        ...ordinary,
+        teacherId: dean.id,
+        date: '2024-12-02',
+        note: 'dean-teaching',
+      });
+      const lesson = (await bootstrapFor(dean)).lessons.find(
+        (item) => item.note === 'dean-teaching',
+      );
+      await saveGrade(dean, lesson.id, 'student', { grade: 97, version: null });
+      await saveAssignment(dean, {
+        teacherId: dean.id,
+        groupId: 'g',
+        subjectId: 's',
+        lessonId: lesson.id,
+        title: 'Работа декана',
+        description: 'Условия задания',
+        steps: [],
+        dueAt: new Date(Date.now() + 86400000).toISOString(),
+      });
+      await assert.rejects(
+        () => saveGrade(dean, 'historical', 'student', { grade: 90, version: null }),
+        {
+          code: 'FORBIDDEN',
+        },
+      );
+      await assert.rejects(
+        () => saveGrade(dean, lesson.id, 'outsider', { grade: 90, version: null }),
+        {
+          code: 'INVALID_STUDENT',
+        },
+      );
+      const data = await bootstrapFor(dean);
+      assert.equal(data.assignments.length, 1);
+      assert.equal(data.assignments[0].teacherId, dean.id);
+      assert.deepEqual(
+        data.grades.map((grade) => [grade.lessonId, grade.grade]),
+        [[lesson.id, 97]],
+      );
+      assert.ok(data.users.some((user) => user.id === 'student' && !user.email));
+      assert.ok(!data.users.some((user) => user.id === 'outsider' || user.id === 'admin'));
+      assert.ok(data.lessons.some((item) => item.id === 'historical'));
+      const student = await bootstrapFor({ id: 'student' });
+      assert.ok(student.users.some((user) => user.id === dean.id));
+      assert.ok(student.assignments.some((assignment) => assignment.teacherId === dean.id));
+    });
   } finally {
     await closeDatabase();
     assert.equal(dirname(directory), tmpdir());

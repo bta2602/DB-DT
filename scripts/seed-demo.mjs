@@ -8,6 +8,7 @@ import { CAMPUS_SEED_ID, createCampusData } from '../database/seeds/campus-data.
 import { prepareCampusUpgrade, readSeedContext } from '../database/upgrade-campus.mjs';
 import { closeDatabase, getDatabase } from '../database/connection.mjs';
 import { completeDemoAcademicMetadata } from '../database/seeds/demo-academic.mjs';
+import { provisionDemoDean } from '../database/seeds/demo-dean.mjs';
 
 try {
   if (process.env.DATABASE_URL) {
@@ -119,7 +120,11 @@ try {
     connection.close();
   }
   if (snapshot) await seed(snapshot, 'Учебные группы и расписание на четыре недели');
-  if (enabled) await completeDemoAcademicMetadata(await getDatabase());
+  if (enabled) {
+    const db = await getDatabase();
+    await completeDemoAcademicMetadata(db);
+    await provisionDemoDean(db);
+  }
 
   const reader = new DatabaseSync(filename, { readOnly: true });
   const users = new Map(

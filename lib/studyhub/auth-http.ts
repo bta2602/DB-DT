@@ -22,6 +22,7 @@ import {
   savePeriodMarks,
   saveSubmission,
   isDemoEnabled,
+  getDemoRoles,
   signInDemo,
   switchAccountMode,
   runAuthRequest,
@@ -34,9 +35,11 @@ import { maxSubmissionBytes, type Role } from './api-contract';
 import { userNameFields } from './user-names.mjs';
 import { databaseErrorInfo } from '../../database/connection.mjs';
 import { periodMarksFields } from './period-marks.mjs';
+import { isInstructorRole } from './roles.mjs';
 
 const COOKIE = 'studyhub_session';
 const BODY_LIMIT = 16 * 1024;
+const loopbackAuthority = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?$/i;
 type StoredSession = NonNullable<Awaited<ReturnType<typeof readSession>>>;
 
 function expectedOrigin(request: NextRequest) {
@@ -44,11 +47,9 @@ function expectedOrigin(request: NextRequest) {
   const incoming = new URL(request.url);
   // NextRequest can normalize 127.0.0.1 to localhost. Preserve the browser's
   // actual authority from Host; forwarded headers are intentionally ignored.
-  const host = request.headers.get('host');
-  if (
-    !configured &&
-    (!host || !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?$/i.test(host))
-  ) {
+  const host = request.headers.get('host') || '';
+  const localAddress = loopbackAuthority.test(host) ? `${incoming.protocol}//${host}` : '';
+  if (!configured && !localAddress) {
     throw new AuthError(
       503,
       'ORIGIN_NOT_CONFIGURED',
@@ -56,8 +57,11 @@ function expectedOrigin(request: NextRequest) {
     );
   }
   let origin: URL;
+  let localRequest: URL | null;
   try {
-    origin = new URL(configured || `${incoming.protocol}//${host}`);
+    origin = new URL(configured || localAddress);
+    localRequest =
+      loopbackAuthority.test(origin.hostname) && localAddress ? new URL(localAddress) : null;
   } catch {
     throw new AuthError(
       503,
@@ -65,7 +69,7 @@ function expectedOrigin(request: NextRequest) {
       'Некорректный адрес сервера. Проверьте STUDYHUB_ORIGIN.',
     );
   }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
+  const local = loopbackAuthority.test(origin.hostname);
   if (
     (!configured && !local) ||
     (origin.protocol !== 'https:' && !local) ||
@@ -76,6 +80,11 @@ function expectedOrigin(request: NextRequest) {
       'ORIGIN_NOT_CONFIGURED',
       'Для этого адреса требуется настройка HTTPS и STUDYHUB_ORIGIN на сервере.',
     );
+  }
+  // Compare the browser Origin against the actual loopback address, while keeping
+  // the configured scheme and port. Cookies and CSRF tokens stay tied to that host.
+  if (localRequest?.protocol === origin.protocol && localRequest.port === origin.port) {
+    return localRequest.origin;
   }
   return origin.origin;
 }
@@ -208,10 +217,12 @@ export function getSession(request: NextRequest) {
   return execute(request, async () => {
     const existing = await readSession(request.cookies.get(COOKIE)?.value || '');
     const session = existing || (await createGuestSession());
+    const demoEnabled = await isDemoEnabled();
     const response = json({
       user: session.user,
       csrfToken: session.csrfToken,
-      demoEnabled: await isDemoEnabled(),
+      demoEnabled,
+      demoRoles: await getDemoRoles(demoEnabled),
       availableModes: existing?.availableModes,
       accountEmail: existing?.accountEmail,
     });
@@ -554,7 +565,7 @@ export function submissionMutation(request: NextRequest, assignmentId: string) {
 export function materialMutation(request: NextRequest) {
   return execute(request, async () => {
     const session = await mutationSession(request, true);
-    if (session.user!.role !== 'teacher')
+    if (!isInstructorRole(session.user!.role))
       throw new AuthError(403, 'TEACHER_REQUIRED', 'Материалы публикует преподаватель предмета.');
     const upload = await uploadedForm(request, ['file', 'title', 'subjectId']);
     return json(

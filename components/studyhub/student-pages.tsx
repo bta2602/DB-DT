@@ -36,7 +36,7 @@ import { AnnouncementsPanel } from './publication-panels';
 import { useBrowserStorage } from './use-browser-storage';
 import { StorageFeedback } from './storage-feedback';
 import { readUserName, UserNameFields } from './user-name-fields';
-import { StudentPeriodMarks } from './period-marks';
+import { StudentJournal } from './student-journal';
 import {
   defaultTaskFilters,
   isStudentTaskFilters,
@@ -591,7 +591,7 @@ export function SubjectsPage() {
   const { t, locale } = useI18n();
   const { data, user, downloadFile, notify } = useStudyHub();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<'grades' | 'materials'>('grades');
+  const [tab, setTab] = useState<'journal' | 'grades' | 'materials'>('journal');
   const [sort, setSort] = useState<SortState>({ key: 'date', direction: 'desc' });
   const subject = data.subjects.find((item) => item.id === selectedId);
   if (!subject)
@@ -611,7 +611,7 @@ export function SubjectsPage() {
                   key={item.id}
                   onClick={() => {
                     setSelectedId(item.id);
-                    setTab('grades');
+                    setTab('journal');
                   }}
                 >
                   <span className="subject-icon">
@@ -636,19 +636,22 @@ export function SubjectsPage() {
         )}
       </>
     );
-  const grades = sortRows(
-    subjectGrades(data, user?.id, subject.id).map((row) => ({
-      ...row,
-      title: row.source === 'lesson' ? t(row.title) : row.title,
-    })),
-    sort,
-    (row, key) => {
-      if (key === 'date') return Date.parse(row.date);
-      if (key === 'grade') return row.grade;
-      return key === 'comment' ? row.comment : row.title;
-    },
-    locale,
-  );
+  const grades =
+    tab === 'grades'
+      ? sortRows(
+          subjectGrades(data, user?.id, subject.id).map((row) => ({
+            ...row,
+            title: row.source === 'lesson' ? t(row.title) : row.title,
+          })),
+          sort,
+          (row, key) => {
+            if (key === 'date') return Date.parse(row.date);
+            if (key === 'grade') return row.grade;
+            return key === 'comment' ? row.comment : row.title;
+          },
+          locale,
+        )
+      : [];
   const materials = data.materials.filter((item) => item.subjectId === subject.id);
   return (
     <>
@@ -660,7 +663,8 @@ export function SubjectsPage() {
       <div className="tabs mb" role="group" aria-label={t('Раздел предмета')}>
         {(
           [
-            ['grades', t('Оценки')],
+            ['journal', t('Журнал')],
+            ['grades', t('Список оценок')],
             ['materials', t('Материалы')],
           ] as const
         ).map(([value, label]) => (
@@ -675,7 +679,7 @@ export function SubjectsPage() {
           </button>
         ))}
       </div>
-      {tab === 'grades' && <StudentPeriodMarks subjectId={subject.id} />}
+      {tab === 'journal' && <StudentJournal key={subject.id} subjectId={subject.id} />}
       {tab === 'grades' &&
         (grades.length ? (
           <div className="card table-wrap">

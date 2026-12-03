@@ -1,5 +1,7 @@
 'use client';
 
+import registerStyles from './academic-register.module.css';
+
 import { useState, type FormEvent } from 'react';
 import { SortHeading } from './sort-heading';
 import { sortRows, nextSort, type SortState } from '@/lib/studyhub/table-sort';
@@ -163,7 +165,7 @@ export function RoomsPage() {
   const change = (key: keyof typeof filters, value: string) =>
     storage.setValue({ ...filters, [key]: value });
   return (
-    <>
+    <div className={registerStyles.workspace}>
       <PageHeading
         title={labels.rooms}
         description={labels.roomsIntro}
@@ -176,7 +178,7 @@ export function RoomsPage() {
           )
         }
       />
-      <div className="control-panel">
+      <div className={`control-panel ${registerStyles.filters} ${registerStyles.registryFilters}`}>
         <div className="control-grid">
           <Field label={labels.search}>
             <input
@@ -244,7 +246,13 @@ export function RoomsPage() {
         {!availabilityKnown && <p className="campus-notice">{labels.unknownOccupancy}</p>}
       </div>
       {rooms.length ? (
-        <div className="card table-wrap">
+        <div
+          className={`card table-wrap ${registerStyles.table}`}
+          data-actions={user?.role === 'admin'}
+          role="region"
+          aria-label={labels.rooms}
+          tabIndex={0}
+        >
           <table className="data-table">
             <thead>
               <tr>
@@ -289,10 +297,13 @@ export function RoomsPage() {
                       ) : lesson ? (
                         <>
                           <Badge kind="neutral">{labels.busy}</Badge>
-                          <br />
-                          <span className="muted">
-                            {data.groups.find((group) => group.id === lesson.groupId)?.name} ·{' '}
-                            {labels.until} {formatTime(lesson.endsAt)}
+                          <span className={registerStyles.roomStatus}>
+                            <span>
+                              {data.groups.find((group) => group.id === lesson.groupId)?.name}
+                            </span>
+                            <span>
+                              {labels.until} {formatTime(lesson.endsAt)}
+                            </span>
                           </span>
                         </>
                       ) : (
@@ -330,6 +341,6 @@ export function RoomsPage() {
           onClose={() => setEditing(null)}
         />
       )}
-    </>
+    </div>
   );
 }

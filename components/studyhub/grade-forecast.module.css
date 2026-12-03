@@ -1,0 +1,81 @@
+/* Hallmark · redesign: full · shape: app screen · theme: Coral · genre: modern-minimal · v2.0.0 */
+/* Critique: forecasts read as a note beneath the actual semester results. */
+
+.card {
+  padding: var(--space-4) var(--space-6);
+  border-inline-start: 2px solid var(--line-strong, var(--control-border));
+  background: var(--surface-alt, var(--control-surface));
+}
+
+.heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3) var(--space-6);
+}
+
+.heading h3 {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-title, var(--font-sans));
+  font-size: var(--text-base);
+  overflow-wrap: break-word;
+}
+
+.card p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.heading button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.heading button:active {
+  border-color: var(--focus);
+  transform: translateY(1px);
+}
+
+.response:not(:empty) {
+  margin-block-start: var(--space-3);
+}
+
+.response .stage {
+  font-weight: 600;
+}
+
+.scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-6);
+  max-inline-size: 25rem;
+  margin: var(--space-2) 0 0;
+}
+
+.scores dt {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.scores dd {
+  margin: var(--space-1) 0 0;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+@media (max-width: 35rem) {
+  .card {
+    padding-inline: var(--space-4);
+  }
+
+  .heading {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}

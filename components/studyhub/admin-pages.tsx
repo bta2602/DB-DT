@@ -11,6 +11,7 @@ import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { LessonEditor } from './lesson-editor';
 import { ScheduleLessonCard } from './schedule-lesson-card';
 import scheduleStyles from './schedule.module.css';
+import registerStyles from './academic-register.module.css';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type {
   Bootstrap,
@@ -153,15 +154,23 @@ function Table({
   sort,
   onSort,
   actionColumn = true,
+  label,
 }: {
   headers: string[];
   children: ReactNode;
   sort: SortState;
   onSort: (key: string) => void;
   actionColumn?: boolean;
+  label?: string;
 }) {
   return (
-    <div className="card table-wrap">
+    <div
+      className={`card table-wrap ${registerStyles.table}`}
+      data-actions={actionColumn}
+      role={label ? 'region' : undefined}
+      aria-label={label}
+      tabIndex={label ? 0 : undefined}
+    >
       <table className="data-table">
         <thead>
           <tr>
@@ -188,22 +197,16 @@ function Table({
   );
 }
 
-function Statistics({ items }: { items: [number, string, string][] }) {
-  const { t } = useI18n();
+function Statistics({ items }: { items: [number, string][] }) {
   return (
-    <div className="teacher-stats">
-      {items.map(([value, label, icon]) => (
-        <div className="teacher-stat" key={t(label)}>
-          <span className="stat-icon">
-            <Icon name={icon} />
-          </span>
-          <div>
-            <strong>{value}</strong>
-            <p>{t(label)}</p>
-          </div>
+    <dl className={registerStyles.figures}>
+      {items.map(([value, label]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
@@ -223,15 +226,15 @@ export function LessonList({
   lessons = lessons.filter((lesson) => !lesson.archivedAt);
   if (!lessons.length)
     return (
-      <div className="card">
-        <EmptyState
-          title={t('Занятий пока нет')}
-          description={t('Здесь появится опубликованное расписание.')}
-        />
+      <div className={scheduleStyles.empty}>
+        <p>
+          <strong>{t('Занятий пока нет')}</strong>
+        </p>
+        {!compact && <p>{t('Здесь появится опубликованное расписание.')}</p>}
       </div>
     );
   return (
-    <div className="schedule-list">
+    <div className={scheduleStyles.timeline}>
       {lessons.map((lesson) => {
         if (compact) {
           return <ScheduleLessonCard key={lesson.id} lesson={lesson} onEdit={onEdit} now={now} />;
@@ -239,28 +242,24 @@ export function LessonList({
         const status = lessonStatus(lesson, now ?? snapshotTime);
         const schedule = lessonSchedule(lesson, data.lessons);
         return (
-          <div className="publication-lesson" key={lesson.id}>
-            <div className="lesson-time">
+          <article className={scheduleStyles.overviewLesson} key={lesson.id} data-status={status}>
+            <div className={scheduleStyles.time}>
               {lesson.kind === 'srsp' ? t('СРСП') : formatTime(schedule.startsAt)}
               {lesson.kind === 'srsp' && <small>{formatTime(schedule.startsAt)}</small>}
               {schedule.endsAt && <small>{formatTime(schedule.endsAt)}</small>}
             </div>
-            <span className="subject-icon">
-              <Icon name="book" />
-            </span>
-            <div className="grow">
+            <div className={scheduleStyles.subject}>
               <strong>{referenceName(data.subjects, lesson.subjectId)}</strong>
-              <p>
-                {t(lessonKindLabel(lesson.kind))} · {referenceName(data.users, lesson.teacherId)}
-              </p>
-              <small>
-                {referenceName(data.groups, lesson.groupId)}{' '}
+              <span className={scheduleStyles.metadata}>
+                <span>{t(lessonKindLabel(lesson.kind))}</span>
+                <span>{referenceName(data.users, lesson.teacherId)}</span>
+                <span>{referenceName(data.groups, lesson.groupId)}</span>
                 {schedule.roomId && (
-                  <>
-                    {t('· Ауд.')} {referenceName(data.rooms, schedule.roomId)}
-                  </>
+                  <span>
+                    {t('Аудитория')} {referenceName(data.rooms, schedule.roomId)}
+                  </span>
                 )}
-              </small>
+              </span>
             </div>
             <Badge kind={status === 'current' ? '' : status === 'cancelled' ? 'red' : 'neutral'}>
               {t(statusNames[status])}
@@ -277,7 +276,7 @@ export function LessonList({
                 <Icon name="edit" className="sm" />
               </button>
             )}
-          </div>
+          </article>
         );
       })}
     </div>
@@ -591,9 +590,9 @@ export function AdminOverview() {
     .filter((lesson) => lessonStatus(lesson, now) === 'upcoming' && lessonDay(lesson) === today)
     .sort((a, b) => lessonSortKey(a, data.lessons).localeCompare(lessonSortKey(b, data.lessons)));
   return (
-    <>
+    <div className={registerStyles.workspace}>
       <PageHeading
-        title={t('Учебный день под контролем.')}
+        title={t('Обзор занятий')}
         description={t('Кто сейчас на занятии, в какой группе и аудитории.')}
         action={
           <button type="button" className="button primary" onClick={() => setEditing('new')}>
@@ -603,7 +602,7 @@ export function AdminOverview() {
         }
       />
       <SetupHint onOpen={() => setEditing('new')} />
-      <div className="control-panel">
+      <div className={`control-panel ${registerStyles.filters}`}>
         <div className="control-grid">
           <LessonFilters
             filters={filters}
@@ -631,38 +630,35 @@ export function AdminOverview() {
       </div>
       <Statistics
         items={[
-          [active.length, t('Занятий идут сейчас'), 'calendar'],
-          [
-            new Set(active.map((lesson) => lesson.teacherId)).size,
-            t('Преподавателей на парах'),
-            'users',
-          ],
+          [active.length, t('Занятий идут сейчас')],
+          [new Set(active.map((lesson) => lesson.teacherId)).size, t('Преподавателей на парах')],
           [
             new Set(active.map((lesson) => lesson.roomId).filter(Boolean)).size,
             labels.occupiedRooms,
-            'building',
           ],
         ]}
       />
-      <section>
-        <div className="section-head">
-          <h2>{t('Сейчас на занятиях')}</h2>
-          <span className="live-clock">
-            {formatTime(new Date(now).toISOString())} ·{' '}
-            {formatDate(new Date(now).toISOString(), locale)}
-          </span>
-        </div>
-        <LessonList lessons={active} now={now} onEdit={setEditing} />
-      </section>
-      <section className="mt">
-        <div className="section-head">
-          <h2>{t('Следующие занятия')}</h2>
-          <Link href="/schedule" className="button small">
-            {t('Расписание')}
-          </Link>
-        </div>
-        <LessonList lessons={next.slice(0, 6)} now={now} onEdit={setEditing} />
-      </section>
+      <div className={registerStyles.overviewSections}>
+        <section className={registerStyles.section}>
+          <div className={registerStyles.sectionHeader}>
+            <h2>{t('Сейчас на занятиях')}</h2>
+            <time dateTime={new Date(now).toISOString()} className={registerStyles.snapshot}>
+              <span>{formatDate(new Date(now).toISOString(), locale)}</span>
+              <strong>{formatTime(new Date(now).toISOString())}</strong>
+            </time>
+          </div>
+          <LessonList lessons={active} now={now} onEdit={setEditing} />
+        </section>
+        <section className={registerStyles.section}>
+          <div className={registerStyles.sectionHeader}>
+            <h2>{t('Следующие занятия')}</h2>
+            <Link href="/schedule" className="button small">
+              {t('Расписание')}
+            </Link>
+          </div>
+          <LessonList lessons={next.slice(0, 6)} now={now} onEdit={setEditing} />
+        </section>
+      </div>
       <AnnouncementsPanel />
       {editing && (
         <LessonEditor
@@ -670,7 +666,7 @@ export function AdminOverview() {
           onClose={() => setEditing(null)}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -714,9 +710,12 @@ export function SchedulePage() {
           day.setUTCDate(day.getUTCDate() + index);
           return day.toISOString().slice(0, 10);
         });
-  const shown = filtered.filter((lesson) => dates.includes(lessonDay(lesson))).length;
+  const today = dateKey(new Date(now));
+  const lessonsByDay = new Map(dates.map((day) => [day, [] as Lesson[]]));
+  for (const lesson of filtered) lessonsByDay.get(lessonDay(lesson))?.push(lesson);
+  const shown = [...lessonsByDay.values()].reduce((count, lessons) => count + lessons.length, 0);
   return (
-    <div className={scheduleStyles.page}>
+    <div className={`${registerStyles.workspace} ${scheduleStyles.page}`}>
       <PageHeading
         title={t('Расписание')}
         description={t('Занятия, преподаватели и аудитории.')}
@@ -729,8 +728,8 @@ export function SchedulePage() {
           )
         }
       />
-      <div className={`control-panel ${scheduleStyles.controls}`}>
-        <div className="control-actions schedule-controls">
+      <div className={`control-panel ${registerStyles.filters} ${scheduleStyles.controls}`}>
+        <div className={`control-actions schedule-controls ${scheduleStyles.calendarBar}`}>
           <Field label={t('Дата')}>
             <input
               type="date"
@@ -746,11 +745,7 @@ export function SchedulePage() {
               <Icon name="arrowLeft" className="sm" />
               {labels.previous}
             </button>
-            <button
-              type="button"
-              className="button"
-              onClick={() => setDate(dateKey(new Date(now)))}
-            >
+            <button type="button" className="button" onClick={() => setDate(today)}>
               {t('Сегодня')}
             </button>
             <button type="button" className="button" onClick={() => moveDate(1)}>
@@ -804,21 +799,29 @@ export function SchedulePage() {
       </div>
       {admin && <SetupHint onOpen={() => setEditing('new')} />}
       <div className={`${scheduleStyles.days} ${mode === 'week' ? scheduleStyles.week : ''}`}>
-        {dates.map((day) => (
-          <section key={day}>
-            <h2 className="schedule-date-title">{formatDate(day, locale)}</h2>
-            <LessonList
-              lessons={filtered
-                .filter((lesson) => lessonDay(lesson) === day)
-                .sort((a, b) =>
-                  lessonSortKey(a, data.lessons).localeCompare(lessonSortKey(b, data.lessons)),
-                )}
-              now={now}
-              onEdit={admin ? setEditing : undefined}
-              compact
-            />
-          </section>
-        ))}
+        {dates.map((day) => {
+          const lessons = (lessonsByDay.get(day) ?? []).sort((a, b) =>
+            lessonSortKey(a, data.lessons).localeCompare(lessonSortKey(b, data.lessons)),
+          );
+          return (
+            <section key={day} className={scheduleStyles.day}>
+              <header className={scheduleStyles.dayHeading}>
+                <h2 className="schedule-date-title">
+                  <time dateTime={day} aria-current={day === today ? 'date' : undefined}>
+                    {formatDate(day, locale)}
+                  </time>
+                </h2>
+                {day === today && <span className={scheduleStyles.today}>{t('Сегодня')}</span>}
+              </header>
+              <LessonList
+                lessons={lessons}
+                now={now}
+                onEdit={admin ? setEditing : undefined}
+                compact
+              />
+            </section>
+          );
+        })}
       </div>
       {editing && (admin || (canCreateLesson && editing === 'new')) && (
         <LessonEditor
@@ -1071,7 +1074,7 @@ export function PeoplePage() {
     </button>
   );
   return (
-    <>
+    <div className={registerStyles.workspace}>
       <PageHeading
         title={t('Пользователи и группы')}
         description={t('Справочники учебного пространства.')}
@@ -1088,16 +1091,16 @@ export function PeoplePage() {
       />
       <Statistics
         items={[
-          [data.users.filter((user) => user.role === 'student').length, t('Студентов'), 'users'],
-          [
-            data.users.filter((user) => isInstructorRole(user.role)).length,
-            t('Преподавателей'),
-            'book',
-          ],
-          [data.groups.length, t('Учебных групп'), 'building'],
+          [data.users.filter((user) => user.role === 'student').length, t('Студентов')],
+          [data.users.filter((user) => isInstructorRole(user.role)).length, t('Преподавателей')],
+          [data.groups.length, t('Учебных групп')],
         ]}
       />
-      <div className="tabs mb directory-tabs" role="group" aria-label={t('Справочники')}>
+      <div
+        className={`tabs directory-tabs ${registerStyles.directoryTabs}`}
+        role="group"
+        aria-label={t('Справочники')}
+      >
         {Object.entries(tabs).map(([value, title]) => (
           <button
             type="button"
@@ -1115,7 +1118,7 @@ export function PeoplePage() {
           </button>
         ))}
       </div>
-      <div className="control-panel">
+      <div className={`control-panel ${registerStyles.filters} ${registerStyles.registryFilters}`}>
         <div className="control-grid">
           <Field label={t('Поиск по справочнику')}>
             <input
@@ -1231,6 +1234,7 @@ export function PeoplePage() {
           sort={sort}
           onSort={changeSort}
           actionColumn={tab !== 'teachingAssignments'}
+          label={tabs[tab]}
         >
           {tab === 'users' &&
             sorted.users.slice(start, start + pageSize).map((user) => (
@@ -1270,7 +1274,10 @@ export function PeoplePage() {
         </Table>
       )}
       {count > 0 && (
-        <nav className="directory-pagination" aria-label={t('Страницы справочника')}>
+        <nav
+          className={`directory-pagination ${registerStyles.pagination}`}
+          aria-label={t('Страницы справочника')}
+        >
           <span className="muted" role="status">
             {t('Записи {start}–{end} из {count}', {
               start: start + 1,
@@ -1302,6 +1309,6 @@ export function PeoplePage() {
         </nav>
       )}
       {editing && <DirectoryEditor {...editing} onClose={() => setEditing(null)} />}
-    </>
+    </div>
   );
 }

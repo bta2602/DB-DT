@@ -5,34 +5,21 @@ import type {
   Bootstrap,
   PeriodMarks,
   PeriodMarksInput,
-  SemesterJournalMarks,
   SemesterStage,
+  SemesterJournal,
+  SemesterJournalMarks,
   User,
 } from '@/lib/studyhub/api-contract';
 import { lessonPeriod, campusDate } from '@/lib/studyhub/lesson-rules.mjs';
 import { downloadCsv } from '@/lib/studyhub/journal-csv';
-import { journalStudentName } from '@/lib/studyhub/journal-columns';
+import { journalDate, journalStudentName } from '@/lib/studyhub/journal-columns';
+import { nextSort, sortRows, type SortState } from '@/lib/studyhub/table-sort';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
-import { Field, Modal, Person } from './shared';
+import { Field, Modal } from './shared';
+import { SortHeading } from './sort-heading';
+import styles from './student-journal.module.css';
 
-const fields = ['rk1', 'r1', 'rk2', 'r2', 'examScore', 'finalGrade'] as const;
-const shortLabels = {
-  rk1: 'РК1',
-  r1: 'Р1',
-  rk2: 'РК2',
-  r2: 'Р2',
-  examScore: 'Экзамен',
-  finalGrade: 'Итог',
-};
-const fullLabels = {
-  rk1: 'Рубежный контроль 1',
-  r1: 'Рейтинг 1',
-  rk2: 'Рубежный контроль 2',
-  r2: 'Рейтинг 2',
-  examScore: 'Оценка за экзамен',
-  finalGrade: 'Итоговая оценка',
-};
 type Period = Pick<PeriodMarks, 'academicYear' | 'semester'>;
 export const periodKey = (p: Period) => p.academicYear + '-' + p.semester;
 export const periodLabel = (p: Period, semesterLabel: string) =>
@@ -71,53 +58,137 @@ export function journalPeriods(
   return periods;
 }
 
+const resultBlocks = [
+  {
+    phase: 'rk1',
+    title: 'Первый рубеж',
+    fields: [
+      ['current1', 'Ср. ТК1'],
+      ['rk1', 'РК1'],
+      ['r1', 'Р1'],
+    ],
+    editor: 'Рубежный контроль 1',
+  },
+  {
+    phase: 'rk2',
+    title: 'Второй рубеж',
+    fields: [
+      ['current2', 'Ср. ТК2'],
+      ['rk2', 'РК2'],
+      ['r2', 'Р2'],
+    ],
+    editor: 'Рубежный контроль 2',
+  },
+  {
+    phase: 'examScore',
+    title: 'Сессия',
+    fields: [
+      ['admissionRating', 'Рейтинг допуска'],
+      ['examScore', 'Оценка за экзамен'],
+      ['finalGrade', 'Итоговая оценка'],
+    ],
+    editor: 'Оценка за экзамен',
+  },
+] as const;
+
+type Block = (typeof resultBlocks)[number];
+type Phase = SemesterStage;
+type StudentResult = { student: User; marks: SemesterJournalMarks };
+type Localize = ReturnType<typeof useI18n>['t'];
+
+function stageMessage(marks: SemesterJournalMarks, phase: Phase, t: Localize) {
+  const stage = marks.stages[phase];
+  switch (stage.reason) {
+    case 'waiting':
+      return t('Откроется {date}', { date: journalDate(stage.opensOn, true) });
+    case 'incomplete':
+      return t('Обязательных отметок осталось: {count}', { count: stage.missing });
+    case 'no-assessments':
+      return t('Нужна хотя бы одна текущая оценка.');
+    case 'needs-ratings':
+      return t('Сначала заполните оба рубежных контроля.');
+    case 'not-admitted':
+      return t('Рейтинг допуска ниже 50.');
+    default:
+      return phase === 'examScore' && marks.examScore !== null && marks.examScore < 50
+        ? t('Экзамен не сдан')
+        : '';
+  }
+}
+
+function localizedScore(score: number | null, locale: string) {
+  return score === null
+    ? '—'
+    : new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(score);
+}
+
+export function StudentSemesterResults({ marks }: { marks: SemesterJournalMarks }) {
+  const { locale, t } = useI18n();
+  return (
+    <div className={styles.results + ' ' + styles.studentResults}>
+      {resultBlocks.map((block) => {
+        const status = stageMessage(marks, block.phase, t);
+        return (
+          <section className={styles.resultBlock} data-phase={block.phase} key={block.phase}>
+            <h3>{t(block.title)}</h3>
+            <dl className={styles.resultScores}>
+              {block.fields.map(([field, label]) => (
+                <div key={field}>
+                  <dt>{t(label)}</dt>
+                  <dd>{localizedScore(marks[field], locale)}</dd>
+                </div>
+              ))}
+            </dl>
+            {status && (marks[block.phase] === null || block.phase === 'examScore') && (
+              <p className={styles.resultStatus}>{status}</p>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function PeriodEditor({
-  record,
-  student,
+  result,
+  block,
   subjectName,
   onClose,
+  onReload,
 }: {
-  record: SemesterJournalMarks;
-  student: User;
+  result: StudentResult;
+  block: Block;
   subjectName: string;
   onClose: () => void;
+  onReload: () => void;
 }) {
   const { t } = useI18n();
   const { mutate, notify } = useStudyHub();
-  const phases = ['rk1', 'rk2', 'examScore'] as const;
-  const [phase, setPhase] = useState<SemesterStage>(
-    () => phases.find((item) => !record.stages[item].reason) ?? 'rk1',
-  );
-  const [score, setScore] = useState(() => record[phase]?.toString() ?? '');
-  const gate = record.stages[phase];
-  const messages = {
-    waiting: t('Ввод результатов откроется {date}.', { date: gate.opensOn }),
-    incomplete: t('Осталось заполнить отметок: {count}.', { count: gate.missing }),
-    'no-assessments': t('Для расчёта рейтинга нужна хотя бы одна текущая оценка.'),
-    'needs-ratings': t('Сначала заполните оба рубежных контроля.'),
-    'not-admitted': t('Для допуска к экзамену нужно не менее 50 баллов рейтинга допуска.'),
-  };
+  const { marks, student } = result;
+  const blocked = Boolean(marks.stages[block.phase].reason);
+  const [draft, setDraft] = useState(marks[block.phase]?.toString() ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current || gate.reason) return;
-    const next: PeriodMarksInput = {
-      groupId: record.groupId,
-      subjectId: record.subjectId,
-      studentId: record.studentId,
-      academicYear: record.academicYear,
-      semester: record.semester,
-      version: record.version,
-      phase,
-      score: score.trim() === '' ? null : Number(score),
-    };
+    if (lock.current || blocked) return;
     lock.current = true;
     setBusy(true);
     setError('');
+    const next: PeriodMarksInput = {
+      groupId: marks.groupId,
+      subjectId: marks.subjectId,
+      studentId: marks.studentId,
+      academicYear: marks.academicYear,
+      semester: marks.semester,
+      version: marks.version,
+      phase: block.phase,
+      score: draft.trim() === '' ? null : Number(draft),
+    };
     try {
       await mutate('PUT', '/api/period-marks', next);
+      onReload();
       notify(t('Отметка сохранена.'));
       onClose();
     } catch (cause) {
@@ -128,48 +199,29 @@ function PeriodEditor({
     }
   }
   return (
-    <Modal title={t('РК и рейтинги')} onClose={onClose} closeDisabled={busy}>
+    <Modal title={t(block.editor)} onClose={onClose} closeDisabled={busy}>
       <p className="grade-editor-student">{journalStudentName(student)}</p>
       <p className="small muted mb">
-        {subjectName} · {periodLabel(record, t('Семестр'))}
+        {subjectName} · {periodLabel(marks, t('Семестр'))}
       </p>
       <form onSubmit={save} aria-busy={busy}>
-        <Field label={t('Этап оценивания')}>
-          <select
-            value={phase}
-            disabled={busy}
-            onChange={(event) => {
-              const next = phases.find((item) => item === event.target.value);
-              if (next) {
-                setPhase(next);
-                setScore(record[next]?.toString() ?? '');
-                setError('');
-              }
-            }}
-          >
-            {phases.map((item) => (
-              <option key={item} value={item}>
-                {t(fullLabels[item])}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t(fullLabels[phase])}>
+        <Field label={t(block.editor)}>
           <input
-            name={phase}
+            autoFocus
+            name={block.phase}
             type="number"
             min={0}
             max={100}
             step="0.01"
             inputMode="decimal"
-            disabled={busy || !!gate.reason}
-            value={score}
-            onChange={(e) => setScore(e.target.value)}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            disabled={busy || blocked}
           />
         </Field>
         <p className="small muted" role="status">
-          {gate.reason
-            ? messages[gate.reason]
+          {blocked
+            ? stageMessage(marks, block.phase, t)
             : t('Шкала 0–100. Чтобы снять оценку, очистите поле.')}
         </p>
         {error && (
@@ -181,7 +233,7 @@ function PeriodEditor({
           <button type="button" className="button" onClick={onClose} disabled={busy}>
             {t('Отмена')}
           </button>
-          <button type="submit" className="button primary" disabled={busy || !!gate.reason}>
+          <button type="submit" className="button primary" disabled={busy || blocked}>
             {busy ? t('Сохраняем…') : t('Сохранить')}
           </button>
         </div>
@@ -194,103 +246,137 @@ export function PeriodJournal({
   groupId,
   subjectId,
   students,
+  journal,
   period,
-  byStudent,
+  retry,
 }: {
   groupId: string;
   subjectId: string;
   students: User[];
+  journal: SemesterJournal;
   period: Period;
-  byStudent: Map<string, SemesterJournalMarks>;
+  retry: () => void;
 }) {
   const { data } = useStudyHub();
-  const { t } = useI18n();
-  const [editor, setEditor] = useState<{ student: User; record: SemesterJournalMarks } | null>(
-    null,
-  );
+  const { locale, t } = useI18n();
+  const [sort, setSort] = useState<SortState>({ key: 'name', direction: 'asc' });
+  const [editor, setEditor] = useState<{ result: StudentResult; block: Block } | null>(null);
+  const byStudent = new Map(journal.students.map((row) => [row.studentId, row.marks]));
+  const results = students.flatMap((student) => {
+    const marks = byStudent.get(student.id);
+    return marks ? [{ student, marks }] : [];
+  });
   const subjectName = data.subjects.find((s) => s.id === subjectId)?.name ?? '';
   const groupName = data.groups.find((g) => g.id === groupId)?.name ?? '';
+  const sorted = sortRows(
+    results,
+    sort,
+    ({ student, marks }, field) => {
+      if (field === 'name') return journalStudentName(student);
+      for (const block of resultBlocks) {
+        for (const [key] of block.fields) if (field === key) return marks[key];
+      }
+      return null;
+    },
+    locale,
+  );
   function exportMarks() {
-    downloadCsv(`studyhub-period-${periodKey(period)}.csv`, [
+    const fields = resultBlocks.flatMap((block) => [...block.fields]);
+    downloadCsv('studyhub-period-' + periodKey(period) + '.csv', [
       [t('Группа'), groupName],
       [t('Предмет'), subjectName],
       [t('Семестр'), periodLabel(period, t('Семестр'))],
-      [t('Студент'), ...fields.map((f) => t(shortLabels[f]))],
-      ...students.map((s) => [
-        journalStudentName(s),
-        ...fields.map((f) => byStudent.get(s.id)?.[f] ?? null),
+      [t('Студент'), ...fields.map(([, label]) => t(label))],
+      ...sorted.map(({ student, marks }) => [
+        journalStudentName(student),
+        ...fields.map(([field]) => marks[field]),
       ]),
     ]);
   }
   return (
-    <section className="card">
-      <div className="teacher-journal-head period-journal-head">
-        <div>
-          <h2>
-            {subjectName} · {groupName}
-          </h2>
-          <p>{t('Рубежный контроль и рейтинг за каждый период семестра.')}</p>
+    <div className={styles.results}>
+      <div className={styles.header}>
+        <div className={styles.resultTitle}>
+          <h2>{subjectName}</h2>
+          <p>{groupName}</p>
         </div>
-        <button
-          type="button"
-          className="button"
-          disabled={!byStudent.size || !students.length}
-          onClick={exportMarks}
-        >
+        <button type="button" className="button" disabled={!results.length} onClick={exportMarks}>
           {t('Скачать CSV')}
         </button>
       </div>
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('Студент')}</th>
-              {fields.map((f) => (
-                <th scope="col" key={f} title={t(fullLabels[f])}>
-                  {t(shortLabels[f])}
-                </th>
-              ))}
-              <th scope="col">{t('Действие')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {students.map((student) => {
-              const record = byStudent.get(student.id);
-              return (
-                <tr key={student.id}>
-                  <td>
-                    <Person user={student} />
-                  </td>
-                  {fields.map((f) => (
-                    <td key={f}>{record?.[f] ?? '—'}</td>
-                  ))}
-                  <td>
-                    <button
-                      type="button"
-                      className="button small"
-                      aria-label={t('Изменить: {name}', { name: journalStudentName(student) })}
-                      disabled={!record}
-                      onClick={() => {
-                        if (record) setEditor({ student, record });
-                      }}
-                    >
-                      {t('Изменить')}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-            {!students.length && (
-              <tr>
-                <td colSpan={fields.length + 2}>{t('Студентов не найдено')}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      {!sorted.length && <p role="status">{t('Студентов не найдено')}</p>}
+      {sorted.length > 0 &&
+        resultBlocks.map((block) => (
+          <section key={block.phase} className={styles.resultBlock} data-phase={block.phase}>
+            <h3>{t(block.title)}</h3>
+            <div className="table-wrap">
+              <table className={styles.resultTable + ' data-table'}>
+                <thead>
+                  <tr>
+                    <SortHeading
+                      column="name"
+                      label={t('Студент')}
+                      sort={sort}
+                      onSort={(key) => setSort(nextSort(sort, key))}
+                    />
+                    {block.fields.map(([field, label]) => (
+                      <SortHeading
+                        key={field}
+                        column={field}
+                        label={t(label)}
+                        sort={sort}
+                        onSort={(key) => setSort(nextSort(sort, key))}
+                      />
+                    ))}
+                    <th scope="col">{t('Действие')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((result) => {
+                    const { student, marks } = result;
+                    const status = stageMessage(marks, block.phase, t);
+                    return (
+                      <tr key={student.id}>
+                        <th scope="row">{journalStudentName(student)}</th>
+                        {block.fields.map(([field]) => (
+                          <td key={field}>{localizedScore(marks[field], locale)}</td>
+                        ))}
+                        <td>
+                          {marks.stages[block.phase].reason ? (
+                            <span className="small muted">{status}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="button small"
+                              aria-label={[t(block.editor), journalStudentName(student)].join(
+                                ' · ',
+                              )}
+                              aria-haspopup="dialog"
+                              onClick={() => setEditor({ result, block })}
+                            >
+                              {t(marks[block.phase] == null ? 'Выставить' : 'Изменить')}
+                            </button>
+                          )}
+                          {!marks.stages[block.phase].reason && status && (
+                            <p className="small muted">{status}</p>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ))}
       {editor && (
-        <PeriodEditor {...editor} subjectName={subjectName} onClose={() => setEditor(null)} />
+        <PeriodEditor
+          {...editor}
+          subjectName={subjectName}
+          onClose={() => setEditor(null)}
+          onReload={retry}
+        />
       )}
-    </section>
+    </div>
   );
 }

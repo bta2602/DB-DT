@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { homeSection, teachingMenu } from '@/lib/studyhub/client-utils';
 import { ApiError, useStudyHub } from './context';
 import { Brand, Icon } from './shared';
+import { PreferenceControls } from './preference-controls';
 import { readUserName, UserNameFields } from './user-name-fields';
 
 function AuthField({
@@ -130,140 +131,143 @@ export function AuthPage({
     }
   }
   return (
-    <main id="main" className={`publication-login ${register ? 'registration-page' : ''}`}>
-      <section className="login-story">
+    <main
+      id="main"
+      className={`publication-login hallmark-auth ${register ? 'registration-page' : ''}`}
+    >
+      <header className="hallmark-auth-header">
         <Brand />
-        <div className="login-story-copy">
-          <h1>{t('Учебное пространство')}</h1>
-          <p>{t('Расписание, задания и единый журнал оценок в одном учебном пространстве.')}</p>
-          <div className="login-book-art" aria-hidden="true">
-            <Icon name="book" />
-          </div>
-          <div className="login-benefits">
-            <span>
-              <Icon name="calendar" />
-              {t('Расписание')}
-            </span>
-            <span>
-              <Icon name="tasks" />
-              {t('Задания')}
-            </span>
-            <span>
-              <Icon name="chart" />
-              {t('Результаты')}
-            </span>
-          </div>
+        <div className="auth-preferences">
+          <PreferenceControls />
         </div>
-      </section>
-      <section className="login-form-panel">
-        <div className="login-form-inner">
-          <nav className="auth-mode-switch" aria-label={t('Доступ к аккаунту')}>
-            <Link
-              href="/login"
-              className={!register ? 'active' : ''}
-              aria-current={!register ? 'page' : undefined}
-            >
-              {t('Вход')}
-            </Link>
-            <Link
-              href="/register"
-              className={register ? 'active' : ''}
-              aria-current={register ? 'page' : undefined}
-            >
-              {t('Регистрация')}
-            </Link>
-          </nav>
-          <h2 id="auth-title">{register ? t('Создать аккаунт') : t('Войти в StudyHUB')}</h2>
-          {sessionError && (
-            <div className="publication-error" role="alert">
-              <span>{t(sessionError)}</span>
-              <button
-                type="button"
-                className="button small"
-                onClick={() => void reloadSession().catch((cause) => setError(cause.message))}
+      </header>
+      <div className="hallmark-auth-layout">
+        <section className="login-form-panel" aria-labelledby="auth-title">
+          <div className="login-form-inner">
+            <nav className="auth-mode-switch" aria-label={t('Доступ к аккаунту')}>
+              <Link
+                href="/login"
+                className={!register ? 'active' : ''}
+                aria-current={!register ? 'page' : undefined}
               >
-                {t('Повторить')}
-              </button>
-            </div>
-          )}
-          <form
-            className="auth-form"
-            onSubmit={submit}
-            aria-labelledby="auth-title"
-            aria-busy={busy}
-          >
-            {register && <UserNameFields errors={fields} disabled={busy} />}
-            <AuthField
-              name="email"
-              label={t('Электронная почта')}
-              type="email"
-              autoComplete="username"
-              maxLength={254}
-              error={fields.email}
-              placeholder="name@college.kz"
-            />
-            <AuthField
-              name="password"
-              label={t('Пароль')}
-              type="password"
-              autoComplete={register ? 'new-password' : 'current-password'}
-              minLength={register ? 12 : undefined}
-              maxLength={128}
-              error={fields.password}
-              placeholder={register ? t('Придумайте пароль') : t('Введите пароль')}
-              hint={
-                register
-                  ? t('От 12 до 128 символов. Можно использовать слова и пробелы.')
-                  : undefined
-              }
-            />
-            {register && (
-              <AuthField
-                name="passwordConfirmation"
-                label={t('Повторите пароль')}
-                type="password"
-                autoComplete="new-password"
-                maxLength={128}
-                error={fields.passwordConfirmation}
-                placeholder={t('Введите пароль ещё раз')}
-              />
+                {t('Вход')}
+              </Link>
+              <Link
+                href="/register"
+                className={register ? 'active' : ''}
+                aria-current={register ? 'page' : undefined}
+              >
+                {t('Регистрация')}
+              </Link>
+            </nav>
+            <h1 id="auth-title">{register ? t('Создать аккаунт') : t('Войти в StudyHUB')}</h1>
+            {sessionError && (
+              <div className="publication-error" role="alert">
+                <span>{t(sessionError)}</span>
+                <button
+                  type="button"
+                  className="button small"
+                  onClick={() => void reloadSession().catch((cause) => setError(cause.message))}
+                >
+                  {t('Повторить')}
+                </button>
+              </div>
             )}
-            <p className="error-text" role="alert">
-              {t(error)}
-            </p>
-            <button
-              className="button primary full"
-              type="submit"
-              disabled={busy || switchingRole || !ready}
+            <form
+              className="auth-form"
+              onSubmit={submit}
+              aria-labelledby="auth-title"
+              aria-busy={busy}
             >
-              {busy
-                ? register
-                  ? t('Создаём аккаунт…')
-                  : t('Входим…')
-                : register
-                  ? t('Создать аккаунт')
-                  : t('Войти')}{' '}
-              <Icon name="arrow" className="sm" />
-            </button>
-          </form>
-          <p className="auth-switch-help">
-            {register ? t('Уже есть аккаунт?') : t('Ещё нет аккаунта?')}{' '}
-            <Link className="text-link" href={register ? '/login' : '/register'}>
-              {register ? t('Войти') : t('Зарегистрироваться')}
-            </Link>
-          </p>
-          <p className="login-help">
-            {register
-              ? t(
-                  'После регистрации откроется личный кабинет студента. Группу и доступ преподавателя назначает администратор.',
-                )
-              : t(
-                  'Войдите с почтой и паролем своего аккаунта. Если вы преподаватель, права доступа назначает администратор.',
-                )}
-          </p>
-        </div>
-        <footer>StudyHUB</footer>
-      </section>
+              {register && <UserNameFields errors={fields} disabled={busy} />}
+              <AuthField
+                name="email"
+                label={t('Электронная почта')}
+                type="email"
+                autoComplete="username"
+                maxLength={254}
+                error={fields.email}
+                placeholder="name@college.kz"
+              />
+              <AuthField
+                name="password"
+                label={t('Пароль')}
+                type="password"
+                autoComplete={register ? 'new-password' : 'current-password'}
+                minLength={register ? 12 : undefined}
+                maxLength={128}
+                error={fields.password}
+                hint={
+                  register
+                    ? t('От 12 до 128 символов. Можно использовать слова и пробелы.')
+                    : undefined
+                }
+              />
+              {register && (
+                <AuthField
+                  name="passwordConfirmation"
+                  label={t('Повторите пароль')}
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={128}
+                  error={fields.passwordConfirmation}
+                />
+              )}
+              <p className="error-text" role="alert" hidden={!error}>
+                {t(error)}
+              </p>
+              <button
+                className="button primary full"
+                type="submit"
+                disabled={busy || switchingRole || !ready}
+              >
+                {busy
+                  ? register
+                    ? t('Создаём аккаунт…')
+                    : t('Входим…')
+                  : register
+                    ? t('Создать аккаунт')
+                    : t('Войти')}
+              </button>
+            </form>
+            <p className="auth-switch-help">
+              {register ? t('Уже есть аккаунт?') : t('Ещё нет аккаунта?')}{' '}
+              <Link className="text-link" href={register ? '/login' : '/register'}>
+                {register ? t('Войти') : t('Зарегистрироваться')}
+              </Link>
+            </p>
+            <p className="login-help">
+              {register
+                ? t(
+                    'После регистрации откроется личный кабинет студента. Группу и доступ преподавателя назначает администратор.',
+                  )
+                : t(
+                    'Войдите с почтой и паролем своего аккаунта. Если вы преподаватель, права доступа назначает администратор.',
+                  )}
+            </p>
+          </div>
+        </section>
+        <section className="login-story" aria-labelledby="auth-story-title">
+          <div className="login-story-copy">
+            <h2 id="auth-story-title">{t('Учебное пространство')}</h2>
+            <p>{t('Расписание, задания и единый журнал оценок в одном учебном пространстве.')}</p>
+            <ul className="login-benefits">
+              {(
+                [
+                  ['calendar', 'Расписание'],
+                  ['tasks', 'Задания'],
+                  ['chart', 'Результаты'],
+                ] as const
+              ).map(([icon, label]) => (
+                <li key={icon}>
+                  <Icon name={icon} />
+                  {t(label)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

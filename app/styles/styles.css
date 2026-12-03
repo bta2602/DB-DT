@@ -51,7 +51,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #80a28b;
+  outline: 3px solid var(--focus);
 }
 button {
   border: 0;
@@ -1558,7 +1558,7 @@ h3 {
   opacity: 0;
 }
 .dropzone:focus-within {
-  outline: 3px solid #80a28b;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 .dropzone strong {

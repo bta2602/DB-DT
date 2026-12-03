@@ -46,19 +46,18 @@ export function PageHeading({
   action?: ReactNode;
 }) {
   return (
-    <div className="page-heading">
+    <header className="page-heading">
       <div>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>
       {action && <div className="page-heading-action">{action}</div>}
-    </div>
+    </header>
   );
 }
 export function EmptyState({ title, description }: { title: string; description?: string }) {
   return (
     <div className="empty">
-      <Icon name="book" />
       <h3>{title}</h3>
       {description && <p>{description}</p>}
     </div>

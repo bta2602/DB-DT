@@ -32,9 +32,13 @@ export function ScheduleLessonCard({
   const subject = data.subjects.find((item) => item.id === lesson.subjectId)?.name || '—';
   const status = lessonStatus(lesson, now ?? snapshotTime);
   const schedule = lessonSchedule(lesson, data.lessons);
+  const group = data.groups.find((item) => item.id === lesson.groupId)?.name;
+  const room = schedule.roomId
+    ? data.rooms.find((item) => item.id === schedule.roomId)?.name
+    : null;
 
   return (
-    <article className={styles.lesson}>
+    <article className={styles.lesson} data-status={status}>
       <button
         type="button"
         className={styles.summary}
@@ -48,7 +52,15 @@ export function ScheduleLessonCard({
         </span>
         <span className={styles.subject}>
           <strong id={subjectId}>{subject}</strong>
-          <small>{t(lessonKindLabel(lesson.kind))}</small>
+          <span className={styles.metadata}>
+            <span>{t(lessonKindLabel(lesson.kind))}</span>
+            {group && <span>{group}</span>}
+            {room && (
+              <span>
+                {t('Аудитория')} {room}
+              </span>
+            )}
+          </span>
         </span>
         <Badge kind={status === 'current' ? '' : status === 'cancelled' ? 'red' : 'neutral'}>
           {t(statusNames[status])}
@@ -66,12 +78,12 @@ export function ScheduleLessonCard({
           </div>
           <div>
             <dt>{t('Группа')}</dt>
-            <dd>{data.groups.find((item) => item.id === lesson.groupId)?.name || '—'}</dd>
+            <dd>{group || '—'}</dd>
           </div>
           {schedule.roomId && (
             <div>
               <dt>{t('Аудитория')}</dt>
-              <dd>{data.rooms.find((item) => item.id === schedule.roomId)?.name || '—'}</dd>
+              <dd>{room || '—'}</dd>
             </div>
           )}
         </dl>

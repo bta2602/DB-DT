@@ -1,0 +1,650 @@
+/* Hallmark · v2.0.0 · shape: app screen · genre: modern-minimal · theme: Coral (by request) · modes: light+dark */
+/* Critique: paper carries navigation and forms, ink board supports the login form, and coral marks the active choice. */
+
+:root {
+  --hub-nav-paper: var(--color-paper-2);
+  --hub-nav-ink: var(--color-ink);
+  --hub-nav-muted: var(--color-muted);
+  --hub-nav-rule: var(--color-rule);
+  --hub-nav-hover: var(--color-paper-3);
+  --hub-nav-selected: var(--surface);
+  --hub-nav-accent: var(--color-accent-2);
+  --hub-nav-focus: var(--focus);
+  --hub-nav-press: var(--press-groove);
+  --hub-nav-mask: oklch(22% 0.011 40 / 50%);
+  --hub-board-bg: var(--color-board);
+  --hub-board-ink: var(--color-board-type);
+  --hub-board-muted: color-mix(in oklch, var(--hub-board-ink) 79%, var(--hub-board-bg));
+  --hub-board-rule: color-mix(in oklch, var(--hub-board-ink) 27%, var(--hub-board-bg));
+  --hub-board-accent: var(--color-accent);
+}
+
+[data-theme='dark'] {
+  --hub-nav-paper: var(--control-surface);
+  --hub-nav-ink: var(--ink);
+  --hub-nav-muted: var(--muted);
+  --hub-nav-rule: var(--line);
+  --hub-nav-hover: var(--active-surface);
+  --hub-nav-selected: var(--bg);
+  --hub-nav-accent: var(--green);
+  --hub-nav-press: inset 0 0 0 1px var(--line);
+  --hub-nav-mask: oklch(14% 0.009 40 / 67%);
+}
+
+.sidebar.hub-navigation {
+  inset: 0 auto 0 0;
+  width: var(--sidebar-width);
+  display: flex;
+  min-width: 0;
+  padding: var(--space-6) var(--space-3) 0;
+  border-inline-end: 1px solid var(--hub-nav-rule);
+  color: var(--hub-nav-ink);
+  background: var(--hub-nav-paper);
+}
+
+.hub-navigation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.hub-navigation .brand,
+.hallmark-auth-header .brand {
+  min-width: 0;
+  gap: var(--space-2);
+  padding: 0;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.hub-navigation .brand {
+  margin-inline-start: var(--space-2);
+}
+
+.hub-navigation .brand .brand-mark,
+.hallmark-auth-header .brand .brand-mark {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-input);
+  box-shadow: none;
+}
+
+.hub-navigation .brand .brand-mark {
+  border: 1px solid var(--hub-nav-rule);
+  background: transparent;
+  color: var(--hub-nav-ink);
+}
+
+.hallmark-auth-header .brand .brand-mark {
+  background: var(--primary-fill);
+  color: var(--on-primary);
+}
+
+.hub-navigation .brand .icon,
+.hallmark-auth-header .brand .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.sidebar.hub-navigation .workspace {
+  display: grid;
+  gap: var(--space-1);
+  margin: 20px var(--space-2) 20px;
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-block-end: 1px solid var(--hub-nav-rule);
+  border-radius: 0;
+  background: transparent;
+}
+
+.hub-navigation .workspace strong {
+  color: var(--hub-nav-ink);
+  font-size: var(--text-sm);
+}
+
+.hub-navigation .workspace small {
+  margin: 0;
+  color: var(--hub-nav-muted);
+  font-size: var(--text-xs);
+}
+
+.sidebar.hub-navigation .nav-list {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.hub-navigation .nav-label {
+  display: block;
+  padding: 0 var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--hub-nav-muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.hub-navigation .nav-list .nav-item {
+  position: relative;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-input);
+  color: var(--hub-nav-ink);
+  background: transparent;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.hub-navigation .nav-list .nav-item:hover {
+  color: var(--hub-nav-ink);
+  background: var(--hub-nav-hover);
+}
+
+.hub-navigation .nav-list .nav-item.active {
+  color: var(--hub-nav-accent);
+  background: var(--hub-nav-selected);
+  box-shadow: var(--hub-nav-press);
+}
+
+.hub-navigation .nav-item.active::before {
+  content: '';
+  position: absolute;
+  inset-block: 9px;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--hub-nav-accent);
+}
+
+.hub-navigation .nav-icon {
+  flex: 0 0 18px;
+  inline-size: 18px;
+  color: var(--hub-nav-muted);
+}
+
+.hub-navigation .nav-icon .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.hub-navigation .nav-item.active .nav-icon {
+  color: var(--hub-nav-accent);
+}
+
+.hub-navigation .nav-count,
+.hub-navigation .nav-item.active .nav-count {
+  min-width: 1.35rem;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hub-nav-muted);
+  text-align: end;
+}
+
+.sidebar.hub-navigation .sidebar-spacer {
+  display: block;
+}
+
+.sidebar.hub-navigation .profile-btn {
+  min-height: var(--touch-target);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2) max(var(--space-3), env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--hub-nav-rule);
+  background: var(--hub-nav-paper);
+  color: var(--hub-nav-ink);
+}
+
+.sidebar.hub-navigation .profile-btn:hover {
+  color: var(--hub-nav-ink);
+  background: var(--hub-nav-hover);
+}
+
+.hub-navigation .profile-btn small {
+  margin-block-start: 2px;
+  color: var(--hub-nav-muted);
+  font-size: var(--text-xs);
+}
+
+.sidebar.hub-navigation .profile-btn .avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-input);
+  border: 1px solid var(--hub-nav-rule);
+  background: var(--hub-nav-selected);
+  color: var(--hub-nav-accent);
+}
+
+.hub-navigation :is(.profile-btn, .nav-item, .hub-nav-close):focus-visible {
+  outline: 2px solid var(--hub-nav-focus);
+  outline-offset: -3px;
+}
+
+.hub-main.main-shell .topbar {
+  min-block-size: 56px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--gutter);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.hub-topbar-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hub-main .topbar .breadcrumb {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hub-main .topbar .breadcrumb strong {
+  font-weight: 550;
+}
+
+.hub-main .top-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hub-main .topbar .icon-btn,
+.hub-main .topbar .preference-controls :is(select, button),
+.hallmark-auth-header .preference-controls :is(select, button) {
+  min-height: 40px;
+  border-radius: var(--radius-input);
+}
+
+.hub-main .topbar .preference-controls select,
+.hallmark-auth-header .preference-controls select {
+  border-color: var(--control-border);
+}
+
+.hub-main .topbar .icon-btn {
+  min-width: 40px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.hub-main .topbar .icon-btn:hover {
+  background: var(--control-surface);
+  color: var(--ink);
+}
+
+.hub-main .page-footer {
+  border-color: var(--line);
+}
+
+.publication-login.hallmark-auth {
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.hallmark-auth-header,
+.hallmark-auth-layout {
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.hallmark-auth-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 70px;
+  padding-block: var(--space-2);
+}
+
+.hallmark-auth-header .auth-preferences {
+  position: static;
+}
+
+.hallmark-auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+  align-items: stretch;
+  align-self: start;
+  gap: 0;
+  padding-block: 28px 36px;
+}
+
+.hallmark-auth .login-form-panel {
+  min-width: 0;
+  min-height: 0;
+  justify-content: flex-start;
+  align-items: center;
+  padding: clamp(var(--space-6), 4vw, var(--touch-target));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card) 0 0 var(--radius-card);
+}
+
+.hallmark-auth .login-form-inner {
+  max-width: 25rem;
+  min-width: 0;
+}
+
+.hallmark-auth .login-form-inner h1 {
+  margin-block: 20px 0;
+  color: var(--ink);
+  font-family: var(--font-title);
+  font-size: 2.441rem;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  line-height: 1.12;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.hallmark-auth .login-form-inner .auth-mode-switch {
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.hallmark-auth .auth-mode-switch a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 2px;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.hallmark-auth .auth-mode-switch a:hover,
+.hallmark-auth .auth-mode-switch a.active {
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+}
+
+.hallmark-auth .auth-mode-switch a.active {
+  border-block-end-color: var(--green);
+  font-weight: 600;
+}
+
+.hallmark-auth .login-form-inner form {
+  margin-block-start: 23px;
+}
+
+.hallmark-auth .login-form-inner .field {
+  margin-block-end: 15px;
+  font-size: var(--text-sm);
+}
+
+.hallmark-auth .login-form-inner .user-name-fields {
+  gap: var(--space-4);
+  margin-block-end: var(--space-4);
+}
+
+.hallmark-auth .login-form-inner .user-name-fields .field {
+  margin-block-end: 0;
+}
+
+.hallmark-auth .login-form-inner :is(input, .button.primary) {
+  min-height: 48px;
+  height: auto;
+  border-radius: var(--radius-input);
+  font-size: var(--text-sm);
+}
+
+.hallmark-auth .login-form-inner .button.primary {
+  border-radius: var(--radius-card);
+}
+
+.hallmark-auth .login-form-inner input {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--control-border);
+}
+
+.hallmark-auth .login-form-inner input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.hallmark-auth .auth-password-control input {
+  padding-inline-end: 6.75rem;
+}
+
+.hallmark-auth .auth-password-toggle {
+  min-height: var(--touch-target);
+  font-size: var(--text-xs);
+}
+
+.hallmark-auth .auth-switch-help {
+  margin-block: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.hallmark-auth .auth-switch-help .text-link {
+  min-height: var(--touch-target);
+  display: inline-flex;
+  align-items: center;
+  color: var(--green);
+}
+
+.hallmark-auth .login-help {
+  margin-block: var(--space-2) 0;
+  padding-block-start: var(--space-3);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.hallmark-auth .login-story {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(28px, 5vw, 68px);
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  background: var(--hub-board-bg);
+  color: var(--hub-board-ink);
+}
+
+.hallmark-auth .login-story-copy {
+  max-width: 27rem;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.hallmark-auth .login-story h2 {
+  margin: 0;
+  color: var(--hub-board-ink);
+  font-family: var(--font-title);
+  font-size: 3rem;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  line-height: 1.04;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.hallmark-auth .login-story-copy > p {
+  margin-block: var(--space-4) 28px;
+  color: var(--hub-board-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.hallmark-auth .login-benefits {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+  border-block-end: 1px solid var(--hub-board-rule);
+  color: var(--hub-board-ink);
+  list-style: none;
+}
+
+.hallmark-auth .login-benefits li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--hub-board-rule);
+  font-size: var(--text-sm);
+}
+
+.hallmark-auth .login-benefits .icon {
+  color: var(--hub-board-accent);
+}
+
+@media (max-width: 60rem) {
+  .sidebar.hub-navigation {
+    width: min(280px, calc(100% - 40px));
+    pointer-events: none;
+    transform: translateX(-100%);
+    transition: transform 150ms ease;
+    box-shadow: none;
+  }
+
+  .sidebar.hub-navigation.open {
+    pointer-events: auto;
+    transform: translateX(0);
+  }
+
+  .hub-nav-shade.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: var(--hub-nav-mask);
+  }
+
+  .hub-main.main-shell {
+    margin-inline-start: 0;
+  }
+
+  .hub-main .topbar .mobile-menu,
+  .hub-navigation .hub-nav-close {
+    display: grid;
+    place-items: center;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .hub-navigation .hub-nav-close {
+    color: var(--hub-nav-muted);
+    background: transparent;
+  }
+
+  .hub-navigation .hub-nav-close:hover {
+    color: var(--hub-nav-ink);
+    background: var(--hub-nav-hover);
+  }
+
+  .hallmark-auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 39rem);
+    padding-block-start: var(--space-3);
+  }
+
+  .hallmark-auth .login-form-panel {
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+
+  .hallmark-auth .login-story {
+    align-items: flex-start;
+    padding-block: var(--space-6);
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+  }
+
+  .hallmark-auth .login-story h2 {
+    font-size: 2rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .hub-main.main-shell .topbar {
+    gap: var(--space-2);
+    padding-inline: var(--gutter);
+  }
+
+  .hub-main .topbar .icon-btn,
+  .hub-main .topbar .preference-controls :is(select, button),
+  .hallmark-auth-header .preference-controls :is(select, button) {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .hub-main .topbar .top-actions,
+  .hub-main .topbar .preference-controls,
+  .hallmark-auth-header .preference-controls {
+    gap: var(--space-1);
+  }
+
+  .hub-topbar-title {
+    gap: var(--space-1);
+  }
+
+  .hub-main .topbar .preference-controls select,
+  .hallmark-auth-header .preference-controls select {
+    width: 91px;
+    padding-inline: var(--space-2);
+  }
+
+  .hallmark-auth-header {
+    min-height: 60px;
+  }
+
+  .hallmark-auth-header .brand {
+    font-size: 1.15rem;
+  }
+
+  .hallmark-auth .login-form-panel {
+    padding-inline: clamp(var(--space-4), 5vw, var(--space-6));
+  }
+
+  .hallmark-auth .login-form-inner h1 {
+    font-size: 1.8rem;
+  }
+
+  .hallmark-auth .login-form-inner input {
+    font-size: 1rem;
+  }
+}
+
+.hub-navigation .nav-list .nav-item:active,
+.sidebar.hub-navigation .profile-btn:active {
+  background: var(--hub-nav-selected);
+}
+
+.hub-main .topbar .icon-btn:active,
+.hallmark-auth .auth-mode-switch a:active {
+  background: var(--active-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar.hub-navigation {
+    transition: none;
+  }
+}

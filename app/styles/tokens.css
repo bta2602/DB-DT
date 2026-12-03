@@ -1,31 +1,73 @@
-/* StudyHUB: общий источник визуальных токенов. Подключается до стилей компонентов. */
+/* Hallmark · theme: Coral (by request) · shape: app screen · posture: restrained. */
+/* Material from Nutlope/hallmark, site/themes/coral/tokens.css (MIT). */
 :root {
   color-scheme: light;
-  --bg: #f3f5f8;
-  --white: #ffffff;
-  --ink: #18242e;
-  --muted: #52616f;
-  --green: #0d6151;
-  --dark: #084a3d;
-  --soft: #e3f2ee;
-  --line: #d9e1e8;
-  --control-border: #a2b0ba;
-  --focus: #227b68;
-  --amber: #805416;
-  --amber-bg: #fbf2e2;
-  --blue: #2f5988;
-  --blue-bg: #e9f1fb;
-  --red: #9c3d31;
-  --red-bg: #f9eeea;
+  --color-paper: oklch(97% 0.006 55);
+  --color-paper-2: oklch(94.5% 0.007 55);
+  --color-paper-3: oklch(91.5% 0.009 55);
+  --color-ink: oklch(21% 0.012 38);
+  --color-ink-2: oklch(29% 0.013 40);
+  --color-muted: oklch(47% 0.013 45);
+  --color-rule: oklch(87% 0.009 55);
+  --color-rule-2: oklch(81% 0.011 55);
+  --color-accent: oklch(74% 0.125 30);
+  --color-accent-ink: oklch(21% 0.012 38);
+  --color-accent-2: oklch(54% 0.165 29);
+  --color-focus: oklch(54% 0.17 30);
+  --color-cotton: oklch(98.8% 0.0045 80);
+  --color-desk: oklch(94.3% 0.008 64);
+  --color-board: oklch(22% 0.011 40);
+  --color-board-type: oklch(96.5% 0.006 70);
+  --color-print: oklch(23% 0.012 38);
+  --color-daylight: oklch(99% 0.006 80 / 0.7);
+  --color-paid: oklch(55.5% 0.15 33);
+  --shade: 32% 0.03 50;
+  --lit: 100% 0.005 80;
+  --tex-cotton: url('/coral/cotton.svg');
+  --tex-desk: url('/coral/blotter.svg');
+  --radius-card: 8px;
+  --radius-input: 6px;
+  --radius-pill: 999px;
+  --radius-stock: 8px;
+  --rule-hair: 1px;
+  --tracking-display: -0.03em;
+  --display-weight: 600;
+  --shadow-card: 0 1px 2px oklch(20% 0.01 35 / 0.05);
+  --edge-stock: inset 0 1px 0 oklch(var(--lit) / 0.9), inset 0 -1px 0 oklch(var(--shade) / 0.07),
+    0 0 0 0.5px oklch(var(--shade) / 0.22), 0 1px 0 oklch(var(--shade) / 0.12);
+  --cast-stock: 6px 5px 10px -6px oklch(var(--shade) / 0.3);
+  --cast-stock-lift: 12px 10px 18px -8px oklch(var(--shade) / 0.3);
+  --press-groove: inset 1px 1.5px 2px oklch(var(--shade) / 0.16),
+    inset -1px -1px 0 oklch(var(--lit) / 0.9), 0 0 0 0.5px oklch(var(--shade) / 0.2);
+
+  --bg: var(--color-paper);
+  --white: var(--color-cotton);
+  --surface-alt: var(--color-paper-2);
+  --ink: var(--color-ink);
+  --muted: var(--color-muted);
+  --green: var(--color-accent-2);
+  --dark: var(--color-ink-2);
+  --soft: color-mix(in oklch, var(--color-accent) 21%, var(--color-paper));
+  --line: var(--color-rule);
+  --line-strong: var(--color-rule-2);
+  --control-border: var(--color-muted);
+  --focus: var(--color-focus);
+  --amber: #7a4d19;
+  --amber-bg: #f4ead6;
+  --blue: #365b76;
+  --blue-bg: #e5edf3;
+  --red: #9b4134;
+  --red-bg: #f6e9e4;
+  --overlay-scrim: oklch(21% 0.012 38 / 0.56);
 
   --font-sans:
-    var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', Arial,
-    sans-serif;
-  --font-mono: Consolas, 'Courier New', monospace;
-  --text-xs: 0.75rem;
+    'General Sans', var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-title: var(--font-sans);
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
-  --text-lg: 1.125rem;
+  --text-lg: 1.25rem;
   --text-title: clamp(1.75rem, 3vw, 2.25rem);
   --line-height: 1.6;
   --space-1: 0.25rem;
@@ -34,21 +76,21 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --radius-sm: 8px;
-  --radius: 16px;
-  --radius-lg: 22px;
-  --touch-target: 44px;
+  --radius-sm: var(--radius-input);
+  --radius: var(--radius-card);
+  --radius-lg: var(--radius-stock);
+  --touch-target: 48px;
   --content-max: 1440px;
-  --shadow: 0 20px 64px #17232b26;
-  --elevation: 0 1px 2px #17232b08, 0 6px 20px #17232b07;
-  --active-surface: #e9edf1;
-  --control-surface: #f6f8fa;
-  --primary-fill: #125e50;
-  --primary-fill-hover: #094c40;
-  --on-primary: #fff;
-  --brand-gradient: linear-gradient(150deg, #218679, #095445 85%);
-  --sidebar-width: 244px;
-  --gutter: clamp(20px, 3vw, 44px);
+  --shadow: 0 18px 60px oklch(21% 0.012 38 / 0.24);
+  --elevation: var(--shadow-card);
+  --active-surface: var(--color-paper-3);
+  --control-surface: var(--color-paper-2);
+  --primary-fill: var(--color-board);
+  --primary-fill-hover: var(--color-ink-2);
+  --on-primary: var(--color-board-type);
+  --brand-gradient: var(--primary-fill);
+  --sidebar-width: 232px;
+  --gutter: clamp(17px, 3.1vw, 56px);
 
   --surface: var(--white);
   --text: var(--ink);

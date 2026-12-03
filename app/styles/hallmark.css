@@ -1,0 +1,330 @@
+/* Hallmark · theme: Coral (by request) · genre: modern-minimal · shape: app screen · redesign: full · posture: restrained · nav: role rail · footer: none · hero: task · job: read academic records */
+/* Hallmark · critique: reserve visual emphasis for the page action and the records being read. */
+
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.content {
+  margin-inline: auto;
+  padding-block-start: clamp(22px, 3.4vw, 43px);
+}
+
+.page-heading {
+  align-items: end;
+  justify-content: space-between;
+  padding-block-end: clamp(14px, 2.1vw, 24px);
+  margin-block-end: clamp(18px, 2.5vw, 30px);
+  border-block-end: 1px solid var(--line-strong);
+}
+
+.page-heading h1,
+.teacher-content .page-heading h1 {
+  min-width: 0;
+  color: var(--ink);
+  font-family: var(--font-title);
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  font-weight: var(--display-weight);
+  line-height: 1.07;
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.page-heading p {
+  max-width: 60ch;
+  margin-block-start: 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.page-heading-action {
+  align-self: center;
+}
+
+.button,
+.field :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+.search-field {
+  border-radius: var(--radius-input);
+}
+
+.field :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea),
+.search-field {
+  border-color: var(--control-border);
+}
+
+.button.small,
+.tabs button {
+  min-height: 40px;
+}
+
+.button {
+  min-height: var(--touch-target);
+  border-radius: var(--radius-card);
+  background-color: var(--surface);
+  background-image: var(--tex-cotton);
+  box-shadow: var(--edge-stock), var(--cast-stock);
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  transform: translateY(-1px);
+  box-shadow: var(--edge-stock), var(--cast-stock-lift);
+}
+
+.button.primary {
+  background-image: none;
+  box-shadow: var(--shadow-card);
+}
+
+.button:not(:disabled, [aria-disabled='true']):active {
+  background: var(--active-surface);
+  border-color: var(--control-border);
+  transform: translateY(1px);
+}
+
+.button.primary:not(:disabled, [aria-disabled='true']):active {
+  background: var(--primary-fill-hover);
+  border-color: var(--primary-fill-hover);
+}
+
+.control-panel,
+[data-theme='dark'] .control-panel {
+  gap: var(--space-3);
+  padding: 0 0 var(--space-4);
+  margin-block-end: 22px;
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.control-actions,
+.control-group {
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.control-status {
+  font-variant-numeric: tabular-nums;
+}
+
+.tabs,
+[data-theme='dark'] .tabs {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--space-3);
+  background: var(--control-surface);
+  box-shadow: var(--press-groove);
+}
+
+.tabs button,
+[data-theme='dark'] .tabs button {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+
+.tabs button:hover,
+[data-theme='dark'] .tabs button:hover {
+  background: var(--active-surface);
+}
+
+.tabs button.active,
+[data-theme='dark'] .tabs button.active {
+  background: var(--surface);
+  color: var(--green);
+  box-shadow: var(--edge-stock), var(--cast-stock);
+}
+
+.tab-number {
+  margin-inline-start: 0.4em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pill {
+  border-radius: var(--radius-input);
+  font-weight: 550;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:is(.data-table, .review-table, .entity-table, .agenda-table) th,
+[data-theme='dark'] :is(.data-table, .review-table, .entity-table, .agenda-table) th {
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:is(.data-table, .review-table, .entity-table, .agenda-table) :is(th, td) {
+  border-color: var(--line);
+}
+
+.teacher-table-wrap {
+  border-radius: var(--radius-sm);
+}
+
+.teacher-assignments {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border-block-start: 1px solid var(--line-strong);
+}
+
+.teacher-assignments .teacher-assignment-card,
+[data-theme='dark'] .teacher-assignments .teacher-assignment-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(235px, 0.85fr) minmax(150px, auto);
+  gap: var(--space-3) clamp(var(--space-3), 2vw, var(--space-6));
+  align-items: center;
+  padding: var(--space-4) var(--space-1);
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.teacher-assignment-card .teacher-assignment-counts {
+  padding: 0;
+  border: 0;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+.teacher-assignment-counts strong {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.teacher-assignment-counts small {
+  display: block;
+  margin-block-start: 3px;
+  font-size: var(--text-xs);
+}
+
+.teacher-assignment-labels {
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+
+.teacher-assignment-labels span + span {
+  padding-inline-start: var(--space-2);
+  border-inline-start: 1px solid var(--line);
+}
+
+.teacher-assignment-due time {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.teacher-assignment-card .card-actions {
+  justify-content: end;
+  margin: 0;
+}
+
+.assignment-card,
+[data-theme='dark'] .assignment-card {
+  min-height: 0;
+  border-radius: var(--radius-card);
+  transform: none;
+  transition: border-color 130ms ease, background-color 130ms ease;
+}
+
+.assignment-card:hover {
+  border-color: var(--control-border);
+  transform: none;
+  box-shadow: none;
+}
+
+.publication-lesson,
+.teacher-stat {
+  border-radius: var(--radius-sm);
+}
+
+.empty {
+  padding: clamp(var(--space-6), 5vw, 48px) var(--space-4);
+}
+
+.studyhub-dialog {
+  border-radius: var(--radius-lg);
+}
+
+.studyhub-dialog::backdrop {
+  background: var(--overlay-scrim);
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button:not(:disabled, [aria-disabled='true']) {
+    transition: none;
+  }
+
+  .button:not(:disabled, [aria-disabled='true']):is(:hover, :active) {
+    transform: none;
+  }
+}
+
+:where(.studyhub-dialog, .teacher-table-wrap) :is(a, button, input, select, textarea):focus-visible {
+  outline-offset: 2px;
+}
+
+@media (max-width: 1140px) {
+  .teacher-assignments .teacher-assignment-card,
+  [data-theme='dark'] .teacher-assignments .teacher-assignment-card {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 0.8fr);
+  }
+
+  .teacher-assignment-card .card-actions {
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+}
+
+@media (max-width: 680px) {
+  .page-heading {
+    align-items: start;
+  }
+
+  .page-heading h1,
+  .teacher-content .page-heading h1 {
+    font-size: clamp(1.85rem, 7.7vw, 2.7rem);
+  }
+
+  .page-heading-action {
+    align-self: start;
+  }
+
+  .button.small,
+  .tabs button {
+    min-height: var(--touch-target);
+  }
+
+  .tabs {
+    flex-wrap: wrap;
+  }
+
+  .teacher-assignments .teacher-assignment-card,
+  [data-theme='dark'] .teacher-assignments .teacher-assignment-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-3) 0;
+  }
+}

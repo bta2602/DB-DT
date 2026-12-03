@@ -26,6 +26,8 @@ import './styles/preferences.css';
 import './styles/dark.css';
 import './styles/table-tools.css';
 import './styles/interface.css';
+import './styles/hallmark.css';
+import './styles/hallmark-shell.css';
 
 const inter = localFont({
   src: './fonts/InterVariable.woff2',
@@ -37,7 +39,7 @@ const inter = localFont({
 export async function generateMetadata() {
   return pageMetadata('Учебное пространство');
 }
-export const viewport: Viewport = { themeColor: '#12614e' };
+export const viewport: Viewport = { themeColor: '#f7f4f1' };
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +66,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const initialNow = Date.now();
   return (
     <html lang={locale} data-theme={theme} className={inter.variable}>
+      <head>
+        <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&amp;display=swap" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- This App Router root layout covers every route. */}
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&amp;display=swap" />
+      </head>
       <body>
         <PreferencesProvider initialLocale={locale} initialTheme={theme}>
           <SkipLink />

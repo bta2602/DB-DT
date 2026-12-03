@@ -37,6 +37,7 @@ import { useBrowserStorage } from './use-browser-storage';
 import { StorageFeedback } from './storage-feedback';
 import { readUserName, UserNameFields } from './user-name-fields';
 import { StudentJournal } from './student-journal';
+import todayStyles from './today.module.css';
 import {
   defaultTaskFilters,
   isStudentTaskFilters,
@@ -286,62 +287,62 @@ export function StudentToday() {
         })}
         description={formatDate(today, locale)}
       />
-      <div className="teacher-stats">
+      <dl className={todayStyles.facts}>
         {[
-          [lessons.length, t('Занятий сегодня'), 'calendar'],
-          [tasks.length, t('Заданий к выполнению'), 'tasks'],
-          [data.subjects.length, t('Учебных предметов'), 'users'],
-        ].map(([count, label, icon]) => (
-          <div className="teacher-stat" key={String(label)}>
-            <span className="stat-icon">
-              <Icon name={String(icon)} />
-            </span>
-            <div>
-              <strong>{count}</strong>
-              <p>{label}</p>
-            </div>
+          [lessons.length, t('Занятий сегодня')],
+          [tasks.length, t('Заданий к выполнению')],
+          [data.subjects.length, t('Учебных предметов')],
+        ].map(([count, label]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{count}</dd>
           </div>
         ))}
-      </div>
-      <div className="dashboard-grid">
-        <div className="main-column">
-          <section>
-            <div className="section-head">
+      </dl>
+      <div className={todayStyles.layout}>
+        <div className={todayStyles.main}>
+          <section className={todayStyles.agenda}>
+            <div className={todayStyles.sectionHead}>
               <h2>{t('Сегодня на парах')}</h2>
               <Link href="/schedule" className="button small">
                 {t('Всё расписание')}{' '}
               </Link>
             </div>
             {lessons.length ? (
-              <div className="schedule-list">
+              <div className={todayStyles.agendaRows}>
                 {lessons.map((lesson) => {
                   const schedule = lessonSchedule(lesson, data.lessons);
                   const status = lessonStatus(lesson, now);
                   return (
-                    <div key={lesson.id} className="publication-lesson">
+                    <div
+                      key={lesson.id}
+                      className={todayStyles.agendaRow}
+                      data-current={status === 'current' || undefined}
+                    >
                       <div className="lesson-time">
                         {lesson.kind === 'srsp' ? t('СРСП') : formatTime(schedule.startsAt)}
                         {lesson.kind === 'srsp' && <small>{formatTime(schedule.startsAt)}</small>}
                         {schedule.endsAt && <small>{formatTime(schedule.endsAt)}</small>}
                       </div>
-                      <span className="subject-icon">
-                        <Icon name="book" />
-                      </span>
-                      <div className="grow">
+                      <div className={todayStyles.agendaSubject}>
                         <strong>
                           {data.subjects.find((item) => item.id === lesson.subjectId)?.name}
                         </strong>
-                        <p>
-                          {t(lessonKindLabel(lesson.kind))} ·{' '}
-                          {data.users.find((item) => item.id === lesson.teacherId)?.name}
+                        <p className={todayStyles.metadata}>
+                          <span>{t(lessonKindLabel(lesson.kind))}</span>
+                          <span>
+                            {data.users.find((item) => item.id === lesson.teacherId)?.name}
+                          </span>
                         </p>
-                        <small>
-                          {data.groups.find((item) => item.id === lesson.groupId)?.name}{' '}
+                        <small className={todayStyles.metadata}>
+                          <span>
+                            {data.groups.find((item) => item.id === lesson.groupId)?.name}
+                          </span>
                           {schedule.roomId && (
-                            <>
-                              {t('· Ауд.')}{' '}
+                            <span>
+                              {t('Аудитория')}{' '}
                               {data.rooms.find((item) => item.id === schedule.roomId)?.name}
-                            </>
+                            </span>
                           )}
                         </small>
                       </div>
@@ -353,7 +354,7 @@ export function StudentToday() {
                 })}
               </div>
             ) : (
-              <div className="card">
+              <div className={todayStyles.emptyAgenda}>
                 <EmptyState
                   title={t('На сегодня занятий нет')}
                   description={t('Опубликованные занятия можно посмотреть в расписании.')}
@@ -361,8 +362,8 @@ export function StudentToday() {
               </div>
             )}
           </section>
-          <section>
-            <div className="section-head">
+          <section className={todayStyles.relatedCards}>
+            <div className={todayStyles.sectionHead}>
               <h2>{t('Ближайшие задания')}</h2>
               <Link href="/tasks" className="button small">
                 {t('Все задания')}{' '}
@@ -371,7 +372,7 @@ export function StudentToday() {
             <AssignmentCards assignments={tasks.slice(0, 3)} onOpen={setSelectedId} />
           </section>
         </div>
-        <aside>
+        <aside className={todayStyles.rail}>
           <AnnouncementsPanel />
         </aside>
       </div>

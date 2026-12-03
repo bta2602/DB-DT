@@ -1,0 +1,254 @@
+/* Hallmark · shape: app screen · academic register · modes: light+dark */
+.workspace {
+  min-inline-size: 0;
+}
+
+.workspace .filters {
+  margin-block-end: var(--space-6);
+  padding: var(--space-3) 0;
+  border: 0;
+  border-block: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.workspace .filters > :global(.control-grid) + :global(.control-actions) {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.workspace .filters :global(.control-status) {
+  margin-inline-end: auto;
+}
+
+.workspace .registryFilters :global(.control-grid) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 var(--space-6);
+  padding-block: var(--space-3);
+  border-block: 1px solid var(--line);
+}
+
+.figures > div {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding-inline: var(--space-4);
+  border-inline-start: 1px solid var(--line);
+}
+
+.figures > div:first-child {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.figures dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: break-word;
+}
+
+.overviewSections {
+  display: grid;
+  gap: var(--space-6);
+  margin-block-end: var(--space-6);
+}
+
+.section {
+  min-inline-size: 0;
+}
+
+.sectionHeader {
+  display: flex;
+  min-inline-size: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.sectionHeader h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  overflow-wrap: break-word;
+}
+
+.snapshot,
+.roomStatus {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.snapshot strong {
+  color: var(--ink);
+}
+
+.roomStatus {
+  margin-block-start: var(--space-1);
+}
+
+.workspace .directoryTabs {
+  display: flex;
+  inline-size: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.workspace .directoryTabs button {
+  flex: 0 0 auto;
+  padding-inline: var(--space-2);
+  border-radius: 0;
+  border-block-end: 2px solid transparent;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.workspace .directoryTabs button:global(.active) {
+  color: var(--green);
+  border-block-end-color: var(--green);
+  background: transparent;
+  box-shadow: none;
+}
+
+.workspace .table {
+  margin: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.workspace .table :global(.data-table) th {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  letter-spacing: normal;
+  text-transform: none;
+  background: var(--control-surface);
+}
+
+.workspace .table :global(.data-table) td {
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace .table[data-actions='true'] :is(th, td):last-child {
+  width: 1%;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.workspace .pagination {
+  margin-block-start: var(--space-3);
+}
+
+@media (max-width: 23.5rem) {
+  .workspace .figures {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 0;
+  }
+
+  .workspace .figures > div {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: var(--space-2) 0;
+    border-inline-start: 0;
+  }
+
+  .workspace .figures > div + div {
+    border-block-start: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 44rem) {
+  .figures > div {
+    padding-inline: var(--space-2);
+  }
+
+  .figures dd {
+    font-size: 1.45rem;
+  }
+
+  .figures dt {
+    font-size: var(--text-xs);
+  }
+
+  .workspace .directoryTabs {
+    gap: 0 var(--space-1);
+  }
+
+  .workspace .directoryTabs button {
+    padding-inline: var(--space-2);
+  }
+
+  .workspace .table:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .workspace .table :global(.data-table) {
+    min-inline-size: max-content;
+  }
+
+  .workspace .table :is(th, td) {
+    padding-inline: var(--space-2);
+  }
+
+  .workspace .table :is(th, td):first-child,
+  .workspace .table[data-actions='true'] :is(th, td):last-child {
+    position: sticky;
+    z-index: 1;
+    background: var(--white);
+  }
+
+  .workspace .table th:first-child,
+  .workspace .table[data-actions='true'] th:last-child {
+    z-index: 2;
+    background: var(--control-surface);
+  }
+
+  .workspace .table :is(th, td):first-child {
+    inset-inline-start: 0;
+    min-inline-size: 6.75rem;
+    max-inline-size: 9rem;
+    border-inline-end: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+
+  .workspace .table :global(.student-cell) {
+    min-inline-size: 0;
+  }
+
+  .workspace .table :global(.student-cell) :global(.avatar) {
+    display: none;
+  }
+
+  .workspace .table[data-actions='true'] :is(th, td):last-child {
+    inset-inline-end: 0;
+    border-inline-start: 1px solid var(--line);
+  }
+}

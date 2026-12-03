@@ -7,6 +7,7 @@ import type {
   Assignment,
   Grade,
   GradeStatus,
+  SemesterJournalEntry,
   Bootstrap,
   Lesson,
   StoredFile,
@@ -18,8 +19,6 @@ import {
   dateKey,
   formatDate,
   formatTime,
-  gradeLabel,
-  numericGrade,
   lessonStatus,
   lessonDay,
   lessonSortKey,
@@ -51,7 +50,6 @@ import { StorageFeedback } from './storage-feedback';
 import { SearchSelect } from './search-select';
 import { lessonToolsLabels } from '@/lib/studyhub/lesson-tools-labels';
 import { nextSort, sortRows, type SortState } from '@/lib/studyhub/table-sort';
-import { useSemesterJournal } from './use-semester-journal';
 import { SortHeading } from './sort-heading';
 import {
   journalPeriodOf,
@@ -62,14 +60,16 @@ import {
 } from './period-marks';
 import { reviewedJournalTarget, reviewJournalHref } from '@/lib/studyhub/review-journal';
 import { assessmentKind, recognizedAssessmentKind } from '@/lib/studyhub/assessment-kind.mjs';
+import { journalDate, journalStudentName } from '@/lib/studyhub/journal-columns';
 import {
-  journalColumns,
-  journalDate,
-  journalModeLabels,
-  journalModes,
-  journalStudentName,
-  type JournalMode,
-} from '@/lib/studyhub/journal-columns';
+  JournalFeedback,
+  JournalMatrix,
+  JournalTabs,
+  type JournalView,
+  type MatrixStudent,
+} from './semester-journal';
+import { useSemesterJournal } from './use-semester-journal';
+import todayStyles from './today.module.css';
 
 const workLabels = {
   submitted: 'На проверке',
@@ -344,15 +344,21 @@ function TeacherLesson({
   lesson,
   data,
   current = false,
+  featured = false,
 }: {
   lesson: Lesson;
   data: Bootstrap;
   current?: boolean;
+  featured?: boolean;
 }) {
   const { t, locale } = useI18n();
   const schedule = lessonSchedule(lesson, data.lessons);
+  const Heading = featured ? 'h2' : 'h3';
   return (
-    <article className={current ? 'teacher-lesson' : 'card card-pad'}>
+    <article
+      className={featured ? todayStyles.lessonFeature : todayStyles.lessonRow}
+      data-current={current || undefined}
+    >
       <Badge kind={current ? '' : 'neutral'}>
         {current
           ? t('Сейчас на занятии')
@@ -360,25 +366,31 @@ function TeacherLesson({
             ? t('СРСП')
             : `${formatTime(schedule.startsAt)}–${formatTime(schedule.endsAt)}`}
       </Badge>
-      <h2>{title(data.subjects, lesson.subjectId)}</h2>
-      <p>
-        {title(data.groups, lesson.groupId)} · {t(lessonKindLabel(lesson.kind))}
-      </p>
-      {schedule.startsAt && (
-        <p className="muted">
-          <Icon name="pin" className="sm" /> {title(data.rooms, schedule.roomId)} ·{' '}
-          {formatTime(schedule.startsAt)}–{formatTime(schedule.endsAt)}
+      <div className={todayStyles.lessonInfo}>
+        <Heading>{title(data.subjects, lesson.subjectId)}</Heading>
+        <p className={todayStyles.metadata}>
+          <span>{title(data.groups, lesson.groupId)}</span>
+          <span>{t(lessonKindLabel(lesson.kind))}</span>
         </p>
-      )}
-      {lesson.kind === 'srsp' && (
-        <p className="small muted">{lessonToolsLabels[locale].inherited}</p>
-      )}
+        {schedule.startsAt && (
+          <p className={todayStyles.metadata}>
+            <span>
+              <Icon name="pin" className="sm" /> {title(data.rooms, schedule.roomId)}
+            </span>
+            <span>
+              {formatTime(schedule.startsAt)}–{formatTime(schedule.endsAt)}
+            </span>
+          </p>
+        )}
+        {lesson.kind === 'srsp' && (
+          <p className="small muted">{lessonToolsLabels[locale].inherited}</p>
+        )}
+      </div>
       <Link
-        className="button primary small mt"
+        className={featured ? 'button primary small' : 'button small'}
         href={lesson.kind === 'srsp' ? '/assignments' : `/journal?lesson=${encoded(lesson.id)}`}
       >
-        {lesson.kind === 'srsp' ? t('Задания') : t('Открыть журнал')}{' '}
-        <Icon name="arrow" className="sm" />
+        {lesson.kind === 'srsp' ? t('Задания') : t('Открыть журнал')}
       </Link>
     </article>
   );
@@ -437,94 +449,92 @@ export function TeacherToday() {
           taskFields={false}
         />
       </TeacherFilterPanel>
-      <div className="teacher-stats">
+      <dl className={todayStyles.facts}>
         {[
-          ['calendar', lessons.length, t('Занятий сегодня')],
+          [lessons.length, t('Занятий сегодня')],
           filters.type
             ? [
-                'calendar',
                 lessons.filter((lesson) => lessonStatus(lesson, now) === 'current').length,
                 t('Сейчас на занятии'),
               ]
-            : ['tasks', pending, t('Работ на проверке')],
-          ['users', new Set(lessons.map((lesson) => lesson.groupId)).size, t('Учебных групп')],
-        ].map(([icon, count, label]) => (
-          <div className="teacher-stat" key={String(label)}>
-            <span className="stat-icon">
-              <Icon name={String(icon)} />
-            </span>
-            <div>
-              <strong>{count}</strong>
-              <p>{label}</p>
-            </div>
+            : [pending, t('Работ на проверке')],
+          [new Set(lessons.map((lesson) => lesson.groupId)).size, t('Учебных групп')],
+        ].map(([count, label]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{count}</dd>
           </div>
         ))}
-      </div>
-      <div className="teacher-dashboard">
-        {current || next ? (
-          <TeacherLesson lesson={(current || next)!} data={data} current={!!current} />
-        ) : (
-          <section className="card card-pad">
-            <EmptyState
-              title={t('На сегодня занятия завершены')}
-              description={t('Расписание следующих дней доступно в календаре.')}
-            />
-            <Link href="/schedule" className="button small">
-              {t('Расписание')}{' '}
-            </Link>
+      </dl>
+      <div className={todayStyles.layout}>
+        <div className={todayStyles.main}>
+          {current || next ? (
+            <TeacherLesson lesson={(current || next)!} data={data} current={!!current} featured />
+          ) : (
+            <section className={todayStyles.emptyAgenda}>
+              <EmptyState
+                title={t('На сегодня занятия завершены')}
+                description={t('Расписание следующих дней доступно в календаре.')}
+              />
+              <Link href="/schedule" className="button small">
+                {t('Расписание')}
+              </Link>
+            </section>
+          )}
+          <section className={todayStyles.agenda}>
+            <div className={todayStyles.sectionHead}>
+              <h2>{t('Занятия сегодня')}</h2>
+              <Link className="button small" href="/schedule">
+                {t('Всё расписание')}
+              </Link>
+            </div>
+            <div className={todayStyles.agendaRows}>
+              {lessons.length ? (
+                lessons.map((lesson) => (
+                  <TeacherLesson
+                    key={lesson.id}
+                    lesson={lesson}
+                    data={data}
+                    current={lessonStatus(lesson, now) === 'current'}
+                  />
+                ))
+              ) : (
+                <EmptyState
+                  title={t('Сегодня занятий нет')}
+                  description={t('Можно проверить работы или подготовить задания.')}
+                />
+              )}
+            </div>
           </section>
-        )}
-        <section className="card card-pad">
-          <h2>{t('Быстрые действия')}</h2>
-          {[
-            ['/journal', 'book', t('Журнал группы'), t('Оценки и отметки по занятиям')],
-            [
-              '/review',
-              'tasks',
-              t('Проверка работ'),
-              filters.type
-                ? t('Оценка и обратная связь')
-                : t('{value0} работ ждут обратной связи', { value0: String(pending) }),
-            ],
-            ['/assignments', 'file', t('Мои задания'), t('Условия, сроки и прогресс группы')],
-          ].map(([href, icon, label, description]) => (
-            <Link className="teacher-shortcut" key={href} href={href}>
-              <span className="stat-icon">
+        </div>
+        <aside className={todayStyles.rail}>
+          <section className={todayStyles.shortcuts}>
+            <h2>{t('Быстрые действия')}</h2>
+            {[
+              ['/journal', 'book', t('Журнал группы'), t('Оценки и отметки по занятиям')],
+              [
+                '/review',
+                'tasks',
+                t('Проверка работ'),
+                filters.type
+                  ? t('Оценка и обратная связь')
+                  : t('{value0} работ ждут обратной связи', { value0: String(pending) }),
+              ],
+              ['/assignments', 'file', t('Мои задания'), t('Условия, сроки и прогресс группы')],
+            ].map(([href, icon, label, description]) => (
+              <Link className={todayStyles.shortcut} key={href} href={href}>
                 <Icon name={icon} />
-              </span>
-              <div className="grow">
-                <strong>{label}</strong>
-                <p>{description}</p>
-              </div>
-              <Icon name="chevron" className="sm" />
-            </Link>
-          ))}
-        </section>
+                <div className="grow">
+                  <strong>{label}</strong>
+                  <p>{description}</p>
+                </div>
+                <Icon name="chevron" className="sm" />
+              </Link>
+            ))}
+          </section>
+          <AnnouncementsPanel />
+        </aside>
       </div>
-      <div className="teacher-section-head">
-        <h2>{t('Занятия сегодня')}</h2>
-        <Link className="text-link" href="/schedule">
-          {t('Всё расписание')} <Icon name="arrow" className="sm" />
-        </Link>
-      </div>
-      <div className="stack">
-        {lessons.length ? (
-          lessons.map((lesson) => (
-            <TeacherLesson
-              key={lesson.id}
-              lesson={lesson}
-              data={data}
-              current={lessonStatus(lesson, now) === 'current'}
-            />
-          ))
-        ) : (
-          <EmptyState
-            title={t('Сегодня занятий нет')}
-            description={t('Можно проверить работы или подготовить задания.')}
-          />
-        )}
-      </div>
-      <AnnouncementsPanel />
     </>
   );
 }
@@ -554,7 +564,7 @@ function GradeEditor({
 }: {
   lesson: Lesson;
   student: User;
-  record?: Grade;
+  record?: Pick<Grade, 'grade' | 'status' | 'version'>;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -698,22 +708,20 @@ function JournalContent({
   const requestedLesson = scope.historyLessons.find((lesson) => lesson.id === requestedLessonId);
   const linkedRecord = reviewedJournalTarget(scope.records, assignmentId, studentId, reviewId);
   const linkedTarget = linkedRecord?.assignment || requestedLesson;
-  const highlightRef = useRef<HTMLTableCellElement>(null);
+  const linkedLesson =
+    scope.historyLessons.find((lesson) => lesson.id === linkedRecord?.assignment.lessonId) ||
+    requestedLesson;
+  const highlightRef = useRef<HTMLDivElement>(null);
   const [highlight, setHighlight] = useState(Boolean(linkedRecord));
   const [sort, setSort] = useState<SortState>({ key: 'name', direction: 'asc' });
-  const [mode, setMode] = useState<JournalMode | 'period'>('all');
-  const [infoKey, setInfoKey] = useState<string | null>(null);
+  const [view, setView] = useState<JournalView>('weekly');
+  const [infoEntry, setInfoEntry] = useState<SemesterJournalEntry | null>(null);
   const [periodSelection, setPeriodSelection] = useState('');
   const [reviewWorkId, setReviewWorkId] = useState<string | null>(null);
-  const modeLabels = journalModeLabels[locale];
+  const [editing, setEditing] = useState<{ entry: SemesterJournalEntry; studentId: string } | null>(
+    null,
+  );
   const ui = lessonToolsLabels[locale];
-  useEffect(() => {
-    if (!highlightRef.current) return;
-    highlightRef.current.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' });
-    highlightRef.current.focus({ preventScroll: true });
-    const timer = setTimeout(() => setHighlight(false), 5000);
-    return () => clearTimeout(timer);
-  }, [assignmentId, studentId, reviewId]);
   const storage = useBrowserStorage({
     userId: user?.id,
     area: 'filters',
@@ -737,147 +745,141 @@ function JournalContent({
     setFromLink(false);
     storage.setValue({ groupId, subjectId, query, ...next });
   };
-  const [editing, setEditing] = useState<{ lessonId: string; studentId: string } | null>(null);
   const students = scope.roster(groupId);
-  const filteredStudents = students.filter(
-    (student) =>
-      (!fromLink || !linkedRecord || student.id === linkedRecord.student.id) &&
-      journalStudentName(student)
-        .toLocaleLowerCase(locale)
-        .includes(query.trim().toLocaleLowerCase(locale)),
-  );
-  const inSubject = (item: { groupId: string; subjectId: string }) =>
-    item.groupId === groupId && item.subjectId === subjectId;
   const currentPeriod = journalPeriodOf(now);
   const periods = journalPeriods(data, currentPeriod, groupId, subjectId);
-  const linkedDate =
-    linkedRecord?.assignment.dueAt || (requestedLesson && lessonDay(requestedLesson));
+  const linkedDate = linkedLesson ? lessonDay(linkedLesson) : linkedRecord?.assignment.dueAt;
   const linkedPeriod = fromLink && linkedDate ? journalPeriodOf(linkedDate) : currentPeriod;
+  periods.set(periodKey(linkedPeriod), linkedPeriod);
   const period = periods.get(periodSelection) ?? linkedPeriod;
   const selectedPeriod = periodKey(period);
-  const showFinal = mode === 'all';
-  const columns = journalColumns(
-    scope.historyLessons.filter(inSubject),
-    scope.assignments.filter(inSubject),
-    data.grades,
-    mode === 'period' ? 'all' : mode,
-  )
-    .filter((column) => !showFinal || periodKey(journalPeriodOf(column.date)) === selectedPeriod)
-    .map((column) => {
-      const category = academicTypeLabel(column.category, locale);
-      return {
-        ...column,
-        categoryLabel: category,
-        label: column.title ? `${category} · ${column.title}` : category,
-      };
-    });
-  const showSemester = showFinal || mode === 'period';
-  const semester = useSemesterJournal(showSemester ? { groupId, subjectId, ...period } : null);
-  const marks = new Map(
-    semester.journal?.students.map((student) => [student.studentId, student.marks]),
+  const { journal, error, retry } = useSemesterJournal(
+    groupId && subjectId ? { groupId, subjectId, ...period } : null,
   );
-  const infoColumn = infoKey
-    ? columns.find((column) => column.kind + ':' + column.id === infoKey)
-    : undefined;
-  const infoLesson =
-    infoColumn?.kind === 'lesson'
-      ? scope.historyLessons.find((lesson) => lesson.id === infoColumn.id)
-      : undefined;
-  const schedule = infoLesson && lessonSchedule(infoLesson, data.lessons);
-  const grades = new Map(
-    data.grades.map((grade) => [`${grade.lessonId}:${grade.studentId}`, grade]),
-  );
-  const works = new Map(
-    data.submissions.map((work) => [`${work.assignmentId}:${work.studentId}`, work]),
-  );
-  const scoreFor = (column: (typeof columns)[number], studentId: string) => {
-    if (column.kind === 'lesson') return numericGrade(grades.get(`${column.id}:${studentId}`));
-    const work = works.get(`${column.id}:${studentId}`);
-    return work?.status === 'reviewed' ? work.grade : null;
-  };
+  const byStudent = new Map(journal?.students.map((row) => [row.studentId, row.entries]));
+
   const visibleStudents = sortRows(
-    filteredStudents,
+    students.filter(
+      (student) =>
+        (!fromLink || !linkedRecord || student.id === linkedRecord.student.id) &&
+        journalStudentName(student)
+          .toLocaleLowerCase(locale)
+          .includes(query.trim().toLocaleLowerCase(locale)),
+    ),
     sort,
-    (student, key) => {
-      if (key === 'name') return journalStudentName(student);
-      if (key === 'examScore' || key === 'finalGrade') return marks.get(student.id)?.[key] ?? null;
-      if (key === 'average') return average(columns.map((column) => scoreFor(column, student.id)));
-      const column = columns.find((item) => item.kind + ':' + item.id === key);
-      return column ? scoreFor(column, student.id) : null;
-    },
+    (student, key) =>
+      key === 'name'
+        ? journalStudentName(student)
+        : average(
+            (byStudent.get(student.id) ?? [])
+              .filter((entry) => entry.week === Number(key))
+              .map((entry) => (typeof entry.mark === 'number' ? entry.mark : null)),
+          ),
     locale,
   );
-  const exportLabel = {
-    ru: 'Скачать CSV',
-    kk: 'CSV жүктеу',
-    en: 'Download CSV',
-  }[locale];
 
+  const linkedEntryAvailable = Boolean(
+    linkedRecord &&
+    byStudent
+      .get(linkedRecord.student.id)
+      ?.some((entry) => entry.kind === 'assignment' && entry.id === linkedRecord.assignment.id),
+  );
+  useEffect(() => {
+    if (!linkedEntryAvailable || view !== 'weekly' || !highlightRef.current) return;
+    const element = highlightRef.current;
+    element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' });
+    element.focus({ preventScroll: true });
+    const timer = setTimeout(() => setHighlight(false), 5000);
+    return () => clearTimeout(timer);
+  }, [linkedEntryAvailable, view]);
+
+  const entriesInOrder = (entries: SemesterJournalEntry[]) =>
+    [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const subjectName = title(data.subjects, subjectId);
+  const groupName = title(data.groups, groupId);
   function exportJournal() {
+    const entries = new Map<string, SemesterJournalEntry>();
+    for (const student of visibleStudents) {
+      for (const entry of byStudent.get(student.id) ?? [])
+        entries.set(entry.kind + ':' + entry.id, entry);
+    }
+    const columns = entriesInOrder([...entries.values()]);
     const rows: (string | number | null)[][] = [
-      [t('Группа'), title(data.groups, groupId)],
-      [t('Предмет'), title(data.subjects, subjectId)],
-      ...(showFinal ? [[t('Семестр'), periodLabel(period, t('Семестр'))]] : []),
+      [t('Группа'), groupName],
+      [t('Предмет'), subjectName],
+      [t('Семестр'), periodLabel(period, t('Семестр'))],
       [
         t('Студент'),
-        ...columns.map((column) => {
-          const time = column.date.includes('T') ? ` ${formatTime(column.date)}` : '';
-          return `${journalDate(column.date)}${time} · ${column.label}`;
-        }),
+        ...columns.map((entry) =>
+          [journalDate(entry.date), academicTypeLabel(entry.category, locale), entry.title]
+            .filter(Boolean)
+            .join(' · '),
+        ),
         t('Средний балл'),
-        ...(showFinal ? [t('Экзамен'), t('Итог')] : []),
       ],
     ];
-
     for (const student of visibleStudents) {
-      const scores = columns.map((column) =>
-        column.kind === 'lesson'
-          ? t(String(gradeLabel(grades.get(`${column.id}:${student.id}`))))
-          : (scoreFor(column, student.id) ?? '—'),
-      );
-
-      const mean = average(columns.map((column) => scoreFor(column, student.id)));
-
+      const ownEntries = byStudent.get(student.id) ?? [];
+      const grades = new Map(ownEntries.map((entry) => [entry.kind + ':' + entry.id, entry.mark]));
       rows.push([
         journalStudentName(student),
-        ...scores,
-        mean === null
-          ? '—'
-          : new Intl.NumberFormat(locale, {
-              maximumFractionDigits: 1,
-            }).format(mean),
-        ...(showFinal
-          ? [marks.get(student.id)?.examScore ?? null, marks.get(student.id)?.finalGrade ?? null]
-          : []),
+        ...columns.map((column) => grades.get(column.kind + ':' + column.id) ?? '—'),
+        average(ownEntries.map((entry) => (typeof entry.mark === 'number' ? entry.mark : null))),
       ]);
     }
-
-    downloadCsv(`studyhub-journal-${dateKey(new Date(now))}.csv`, rows);
+    downloadCsv('studyhub-journal-' + periodKey(period) + '.csv', rows);
   }
 
-  const editingLesson = scope.lessons.find((lesson) => lesson.id === editing?.lessonId);
+  const works = new Map(
+    scope.records.flatMap(({ assignment, student, work }) =>
+      work ? [[assignment.id + ':' + student.id, work] as const] : [],
+    ),
+  );
+  function actionFor(student: MatrixStudent, entry: SemesterJournalEntry) {
+    if (entry.kind === 'lesson' && entry.editable) {
+      return { run: () => setEditing({ entry, studentId: student.id }) };
+    }
+    if (entry.kind === 'assignment') {
+      const record = works.get(entry.id + ':' + student.id);
+      if (record)
+        return {
+          run: () => setReviewWorkId(record.id),
+          detail: t(journalWorkLabels[record.status]),
+        };
+      return { run: () => setInfoEntry(entry), detail: t(journalWorkLabels.missing) };
+    }
+    return { run: () => setInfoEntry(entry) };
+  }
+
+  const infoLesson =
+    infoEntry?.kind === 'lesson'
+      ? scope.historyLessons.find((lesson) => lesson.id === infoEntry.id)
+      : undefined;
+  const infoAssignment =
+    infoEntry?.kind === 'assignment'
+      ? scope.assignments.find((item) => item.id === infoEntry.id)
+      : undefined;
+  const schedule = infoLesson && lessonSchedule(infoLesson, data.lessons);
+  const editingLesson = scope.lessons.find((lesson) => lesson.id === editing?.entry.id);
   const editingStudent = students.find((student) => student.id === editing?.studentId);
   const reviewing = reviewWorkId
     ? scope.records.find((record) => record.work?.id === reviewWorkId)
     : undefined;
+
   return (
     <>
       <PageHeading
         title={t('Журнал группы')}
         description={t('Оценки и отметки в одной таблице.')}
         action={
-          mode !== 'period' && (
+          view === 'weekly' && (
             <button
               type="button"
               className="button"
-              disabled={
-                (!columns.length && !showFinal) ||
-                !visibleStudents.length ||
-                (showFinal && !semester.journal)
-              }
+              disabled={!journal || !visibleStudents.length}
               onClick={exportJournal}
             >
-              {exportLabel}
+              {t('Скачать CSV')}
             </button>
           )
         }
@@ -897,7 +899,7 @@ function JournalContent({
               {ui.showAllStudents}
             </button>
           )}
-          {highlight && <span role="status">{ui.highlighted}</span>}
+          {highlight && linkedEntryAvailable && <span role="status">{ui.highlighted}</span>}
         </div>
       )}
       {!scope.groups.length ? (
@@ -907,28 +909,14 @@ function JournalContent({
         />
       ) : (
         <>
-          <div className="tabs journal-modes mb" role="group" aria-label={modeLabels.group}>
-            {([...journalModes, 'period'] as const).map((value) => (
-              <button
-                type="button"
-                key={value}
-                className={mode === value ? 'active' : ''}
-                aria-pressed={mode === value}
-                onClick={() => {
-                  setMode(value);
-                  setSort({ key: 'name', direction: 'asc' });
-                }}
-              >
-                {value === 'period' ? t('РК и рейтинги') : modeLabels[value]}
-              </button>
-            ))}
-          </div>
+          <JournalTabs value={view} onChange={setView} />
           <TeacherFilterPanel
             ready={storage.ready}
             status={storage.status}
             count={visibleStudents.length}
             onReset={() => {
               setFromLink(false);
+              setPeriodSelection('');
               storage.reset();
               setResetKey((key) => key + 1);
             }}
@@ -949,25 +937,23 @@ function JournalContent({
               placeholder={t('Предмет')}
               onChange={(value) => updateFilters({ subjectId: value })}
             />
-            {(showFinal || mode === 'period') && (
-              <Field label={t('Семестр')}>
-                <select
-                  value={selectedPeriod}
-                  onChange={(event) => {
-                    setPeriodSelection(event.target.value);
-                    setSort({ key: 'name', direction: 'asc' });
-                  }}
-                >
-                  {[...periods]
-                    .sort(([a], [b]) => b.localeCompare(a))
-                    .map(([key, item]) => (
-                      <option key={key} value={key}>
-                        {periodLabel(item, t('Семестр'))}
-                      </option>
-                    ))}
-                </select>
-              </Field>
-            )}
+            <Field label={t('Семестр')}>
+              <select
+                value={selectedPeriod}
+                onChange={(event) => {
+                  setPeriodSelection(event.target.value);
+                  setSort({ key: 'name', direction: 'asc' });
+                }}
+              >
+                {[...periods]
+                  .sort(([a], [b]) => b.localeCompare(a))
+                  .map(([key, item]) => (
+                    <option key={key} value={key}>
+                      {periodLabel(item, t('Семестр'))}
+                    </option>
+                  ))}
+              </select>
+            </Field>
             <Field label={t('Поиск студента')}>
               <input
                 type="search"
@@ -977,282 +963,95 @@ function JournalContent({
               />
             </Field>
           </TeacherFilterPanel>
-          {showSemester &&
-            groupId &&
-            subjectId &&
-            !semester.journal &&
-            (semester.error ? (
-              <p role="alert" className="form-error">
-                {t(semester.error)}{' '}
-                <button type="button" className="button small" onClick={semester.retry}>
-                  {t('Повторить')}
-                </button>
-              </p>
-            ) : (
-              <p role="status">{t('Загрузка раздела…')}</p>
-            ))}
-          {mode === 'period' ? (
+          {!subjectId ? (
+            <EmptyState title={t('Журнал пока недоступен')} />
+          ) : !journal ? (
+            <JournalFeedback error={error} retry={retry} />
+          ) : !visibleStudents.length ? (
+            <EmptyState
+              title={t('Студентов не найдено')}
+              description={t('Измените поиск или выберите другую группу.')}
+            />
+          ) : view === 'results' ? (
             <PeriodJournal
               key={groupId + ':' + subjectId + ':' + selectedPeriod}
               groupId={groupId}
               subjectId={subjectId}
               students={visibleStudents}
+              journal={journal}
               period={period}
-              byStudent={marks}
-            />
-          ) : !columns.length && !showFinal ? (
-            <EmptyState
-              title={t('Нет занятий или заданий')}
-              description={t('Они появятся после добавления в расписание или создания задания.')}
+              retry={retry}
             />
           ) : (
-            <section className="card">
-              <div className="teacher-journal-head">
-                <div>
-                  <h2>
-                    {title(data.subjects, subjectId)} · {title(data.groups, groupId)}
-                  </h2>
-                  <p>
-                    {t(
-                      'Шкала 0–100 · Н — отсутствие · н.п. — оценка не предусмотрена · «—» — нет отметки',
-                    )}
-                  </p>
-                </div>
-              </div>
-              <div className="teacher-table-wrap">
-                <table className="teacher-grade-table">
-                  <thead>
-                    <tr>
-                      <SortHeading
-                        label={t('Студент')}
-                        column="name"
-                        sort={sort}
-                        onSort={(key) => setSort(nextSort(sort, key))}
-                      />
-                      {columns.map((column) => {
-                        const key = column.kind + ':' + column.id;
-                        const day = journalDate(column.date);
-                        const label = [
-                          day,
-                          column.date.includes('T') && formatTime(column.date),
-                          column.label,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ');
-                        const infoLabel = t(
-                          column.kind === 'lesson' ? 'Сведения о занятии' : 'Сведения о задании',
-                        );
-                        return (
-                          <SortHeading
-                            key={key}
-                            label={label}
-                            column={key}
-                            sort={sort}
-                            onSort={(key) => setSort(nextSort(sort, key))}
-                            action={
-                              <button
-                                type="button"
-                                className="journal-info-button"
-                                aria-haspopup="dialog"
-                                aria-label={`${infoLabel} · ${label}`}
-                                title={infoLabel}
-                                onClick={() => setInfoKey(key)}
-                              >
-                                <Icon name="info" className="sm" />
-                              </button>
-                            }
-                          >
-                            <span className="journal-column-label">
-                              <time dateTime={column.date}>{day}</time>
-                              <span>{column.categoryLabel}</span>
-                            </span>
-                          </SortHeading>
-                        );
-                      })}
-                      <SortHeading
-                        label={t('Средний балл')}
-                        column="average"
-                        sort={sort}
-                        onSort={(key) => setSort(nextSort(sort, key))}
-                      />
-                      {showFinal && (
-                        <>
-                          <SortHeading
-                            label={t('Экзамен')}
-                            column="examScore"
-                            sort={sort}
-                            onSort={(key) => setSort(nextSort(sort, key))}
-                          />
-                          <SortHeading
-                            label={t('Итог')}
-                            column="finalGrade"
-                            sort={sort}
-                            onSort={(key) => setSort(nextSort(sort, key))}
-                          />
-                        </>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleStudents.map((student) => {
-                      const score = average(columns.map((column) => scoreFor(column, student.id)));
-                      return (
-                        <tr key={student.id}>
-                          <td>
-                            <Person user={{ ...student, name: journalStudentName(student) }} />
-                          </td>
-                          {columns.map((column) => {
-                            const record = grades.get(`${column.id}:${student.id}`);
-                            const work = works.get(`${column.id}:${student.id}`);
-                            const score = scoreFor(column, student.id);
-                            const workStatus = t(journalWorkLabels[work?.status ?? 'missing']);
-                            return (
-                              <td
-                                key={`${column.kind}-${column.id}`}
-                                ref={
-                                  column.kind === 'assignment' &&
-                                  column.id === linkedRecord?.assignment.id &&
-                                  student.id === linkedRecord.student.id
-                                    ? highlightRef
-                                    : undefined
-                                }
-                                tabIndex={
-                                  column.kind === 'assignment' &&
-                                  column.id === linkedRecord?.assignment.id &&
-                                  student.id === linkedRecord.student.id
-                                    ? -1
-                                    : undefined
-                                }
-                                className={
-                                  highlight &&
-                                  column.kind === 'assignment' &&
-                                  column.id === linkedRecord?.assignment.id &&
-                                  student.id === linkedRecord.student.id
-                                    ? 'journal-highlight-cell'
-                                    : ''
-                                }
-                              >
-                                {column.kind === 'assignment' ? (
-                                  work ? (
-                                    <button
-                                      type="button"
-                                      className={`grade-cell journal-work-cell ${score == null ? 'blank' : score < 50 ? 'low' : ''}`}
-                                      aria-haspopup="dialog"
-                                      aria-label={[
-                                        t('Работа: {name}, {title}', {
-                                          name: journalStudentName(student),
-                                          title: column.label,
-                                        }),
-                                        workStatus,
-                                        score,
-                                      ]
-                                        .filter((piece) => piece != null)
-                                        .join(' · ')}
-                                      onClick={() => setReviewWorkId(work.id)}
-                                    >
-                                      <span>{workStatus}</span>
-                                      {score != null && <strong>{score}</strong>}
-                                    </button>
-                                  ) : (
-                                    <span className="teacher-empty-cell">{workStatus}</span>
-                                  )
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className={`grade-cell ${record?.status || 'unmarked'} ${score != null && score < 50 ? 'low' : ''}`}
-                                    aria-label={t('Оценка: {name}, {date}, {time}, {title}', {
-                                      name: journalStudentName(student),
-                                      date: journalDate(column.date),
-                                      time: formatTime(column.date),
-                                      title: column.label,
-                                    })}
-                                    aria-haspopup="dialog"
-                                    disabled={!column.editable || Date.parse(column.date) > now}
-                                    onClick={() =>
-                                      setEditing({ lessonId: column.id, studentId: student.id })
-                                    }
-                                  >
-                                    {t(String(gradeLabel(record)))}
-                                  </button>
-                                )}
-                              </td>
-                            );
-                          })}
-                          <td>
-                            <span className="teacher-average">
-                              {score == null
-                                ? '—'
-                                : new Intl.NumberFormat(locale, {
-                                    maximumFractionDigits: 1,
-                                  }).format(score)}
-                            </span>
-                          </td>
-                          {showFinal && (
-                            <>
-                              <td>{marks.get(student.id)?.examScore ?? '—'}</td>
-                              <td>{marks.get(student.id)?.finalGrade ?? '—'}</td>
-                            </>
-                          )}
-                        </tr>
-                      );
-                    })}
-                    {!visibleStudents.length && (
-                      <tr>
-                        <td colSpan={columns.length + (showFinal ? 4 : 2)}>
-                          <EmptyState
-                            title={t('Студентов не найдено')}
-                            description={t('Измените поиск или выберите другую группу.')}
-                          />
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+            <section aria-label={subjectName + ' · ' + groupName}>
+              <JournalMatrix
+                weeks={journal.weeks}
+                students={visibleStudents.map((student) => ({
+                  id: student.id,
+                  name: journalStudentName(student),
+                  entries: byStudent.get(student.id) ?? [],
+                }))}
+                sort={sort}
+                onSort={setSort}
+                actionFor={actionFor}
+                highlight={
+                  linkedRecord
+                    ? {
+                        assignmentId: linkedRecord.assignment.id,
+                        studentId: linkedRecord.student.id,
+                        active: highlight,
+                        ref: highlightRef,
+                      }
+                    : undefined
+                }
+              />
+              <p className="journal-help">
+                {t(
+                  'Нажмите ячейку занятия, чтобы изменить отметку. Ячейка задания открывает проверку работы.',
+                )}
+              </p>
             </section>
-          )}
-          {mode !== 'period' && (
-            <p className="journal-help">
-              {t(
-                'Нажмите ячейку занятия, чтобы изменить отметку. Ячейка задания открывает проверку работы.',
-              )}
-            </p>
           )}
         </>
       )}
-      {infoColumn && (
+      {infoEntry && (
         <Modal
-          title={t(infoColumn.kind === 'lesson' ? 'Сведения о занятии' : 'Сведения о задании')}
-          onClose={() => setInfoKey(null)}
+          title={t(infoEntry.kind === 'lesson' ? 'Сведения о занятии' : 'Сведения о задании')}
+          onClose={() => setInfoEntry(null)}
         >
           <dl className="journal-column-details">
             <dt>{t('Предмет')}</dt>
-            <dd>{title(data.subjects, subjectId)}</dd>
+            <dd>{subjectName}</dd>
             <dt>{t('Группа')}</dt>
-            <dd>{title(data.groups, groupId)}</dd>
+            <dd>{groupName}</dd>
             <dt>{t('Тип занятия')}</dt>
-            <dd>{infoColumn.categoryLabel}</dd>
-            {infoColumn.kind === 'assignment' && (
+            <dd>{academicTypeLabel(infoEntry.category, locale)}</dd>
+            {infoAssignment && (
               <>
                 <dt>{t('Название задания')}</dt>
-                <dd>{infoColumn.title}</dd>
+                <dd>{infoAssignment.title}</dd>
+                <dt>{t('Срок сдачи (UTC+5)')}</dt>
+                <dd>
+                  <time dateTime={infoAssignment.dueAt}>
+                    {journalDate(infoAssignment.dueAt, true)} · {formatTime(infoAssignment.dueAt)}
+                  </time>
+                </dd>
               </>
             )}
-            <dt>{t(infoColumn.kind === 'assignment' ? 'Срок сдачи (UTC+5)' : 'Дата')}</dt>
-            <dd>
-              <time dateTime={infoColumn.date}>
-                {journalDate(infoColumn.date, true)}
-                {infoColumn.kind === 'assignment' &&
-                  infoColumn.date.includes('T') &&
-                  ` · ${formatTime(infoColumn.date)}`}
-              </time>
-            </dd>
+            {infoEntry.kind === 'lesson' && (
+              <>
+                <dt>{t('Дата')}</dt>
+                <dd>
+                  <time dateTime={infoEntry.date}>{journalDate(infoEntry.date, true)}</time>
+                </dd>
+              </>
+            )}
             {schedule?.startsAt && (
               <>
                 <dt>{t('Время занятия')}</dt>
                 <dd>
                   {formatTime(schedule.startsAt)}
-                  {schedule.endsAt && `–${formatTime(schedule.endsAt)}`}
+                  {schedule.endsAt && '–' + formatTime(schedule.endsAt)}
                 </dd>
               </>
             )}
@@ -1280,12 +1079,27 @@ function JournalContent({
           onBack={() => setReviewWorkId(null)}
         />
       )}
-      {editingLesson && editingStudent && (
+      {editing && editingLesson && editingStudent && (
         <GradeEditor
-          key={`${editingLesson.id}:${editingStudent.id}`}
+          key={editingLesson.id + ':' + editingStudent.id}
           lesson={editingLesson}
           student={editingStudent}
-          record={grades.get(`${editingLesson.id}:${editingStudent.id}`)}
+          record={
+            editing.entry.version === null
+              ? undefined
+              : {
+                  version: editing.entry.version,
+                  grade: typeof editing.entry.mark === 'number' ? editing.entry.mark : null,
+                  status:
+                    typeof editing.entry.mark === 'number'
+                      ? 'graded'
+                      : editing.entry.mark === 'Н'
+                        ? 'absent'
+                        : editing.entry.mark === 'н.п.'
+                          ? 'not_required'
+                          : 'unmarked',
+                }
+          }
           onClose={() => setEditing(null)}
         />
       )}
@@ -2297,6 +2111,19 @@ export function AssignmentsPage() {
   const { filters } = storage;
   const [creating, setCreating] = useState(false);
   const [info, setInfo] = useState<Assignment | null>(null);
+  const overview = new Map<string, Record<WorkStatus, number>>();
+  const emptyCounts: Record<WorkStatus, number> = {
+    submitted: 0,
+    reviewed: 0,
+    revision: 0,
+    missing: 0,
+  };
+  for (const record of scope.records) {
+    const id = record.assignment.id;
+    const counts = overview.get(id) || { ...emptyCounts };
+    counts[record.work?.status || 'missing']++;
+    overview.set(id, counts);
+  }
   const assignments = scope.assignments.filter(
     (assignment) =>
       (!filters.groupId || assignment.groupId === filters.groupId) &&
@@ -2307,12 +2134,7 @@ export function AssignmentsPage() {
           .toLocaleLowerCase(locale)
           .includes(filters.query.trim().toLocaleLowerCase(locale))) &&
       teacherDeadlineMatches(assignment.dueAt, filters.deadline, now) &&
-      (filters.status === 'all' ||
-        scope.records.some(
-          (record) =>
-            record.assignment.id === assignment.id &&
-            (record.work?.status || 'missing') === filters.status,
-        )),
+      (filters.status === 'all' || (overview.get(assignment.id)?.[filters.status] ?? 0) > 0),
   );
   return (
     <>
@@ -2368,33 +2190,28 @@ export function AssignmentsPage() {
       ) : (
         <div className="teacher-assignments">
           {assignments.map((assignment) => {
-            const records = scope.records.filter(
-              (record) => record.assignment.id === assignment.id,
-            );
+            const counts = overview.get(assignment.id) || emptyCounts;
             return (
               <article className="card teacher-assignment-card" key={assignment.id}>
                 <header className="teacher-assignment-heading">
-                  <div className="teacher-assignment-labels">
-                    <Badge kind="neutral">{title(data.groups, assignment.groupId)}</Badge>
-                    <Badge>{t(academicTypeLabel(assignment.type, locale))}</Badge>
-                  </div>
                   <h2>{assignment.title}</h2>
-                  <p>
-                    {title(data.subjects, assignment.subjectId)} {t('· до')}{' '}
-                    {formatDate(assignment.dueAt, locale)}, {formatTime(assignment.dueAt)}
+                  <p className="teacher-assignment-labels">
+                    <span>{title(data.groups, assignment.groupId)}</span>
+                    <span>{title(data.subjects, assignment.subjectId)}</span>
+                    <span>{t(academicTypeLabel(assignment.type, locale))}</span>
+                  </p>
+                  <p className="teacher-assignment-due">
+                    <span>{t('Срок:')}</span>{' '}
+                    <time dateTime={assignment.dueAt}>
+                      {formatDate(assignment.dueAt, locale)}, {formatTime(assignment.dueAt)}
+                    </time>
                   </p>
                 </header>
                 <div className="teacher-assignment-counts">
                   {(['submitted', 'reviewed', 'revision', 'missing'] as WorkStatus[]).map(
                     (status) => (
                       <div key={status}>
-                        <strong>
-                          {
-                            records.filter(
-                              (record) => (record.work?.status || 'missing') === status,
-                            ).length
-                          }
-                        </strong>
+                        <strong>{counts[status]}</strong>
                         <small>{t(workLabels[status])}</small>
                       </div>
                     ),

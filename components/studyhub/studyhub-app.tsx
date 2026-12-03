@@ -2,7 +2,16 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import {
   formatDate,
   dateKey,
@@ -20,6 +29,17 @@ import { Brand, EmptyState, Icon, Modal } from './shared';
 import { useI18n } from './preferences';
 import { PreferenceControls } from './preference-controls';
 import { campusLabels } from '@/lib/studyhub/campus-labels';
+
+const mobileNavigation = '(max-width: 60rem)';
+
+function subscribeNavigation(onChange: () => void) {
+  const media = window.matchMedia(mobileNavigation);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+const isCompactNavigation = () => window.matchMedia(mobileNavigation).matches;
+const isCompactOnServer = () => false;
 
 const titles: Record<string, string> = {
   today: 'Сегодня',
@@ -77,11 +97,14 @@ export function StudyHubApp({
   } = useStudyHub();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
+  const compact = useSyncExternalStore(subscribeNavigation, isCompactNavigation, isCompactOnServer);
   const [accountOpen, setAccountOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const accountButton = useRef<HTMLButtonElement>(null);
   const mobileMenuButton = useRef<HTMLButtonElement>(null);
+  const mobileCloseButton = useRef<HTMLButtonElement>(null);
+  const navigation = useRef<HTMLElement>(null);
   const accountReturnFocus = useRef<HTMLElement | null>(null);
   const page = section || homeSection(user?.role);
   const refreshLabel = t('Обновить данные');
@@ -90,19 +113,45 @@ export function StudyHubApp({
     document.title = `StudyHUB · ${page === 'academic' ? campusLabels[locale].academic : t(titles[page] || (page === 'register' ? 'Регистрация' : 'Вход'))}`;
   }, [page, t, locale]);
 
+  const closeMenu = useCallback(() => {
+    setMenu(false);
+    requestAnimationFrame(() => mobileMenuButton.current?.focus());
+  }, []);
+
   useEffect(() => {
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && menu && !accountOpen) {
-        setMenu(false);
-        mobileMenuButton.current?.focus();
+    if (!menu) return;
+    mobileCloseButton.current?.focus();
+    const breakpoint = window.matchMedia(mobileNavigation);
+    const resize = (event: MediaQueryListEvent) => {
+      if (!event.matches) setMenu(false);
+    };
+    const navigate = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !accountOpen) {
+        event.preventDefault();
+        closeMenu();
+      }
+      if (event.key !== 'Tab' || !navigation.current) return;
+      const items = navigation.current.querySelectorAll<HTMLElement>('button, a[href]');
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
       }
     };
-    document.addEventListener('keydown', close);
-    return () => document.removeEventListener('keydown', close);
-  }, [menu, accountOpen]);
+    breakpoint.addEventListener('change', resize);
+    document.addEventListener('keydown', navigate);
+    return () => {
+      breakpoint.removeEventListener('change', resize);
+      document.removeEventListener('keydown', navigate);
+    };
+  }, [menu, accountOpen, closeMenu]);
 
   function openAccount() {
-    accountReturnFocus.current = window.matchMedia('(max-width: 720px)').matches
+    accountReturnFocus.current = window.matchMedia(mobileNavigation).matches
       ? mobileMenuButton.current
       : accountButton.current;
     setMenu(false);
@@ -144,16 +193,11 @@ export function StudyHubApp({
 
   if (!user) {
     return (
-      <>
-        <div className="auth-preferences">
-          <PreferenceControls />
-        </div>
-        <AuthPage
-          key={section === 'register' ? 'register' : 'login'}
-          register={section === 'register'}
-          returnPath={section && !['login', 'register'].includes(section) ? '/' + section : '/'}
-        />
-      </>
+      <AuthPage
+        key={section === 'register' ? 'register' : 'login'}
+        register={section === 'register'}
+        returnPath={section && !['login', 'register'].includes(section) ? '/' + section : '/'}
+      />
     );
   }
   if (!ready || ['login', 'register'].includes(section)) {
@@ -167,6 +211,8 @@ export function StudyHubApp({
   const nav = menus[user.role];
   const allowed = nav.some(([item]) => item === page) || page === 'profile';
   const waiting = data.submissions.filter((submission) => submission.status === 'submitted').length;
+  const pageTitle =
+    page === 'academic' ? campusLabels[locale].academic : t(titles[page] || 'StudyHUB');
   const workspaceDescription = isInstructorRole(user.role)
     ? t('Журнал и проверка работ')
     : user.role === 'admin'
@@ -177,30 +223,40 @@ export function StudyHubApp({
     <>
       <button
         type="button"
-        className={`mobile-nav-shade ${menu ? 'open' : ''}`}
-        onClick={() => setMenu(false)}
-        aria-label={t('Закрыть меню')}
-        tabIndex={menu ? 0 : -1}
+        className={`mobile-nav-shade hub-nav-shade ${menu ? 'open' : ''}`}
+        onClick={closeMenu}
+        aria-hidden="true"
+        tabIndex={-1}
       />
       <aside
-        className={`sidebar ${menu ? 'open' : ''}`}
+        className={`sidebar hub-navigation ${menu ? 'open' : ''}`}
+        ref={navigation}
         id="main-navigation"
+        role={menu ? 'dialog' : undefined}
+        aria-modal={menu || undefined}
+        inert={(compact && !menu) || undefined}
         aria-label={t('Главная навигация')}
       >
-        <Brand />
+        <div className="hub-navigation-header">
+          <Brand />
+          <button
+            ref={mobileCloseButton}
+            type="button"
+            className="icon-btn mobile-menu hub-nav-close"
+            aria-label={t('Закрыть меню')}
+            onClick={closeMenu}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
         <div className="workspace">
-          <span className="workspace-logo">
-            <Icon name="building" className="sm" />
-          </span>
-          <div>
-            <strong>{t('Учебное пространство')}</strong>
-            <small>{workspaceDescription}</small>
-          </div>
+          <strong>{t('Учебное пространство')}</strong>
+          <small>{workspaceDescription}</small>
         </div>
-        <div className="eyebrow nav-label">
-          {t(user.role === 'admin' ? 'Администрирование' : 'Личный кабинет')}
-        </div>
-        <nav className="nav-list">
+        <nav className="nav-list" aria-labelledby="hub-nav-title">
+          <p className="nav-label" id="hub-nav-title">
+            {t(user.role === 'admin' ? 'Администрирование' : 'Личный кабинет')}
+          </p>
           {nav.map(([item, icon]) => (
             <Link
               key={item}
@@ -237,9 +293,9 @@ export function StudyHubApp({
           <Icon name="chevron" className="sm" />
         </button>
       </aside>
-      <div className="main-shell">
+      <div className="main-shell hub-main" inert={menu || undefined}>
         <header className="topbar">
-          <div className="flex">
+          <div className="hub-topbar-title">
             <button
               ref={mobileMenuButton}
               type="button"
@@ -252,17 +308,10 @@ export function StudyHubApp({
               <Icon name="menu" />
             </button>
             <div className="breadcrumb">
-              <span>{t('Личный кабинет')}</span>
-              <Icon name="chevron" className="sm" />
-              <strong>
-                {page === 'academic'
-                  ? campusLabels[locale].academic
-                  : t(titles[page] || 'StudyHUB')}
-              </strong>
+              <strong>{pageTitle}</strong>
             </div>
           </div>
           <div className="top-actions">
-            <span className="user-role">{t(roles[user.role])}</span>
             <PreferenceControls />
             <button
               type="button"

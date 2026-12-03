@@ -17,7 +17,7 @@ test(
     const teacher = new TestClient(baseUrl);
     const student = new TestClient(baseUrl);
     const guest = new TestClient(baseUrl);
-    await admin.demo('admin');
+    await admin.signInFixture('admin');
     await guest.session();
     const tag = randomUUID().slice(0, 8);
     const password = randomUUID() + 'A9!';
@@ -299,11 +299,9 @@ test(
       }
       const create = (client, body, status = 200) =>
         client.call('/api/lessons', { method: 'POST', body }, status);
-      const demo = new TestClient(baseUrl);
-      const { demoRoles } = await demo.session();
-      assert.ok(['student', 'teacher', 'admin'].every((role) => demoRoles.includes(role)));
-      if (demoRoles.includes('dean')) assert.equal((await demo.demo('dean')).user.id, 'demo-dean');
-      else await demo.call('/api/auth/demo', { method: 'POST', body: { role: 'dean' } }, 503);
+      const guestDean = new TestClient(baseUrl);
+      assert.deepEqual((await guestDean.session()).demoRoles, []);
+      await guestDean.call('/api/auth/demo', { method: 'POST', body: { role: 'dean' } }, 404);
       await create(guest, firstTerm, 401);
       await create(teacher, firstTerm, 403);
       await create(student, firstTerm, 403);

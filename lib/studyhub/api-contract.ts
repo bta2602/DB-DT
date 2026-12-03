@@ -166,9 +166,46 @@ export type PeriodMarks = {
   version: number;
 };
 
-/** Older clients can omit examScore and retain the saved exam result. */
-export type PeriodMarksInput = Omit<PeriodMarks, 'examScore' | 'finalGrade'> & {
-  examScore?: number | null;
+export type SemesterStage = 'rk1' | 'rk2' | 'examScore';
+export type SemesterStageReason =
+  'waiting' | 'incomplete' | 'no-assessments' | 'needs-ratings' | 'not-admitted';
+export type JournalPeriod = Pick<
+  PeriodMarks,
+  'groupId' | 'subjectId' | 'academicYear' | 'semester'
+>;
+export type PeriodMarksInput = JournalPeriod & {
+  studentId: Id;
+  phase: SemesterStage;
+  score: number | null;
+  version: number;
+};
+
+export type SemesterJournalEntry = {
+  id: Id;
+  kind: 'lesson' | 'assignment';
+  category: 'lecture' | 'practice' | 'srsp';
+  date: string;
+  week: number | null;
+  title: string;
+  mark: number | 'Н' | 'н.п.' | null;
+  editable: boolean;
+  version: number | null;
+  comment: string;
+};
+
+export type SemesterJournalMarks = PeriodMarks & {
+  current1: number | null;
+  current2: number | null;
+  admissionRating: number | null;
+  stages: Record<
+    SemesterStage,
+    { reason: SemesterStageReason | null; missing: number; opensOn: string }
+  >;
+};
+
+export type SemesterJournal = {
+  weeks: { number: number; start: string; end: string }[];
+  students: { studentId: Id; entries: SemesterJournalEntry[]; marks: SemesterJournalMarks }[];
 };
 
 export type Attendance = {
@@ -428,6 +465,12 @@ export const endpoints = {
     response: 'MutationResult',
   },
 
+  semesterJournal: {
+    method: 'GET',
+    path: '/api/period-marks',
+    request: 'JournalPeriod query',
+    response: 'SemesterJournal',
+  },
   periodMarks: {
     method: 'PUT',
     path: '/api/period-marks',

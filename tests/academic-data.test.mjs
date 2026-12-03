@@ -7,6 +7,7 @@ import test from 'node:test';
 import { closeDatabase, getDatabase } from '../database/connection.mjs';
 import { migrateSqliteAcademic } from '../database/migrations/academic-data.mjs';
 import { seedAcademicData } from '../database/seeds/academic-data.mjs';
+import { fillFullTermRecords, semesterCalendar } from '../database/seeds/full-semester.mjs';
 import {
   academicYearForDate,
   courseForDate,
@@ -331,6 +332,55 @@ test('A fresh migrated database has the requested roster and a repeatable confli
   const second = await seedAcademicData(db, { academicYear: 2026 });
   assert.equal(second.created, false);
   assert.deepEqual(await Promise.all(tables.map((table) => rows(db, table))), before);
+  await t.test(
+    'semester refresh preserves a student upload submitted before sample generation',
+    async () => {
+      const assignment = assignments.find((row) => row.lesson_id === srsp[0].id);
+      const student = students.find((row) => row.group_id === assignment.group_id);
+      await db
+        .prepare(
+          "INSERT INTO school_files(id,name,mime_type,contents,bytes) VALUES ('uploaded-file','report.txt','text/plain',?,1)",
+        )
+        .run(Buffer.from('x'));
+      await db
+        .prepare(
+          "INSERT INTO school_submissions(id,assignment_id,student_id,file_id,status,submitted_at) VALUES ('uploaded-work',?,?,'uploaded-file','submitted',?)",
+        )
+        .run(assignment.id, student.id, endsAt);
+      const term = {
+        academicYear: 2026,
+        semester: 1,
+        calendar: semesterCalendar(2026, 1),
+        lessonPrefix: practice.id,
+      };
+      await db.transaction((tx) =>
+        fillFullTermRecords(tx, [term], Date.parse('2027-01-05T12:00:00Z')),
+      );
+      const work = await db
+        .prepare(
+          'SELECT id,file_id,status FROM school_submissions WHERE assignment_id=? AND student_id=?',
+        )
+        .get(assignment.id, student.id);
+      assert.deepEqual(
+        { ...work },
+        { id: 'uploaded-work', file_id: 'uploaded-file', status: 'submitted' },
+      );
+      assert.equal(
+        await db
+          .prepare('SELECT id FROM school_files WHERE id=?')
+          .get(assignment.id + '-' + student.id),
+        undefined,
+      );
+      assert.equal(
+        (
+          await db
+            .prepare('SELECT count(*) AS total FROM school_submissions WHERE assignment_id=?')
+            .get(assignment.id)
+        ).total,
+        20,
+      );
+    },
+  );
 });
 
 test('Academic expansion retains old identities, access, lessons, files, works, marks and manual records', async (t) => {

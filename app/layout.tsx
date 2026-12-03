@@ -13,12 +13,7 @@ import {
   normalizeTheme,
   translate,
 } from '@/lib/studyhub/i18n';
-import {
-  bootstrapFor,
-  getDemoRoles,
-  isDemoEnabled,
-  readSession,
-} from '@/lib/studyhub/auth-store.mjs';
+import { bootstrapFor, readSession } from '@/lib/studyhub/auth-store.mjs';
 import { emptyData } from '@/lib/studyhub/client-utils';
 import type { Bootstrap, Session } from '@/lib/studyhub/api-contract';
 import './styles/tokens.css';
@@ -52,19 +47,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const theme = normalizeTheme(cookieStore.get(THEME_COOKIE)?.value);
   const token = cookieStore.get('studyhub_session')?.value;
   const stored = token ? await readSession(token) : null;
-  const demoEnabled = stored ? await isDemoEnabled() : false;
   const initialSession = stored
     ? ({
         user: stored.user,
         availableModes: stored.availableModes,
         accountEmail: stored.accountEmail,
         csrfToken: stored.csrfToken,
-        demoEnabled,
-        demoRoles: await getDemoRoles(demoEnabled),
+        demoEnabled: false,
+        demoRoles: [],
       } as Session)
     : null;
   const initialData: Bootstrap = stored?.user
-    ? JSON.parse(JSON.stringify(await bootstrapFor(stored.user)))
+    ? JSON.parse(JSON.stringify(await bootstrapFor(stored.user, { workspace: true })))
     : emptyData();
   // eslint-disable-next-line react-hooks/purity -- A single request-time clock snapshot is serialized for identical SSR and hydration.
   const initialNow = Date.now();

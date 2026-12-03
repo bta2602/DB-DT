@@ -11,11 +11,11 @@ StudyHUB запускается на локальном сервере Next.js �
 подключения Neon с SSL. Если нужно перенести данные из SQLite, сначала создайте
 пустую базу PostgreSQL. Скопируйте `.env.example` в `.env.local` и заполните настройки:
 
-| Переменная           | Значение                                                               |
-| -------------------- | ---------------------------------------------------------------------- |
-| `DATABASE_URL`       | Приватная pooled-строка подключения Neon.                              |
-| `STUDYHUB_DEMO_MODE` | `true` для учебной базы с выбором роли, `false` для обычных аккаунтов. |
-| `STUDYHUB_ORIGIN`    | Адрес локального сайта без пути, например `http://localhost:3000`.     |
+| Переменная           | Значение                                                                      |
+| -------------------- | ----------------------------------------------------------------------------- |
+| `DATABASE_URL`       | Приватная pooled-строка подключения Neon.                                     |
+| `STUDYHUB_DEMO_MODE` | `false` для запуска приложения, `true` только для старых скриптов заполнения. |
+| `STUDYHUB_ORIGIN`    | Адрес локального сайта без пути, например `http://localhost:3000`.            |
 
 Строку подключения храните в `.env.local`. Для SQL-миграций сохраните прямую
 строку подключения в отдельном приватном env-файле.
@@ -134,7 +134,7 @@ node --env-file=.env.journal-qa scripts/migrate-period-marks.mjs --host "<пря
 В `.env.local` укажите `DATABASE_URL` вашей базы и адрес локального сайта:
 
 ```dotenv
-STUDYHUB_DEMO_MODE=true
+STUDYHUB_DEMO_MODE=false
 STUDYHUB_ORIGIN=http://localhost:3000
 ```
 
@@ -251,7 +251,7 @@ npm run db:supabase:import -- --source "C:\путь\к\auth.sqlite"
 и при необходимости `sslrootcert` в `DATABASE_URL` файла `.env.local` и задайте:
 
 ```dotenv
-STUDYHUB_DEMO_MODE=true
+STUDYHUB_DEMO_MODE=false
 STUDYHUB_ORIGIN=http://localhost:3000
 ```
 

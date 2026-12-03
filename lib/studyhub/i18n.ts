@@ -612,6 +612,27 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
     'Келесі күндердің сабақ кестесі күнтізбеде көрсетілген.',
     'The calendar shows classes for the coming days.',
   ],
+  'Этап оценивания': ['Бағалау кезеңі', 'Assessment stage'],
+  'Ввод результатов откроется {date}.': [
+    'Нәтижелерді енгізу {date} күні ашылады.',
+    'Score entry opens on {date}.',
+  ],
+  'Осталось заполнить отметок: {count}.': [
+    'Қойылмаған баға саны: {count}.',
+    'Missing marks: {count}.',
+  ],
+  'Для расчёта рейтинга нужна хотя бы одна текущая оценка.': [
+    'Рейтингті есептеу үшін кемінде бір ағымдық баға қажет.',
+    'At least one coursework mark is required to calculate a rating.',
+  ],
+  'Сначала заполните оба рубежных контроля.': [
+    'Алдымен екі аралық бақылаудың нәтижелерін енгізіңіз.',
+    'Enter both checkpoint scores first.',
+  ],
+  'Для допуска к экзамену нужно не менее 50 баллов рейтинга допуска.': [
+    'Емтиханға жіберу рейтингі кемінде 50 балл болуы керек.',
+    'An admission rating of at least 50 is required for the exam.',
+  ],
   'Журнал группы': ['Топ журналы', 'Group gradebook'],
   'Оценки и отметки по занятиям': ['Сабақ бағалары мен белгілері', 'Class grades and records'],
   'Условия, сроки и прогресс группы': [

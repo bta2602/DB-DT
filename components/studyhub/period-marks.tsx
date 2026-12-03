@@ -1,11 +1,17 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
-import type { Bootstrap, PeriodMarks, User } from '@/lib/studyhub/api-contract';
+import { useRef, useState, type FormEvent } from 'react';
+import type {
+  Bootstrap,
+  PeriodMarks,
+  PeriodMarksInput,
+  SemesterJournalMarks,
+  SemesterStage,
+  User,
+} from '@/lib/studyhub/api-contract';
 import { lessonPeriod, campusDate } from '@/lib/studyhub/lesson-rules.mjs';
 import { downloadCsv } from '@/lib/studyhub/journal-csv';
 import { journalStudentName } from '@/lib/studyhub/journal-columns';
-import { finalGradeFor } from '@/lib/studyhub/final-grade.mjs';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { Field, Modal, Person } from './shared';
@@ -71,44 +77,41 @@ function PeriodEditor({
   subjectName,
   onClose,
 }: {
-  record: PeriodMarks;
+  record: SemesterJournalMarks;
   student: User;
   subjectName: string;
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const { mutate, notify } = useStudyHub();
-  const formulaId = useId();
-  const [draft, setDraft] = useState({
-    rk1: record.rk1?.toString() ?? '',
-    r1: record.r1?.toString() ?? '',
-    rk2: record.rk2?.toString() ?? '',
-    r2: record.r2?.toString() ?? '',
-    examScore: record.examScore?.toString() ?? '',
-  });
-  const score = (value: string) => (value.trim() === '' ? null : Number(value));
-  const values = {
-    rk1: score(draft.rk1),
-    r1: score(draft.r1),
-    rk2: score(draft.rk2),
-    r2: score(draft.r2),
-    examScore: score(draft.examScore),
+  const phases = ['rk1', 'rk2', 'examScore'] as const;
+  const [phase, setPhase] = useState<SemesterStage>(
+    () => phases.find((item) => !record.stages[item].reason) ?? 'rk1',
+  );
+  const [score, setScore] = useState(() => record[phase]?.toString() ?? '');
+  const gate = record.stages[phase];
+  const messages = {
+    waiting: t('Ввод результатов откроется {date}.', { date: gate.opensOn }),
+    incomplete: t('Осталось заполнить отметок: {count}.', { count: gate.missing }),
+    'no-assessments': t('Для расчёта рейтинга нужна хотя бы одна текущая оценка.'),
+    'needs-ratings': t('Сначала заполните оба рубежных контроля.'),
+    'not-admitted': t('Для допуска к экзамену нужно не менее 50 баллов рейтинга допуска.'),
   };
-  const finalGrade = finalGradeFor(values);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current) return;
-    const next = {
+    if (lock.current || gate.reason) return;
+    const next: PeriodMarksInput = {
       groupId: record.groupId,
       subjectId: record.subjectId,
       studentId: record.studentId,
       academicYear: record.academicYear,
       semester: record.semester,
       version: record.version,
-      ...values,
+      phase,
+      score: score.trim() === '' ? null : Number(score),
     };
     lock.current = true;
     setBusy(true);
@@ -131,58 +134,44 @@ function PeriodEditor({
         {subjectName} · {periodLabel(record, t('Семестр'))}
       </p>
       <form onSubmit={save} aria-busy={busy}>
-        {(
-          [
-            ['rk1', 'r1'],
-            ['rk2', 'r2'],
-          ] as const
-        ).map((pair) => (
-          <div className="form-row" key={pair[0]}>
-            {pair.map((field) => (
-              <Field key={field} label={t(fullLabels[field])}>
-                <input
-                  name={field}
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.01"
-                  inputMode="decimal"
-                  value={draft[field]}
-                  onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-                  disabled={busy}
-                />
-              </Field>
+        <Field label={t('Этап оценивания')}>
+          <select
+            value={phase}
+            disabled={busy}
+            onChange={(event) => {
+              const next = phases.find((item) => item === event.target.value);
+              if (next) {
+                setPhase(next);
+                setScore(record[next]?.toString() ?? '');
+                setError('');
+              }
+            }}
+          >
+            {phases.map((item) => (
+              <option key={item} value={item}>
+                {t(fullLabels[item])}
+              </option>
             ))}
-          </div>
-        ))}
-        <div className="form-row">
-          <Field label={t(fullLabels.examScore)}>
-            <input
-              name="examScore"
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
-              inputMode="decimal"
-              value={draft.examScore}
-              onChange={(event) => setDraft({ ...draft, examScore: event.target.value })}
-              disabled={busy}
-            />
-          </Field>
-          <Field label={t(fullLabels.finalGrade)}>
-            <output
-              className="period-final-grade"
-              aria-label={t('Итоговая оценка')}
-              aria-describedby={formulaId}
-            >
-              {finalGrade ?? '—'}
-            </output>
-          </Field>
-        </div>
-        <p className="small muted" id={formulaId}>
-          {t('Итог = ((Р1 + Р2) / 2) × 0,6 + экзамен × 0,4')}
+          </select>
+        </Field>
+        <Field label={t(fullLabels[phase])}>
+          <input
+            name={phase}
+            type="number"
+            min={0}
+            max={100}
+            step="0.01"
+            inputMode="decimal"
+            disabled={busy || !!gate.reason}
+            value={score}
+            onChange={(e) => setScore(e.target.value)}
+          />
+        </Field>
+        <p className="small muted" role="status">
+          {gate.reason
+            ? messages[gate.reason]
+            : t('Шкала 0–100. Чтобы снять оценку, очистите поле.')}
         </p>
-        <p className="small muted">{t('Шкала 0–100. Чтобы снять оценку, очистите поле.')}</p>
         {error && (
           <p role="alert" className="form-error">
             {t(error)}
@@ -192,7 +181,7 @@ function PeriodEditor({
           <button type="button" className="button" onClick={onClose} disabled={busy}>
             {t('Отмена')}
           </button>
-          <button type="submit" className="button primary" disabled={busy}>
+          <button type="submit" className="button primary" disabled={busy || !!gate.reason}>
             {busy ? t('Сохраняем…') : t('Сохранить')}
           </button>
         </div>
@@ -206,24 +195,18 @@ export function PeriodJournal({
   subjectId,
   students,
   period,
+  byStudent,
 }: {
   groupId: string;
   subjectId: string;
   students: User[];
   period: Period;
+  byStudent: Map<string, SemesterJournalMarks>;
 }) {
   const { data } = useStudyHub();
   const { t } = useI18n();
-  const [editor, setEditor] = useState<{ student: User; record: PeriodMarks } | null>(null);
-  const byStudent = new Map(
-    data.periodMarks
-      .filter(
-        (marks) =>
-          marks.groupId === groupId &&
-          marks.subjectId === subjectId &&
-          periodKey(marks) === periodKey(period),
-      )
-      .map((marks) => [marks.studentId, marks]),
+  const [editor, setEditor] = useState<{ student: User; record: SemesterJournalMarks } | null>(
+    null,
   );
   const subjectName = data.subjects.find((s) => s.id === subjectId)?.name ?? '';
   const groupName = data.groups.find((g) => g.id === groupId)?.name ?? '';
@@ -248,7 +231,12 @@ export function PeriodJournal({
           </h2>
           <p>{t('Рубежный контроль и рейтинг за каждый период семестра.')}</p>
         </div>
-        <button type="button" className="button" disabled={!students.length} onClick={exportMarks}>
+        <button
+          type="button"
+          className="button"
+          disabled={!byStudent.size || !students.length}
+          onClick={exportMarks}
+        >
           {t('Скачать CSV')}
         </button>
       </div>
@@ -281,25 +269,10 @@ export function PeriodJournal({
                       type="button"
                       className="button small"
                       aria-label={t('Изменить: {name}', { name: journalStudentName(student) })}
-                      onClick={() =>
-                        setEditor({
-                          student,
-                          record: record ?? {
-                            groupId,
-                            subjectId,
-                            studentId: student.id,
-                            academicYear: period.academicYear,
-                            semester: period.semester,
-                            rk1: null,
-                            r1: null,
-                            rk2: null,
-                            r2: null,
-                            examScore: null,
-                            finalGrade: null,
-                            version: 0,
-                          },
-                        })
-                      }
+                      disabled={!record}
+                      onClick={() => {
+                        if (record) setEditor({ student, record });
+                      }}
                     >
                       {t('Изменить')}
                     </button>

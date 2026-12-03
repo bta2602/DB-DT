@@ -7,7 +7,6 @@ import { useState, type FormEvent } from 'react';
 import { homeSection, teachingMenu } from '@/lib/studyhub/client-utils';
 import { ApiError, useStudyHub } from './context';
 import { Brand, Icon } from './shared';
-import { RoleControl } from './role-control';
 import { readUserName, UserNameFields } from './user-name-fields';
 
 function AuthField({
@@ -187,7 +186,6 @@ export function AuthPage({
               </button>
             </div>
           )}
-          <RoleControl disabled={busy} registration={register} />
           <form
             className="auth-form"
             onSubmit={submit}

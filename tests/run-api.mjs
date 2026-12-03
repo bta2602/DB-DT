@@ -8,6 +8,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { TestClient } from './http-client.mjs';
+import { setApiFixturePasswords } from './api-accounts.mjs';
 
 // Tests always get a new database; presentation data and .env.local are untouched.
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -24,7 +25,7 @@ const environment = {
   // Keep tests on their temporary SQLite database, even when .env.local configures Postgres.
   DATABASE_URL: '',
   STUDYHUB_DATA_DIR: directory,
-  STUDYHUB_DEMO_MODE: 'true',
+  STUDYHUB_DEMO_MODE: 'false',
   STUDYHUB_ORIGIN: baseUrl,
   TEST_BASE_URL: baseUrl,
   NEXT_TELEMETRY_DISABLED: '1',
@@ -44,7 +45,7 @@ async function run(args, extraEnvironment = {}) {
   if (code !== 0) throw new Error(`Test command failed: ${args[0]} (exit ${code})`);
 }
 
-async function startServer(demoMode = 'true', dataDirectory = directory) {
+async function startServer(demoMode = 'false', dataDirectory = directory) {
   serverOutput = '';
   server = spawn(
     process.execPath,
@@ -123,6 +124,15 @@ try {
   await run(['--test', '--test-reporter=spec', 'tests/seed-upgrade.test.mjs'], {
     STUDYHUB_TEST_SEED_DIR: directory,
   });
+  process.env.DATABASE_URL = '';
+  process.env.STUDYHUB_DATA_DIR = directory;
+  const { getDatabase, closeDatabase } = await import('../database/connection.mjs');
+  try {
+    const db = await getDatabase();
+    environment.STUDYHUB_TEST_ACCOUNTS = await setApiFixturePasswords(db);
+  } finally {
+    await closeDatabase();
+  }
   await startServer();
   await run(['--test', '--test-reporter=spec', 'tests/api.test.mjs']);
   await run(['--test', '--test-reporter=spec', 'tests/academic-api.test.mjs']);
@@ -130,23 +140,21 @@ try {
 
   // Keep the cookie and expected records in memory, then restart the real process.
   const client = new TestClient(baseUrl);
-  const session = await client.demo('admin');
+  const { admin } = JSON.parse(environment.STUDYHUB_TEST_ACCOUNTS);
+  const session = await client.login(admin.email, admin.password);
   const before = await client.bootstrap();
   await stopServer();
-  await run(['scripts/seed-demo.mjs']);
   await startServer();
   assert.equal((await client.session()).user.id, session.user.id);
   assert.deepEqual(await client.bootstrap(), before);
-  console.log(
-    'PASS: all data and the server session survive restart; repeated seed preserves changes.',
-  );
+  console.log('PASS: all data and the server session survive restart.');
 
   await stopServer();
   const personalDirectory = join(directory, 'personal-accounts');
   await startServer('false', personalDirectory);
   const normal = new TestClient(baseUrl);
   assert.equal((await normal.session()).demoEnabled, false);
-  await normal.call('/api/auth/demo', { method: 'POST', body: { role: 'admin' } }, [403, 404]);
+  await normal.call('/api/auth/demo', { method: 'POST', body: { role: 'admin' } }, 404);
   await run(['--test', 'tests/account-modes-api.test.mjs'], {
     STUDYHUB_DEMO_MODE: 'false',
     STUDYHUB_DATA_DIR: personalDirectory,

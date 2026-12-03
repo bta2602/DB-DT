@@ -10,6 +10,7 @@ import {
   registerStudent,
   saveDirectory,
   seedDemoDataset,
+  signIn,
   signInDemo,
 } from '../lib/studyhub/auth-store.mjs';
 import { createDemoData } from '../database/seeds/demo-data.mjs';
@@ -71,7 +72,7 @@ test(
 );
 
 test(
-  'Reserved demo roles stay switchable while profile details and other account roles can change',
+  'Reserved fixtures stay usable by maintenance, with shared browser sessions and logins retired',
   {
     skip: !directory && 'Run through npm test to provide an isolated temporary directory.',
   },
@@ -89,7 +90,13 @@ test(
     const admin = (await signInDemo('admin', (await createGuestSession()).token)).user;
 
     for (const role of ['admin', 'teacher', 'student']) {
-      const profile = (await signInDemo(role, '')).user;
+      const legacySession = await signInDemo(role, '');
+      const profile = legacySession.user;
+      assert.equal(await readSession(legacySession.token), null);
+      await assert.rejects(
+        signIn({ email: profile.email, password: passwords[profile.id] }, ''),
+        (error) => error.status === 401 && error.code === 'INVALID_CREDENTIALS',
+      );
       const input = {
         name: profile.name,
         email: profile.email,

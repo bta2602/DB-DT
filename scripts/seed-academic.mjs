@@ -3,6 +3,7 @@ import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { closeDatabase, getDatabase } from '../database/connection.mjs';
+import { academicYearForDate } from '../database/seeds/academic-plan.mjs';
 import { seedAcademicData } from '../database/seeds/academic-data.mjs';
 import {
   parseAcademicTarget,
@@ -12,11 +13,15 @@ import {
 
 let credentialsFile;
 try {
-  const target = parseAcademicTarget(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const fullTerm = args.at(-1) === '--full-term';
+  if (fullTerm) args.pop();
+  const target = parseAcademicTarget(args);
   await prepareAcademicDatabase(target);
   const directory = target.directory || resolve(homedir(), '.studyhub-academic-test-credentials');
   const result = await seedAcademicData(await getDatabase(), {
-    academicYear: 2026,
+    academicYear: fullTerm ? academicYearForDate() : 2026,
+    fullTerm,
     async onCredentials(accounts) {
       if (!accounts.length) return;
       await mkdir(directory, { recursive: true, mode: 0o700 });

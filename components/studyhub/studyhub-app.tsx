@@ -332,7 +332,7 @@ export function StudyHubApp({
             <Icon name="users" className="sm" />
             {t('Открыть профиль')}
           </Link>
-          <RoleControl inAccount disabled={busy} onSelected={() => setAccountOpen(false)} />
+          <RoleControl disabled={busy} onSelected={() => setAccountOpen(false)} />
           <div className="account-actions">
             <button
               type="button"

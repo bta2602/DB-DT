@@ -2,6 +2,12 @@ import { randomBytes, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { ACADEMIC_SLOTS, createAcademicPlan } from './academic-plan.mjs';
 import { splitLegacyName } from '../../lib/studyhub/user-names.mjs';
+import {
+  fillFullTermRecords,
+  fullTermAssignment,
+  fullTermPlans,
+  insertBatch,
+} from './full-semester.mjs';
 
 const deriveKey = promisify(scrypt);
 const DAY = 86400000;
@@ -192,6 +198,10 @@ async function counts(db) {
     ['subjects', 'school_subjects', ''],
     ['rooms', 'school_rooms', ''],
     ['lessons', 'school_lessons', ''],
+    ['assignments', 'school_assignments', ''],
+    ['submissions', 'school_submissions', ''],
+    ['grades', 'school_grades', ''],
+    ['periodMarks', 'school_period_marks', ''],
   ])
     result[name] = Number(
       (await db.prepare(`SELECT count(*) AS count FROM ${table}${where}`).get()).count,
@@ -205,14 +215,63 @@ async function counts(db) {
  */
 export async function seedAcademicData(
   db,
-  { academicYear = 2026, startDate = firstMonday(academicYear), onCredentials } = {},
+  {
+    academicYear = 2026,
+    startDate = firstMonday(academicYear),
+    onCredentials,
+    fullTerm = false,
+    now = Date.now(),
+  } = {},
 ) {
   const plan = createAcademicPlan(academicYear);
-  const weeks = datesForTerm(academicYear, startDate);
-  const seedId = `studyhub-academic-v1-${academicYear}-semester-1`;
+  const terms = fullTerm
+    ? fullTermPlans(academicYear, plan, createAcademicPlan(academicYear - 1))
+    : [
+        {
+          academicYear,
+          semester: 1,
+          curriculum: plan.groupSubjects,
+          weeks: datesForTerm(academicYear, startDate),
+          lessonPrefix: `academic-${academicYear}`,
+        },
+      ];
+  const seedId = fullTerm
+    ? `studyhub-academic-full-${academicYear}`
+    : `studyhub-academic-v1-${academicYear}-semester-1`;
   return db.transaction(async (tx) => {
     const marker = await tx.prepare('SELECT 1 FROM school_demo_seeds WHERE id=?').get(seedId);
-    if (marker) return { created: false, counts: await counts(tx), accounts: [], warnings: [] };
+    if (marker) {
+      const normalized = await tx
+        .prepare(
+          `UPDATE auth_users AS account SET email=lower(account.email)
+          WHERE account.email<>lower(account.email)
+            AND EXISTS (
+              SELECT 1 FROM school_academic_seed_map seed
+              WHERE seed.entity='student' AND seed.record_id=account.id
+                AND account.id='academic-' || seed.seed_key
+                AND account.email=seed.seed_key || '@studyhub.example'
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM auth_users other
+              WHERE other.id<>account.id AND lower(other.email)=lower(account.email)
+            )`,
+        )
+        .run();
+      if (fullTerm) await fillFullTermRecords(tx, terms, now);
+      const warnings = normalized.changes
+        ? [
+            `Исправлен регистр адресов учебных аккаунтов: ${normalized.changes}. Пароли не менялись.`,
+          ]
+        : [];
+      return { created: false, counts: await counts(tx), accounts: [], warnings };
+    }
+    if (fullTerm) {
+      for (const table of ['auth_users', 'school_groups', 'school_subjects', 'school_rooms']) {
+        if (await tx.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()) {
+          throw new Error('Для полного учебного набора нужна отдельная пустая тестовая база.');
+        }
+      }
+    }
 
     const accounts = [];
     const warnings = [];
@@ -254,7 +313,7 @@ export async function seedAcademicData(
     }
     async function createAccount(role, key, name, groupId = null) {
       const id = `academic-${key}`;
-      const email = `${key}@studyhub.example`;
+      const email = `${key.toLowerCase()}@studyhub.example`;
       const password = randomBytes(24).toString('base64url');
       const salt = randomBytes(16);
       const hash = await deriveKey(password, salt, 64, SCRYPT);
@@ -272,7 +331,7 @@ export async function seedAcademicData(
           passwordHash,
           role,
           Date.now(),
-          1,
+          fullTerm ? 0 : 1,
           groupId,
           familyName,
           givenName,
@@ -280,9 +339,11 @@ export async function seedAcademicData(
         );
       const account = { id, email, name, role, group_id: groupId };
       accounts.push({ id, email, name, role, password });
-      entities[role].push(account);
+      entities[role]?.push(account);
       return account;
     }
+
+    if (fullTerm) await createAccount('admin', 'workspace-admin', 'Роман Андреевич Крылов');
 
     const subjects = new Map();
     const aliases = {
@@ -520,17 +581,24 @@ export async function seedAcademicData(
       group.roster = current.length;
     }
 
-    for (const pair of plan.groupSubjects) {
-      await tx
-        .prepare(
-          'INSERT INTO school_group_subjects(group_id,subject_id,academic_year,semester) VALUES (?,?,?,?) ON CONFLICT DO NOTHING',
-        )
-        .run(
-          groups.get(pair.groupKey).id,
-          subjects.get(pair.subjectCode).id,
-          academicYear,
-          pair.semester,
-        );
+    for (const term of terms) {
+      if (term.calendar) {
+        await tx
+          .prepare('INSERT INTO studyhub_settings(key,value) VALUES (?,?) ON CONFLICT DO NOTHING')
+          .run(`calendar:${term.academicYear}:${term.semester}`, JSON.stringify(term.calendar));
+      }
+      for (const pair of term.curriculum) {
+        await tx
+          .prepare(
+            'INSERT INTO school_group_subjects(group_id,subject_id,academic_year,semester) VALUES (?,?,?,?) ON CONFLICT DO NOTHING',
+          )
+          .run(
+            groups.get(pair.groupKey).id,
+            subjects.get(pair.subjectCode).id,
+            term.academicYear,
+            term.semester,
+          );
+      }
     }
 
     const occupied = (
@@ -547,12 +615,17 @@ export async function seedAcademicData(
     if (occupied.some((lesson) => !Number.isFinite(lesson.start) || !Number.isFinite(lesson.end)))
       throw new Error('Старое расписание содержит нечитаемую дату; заполнение отменено.');
     const daily = new Map();
-    for (const lesson of occupied) {
-      const key = `${lesson.group_id}:${new Date(lesson.start + OFFSET).toISOString().slice(0, 10)}`;
+    const lessonsByDate = new Map();
+    const rememberTime = (lesson) => {
+      const date = new Date(lesson.start + OFFSET).toISOString().slice(0, 10);
+      const key = `${lesson.group_id}:${date}`;
       daily.set(key, (daily.get(key) || 0) + 1);
-    }
+      if (!lessonsByDate.has(date)) lessonsByDate.set(date, []);
+      lessonsByDate.get(date).push(lesson);
+    };
+    occupied.forEach(rememberTime);
     const conflicts = (candidate) =>
-      occupied.some(
+      (lessonsByDate.get(candidate.date) || []).some(
         (other) =>
           other.start < candidate.end &&
           other.end > candidate.start &&
@@ -560,145 +633,228 @@ export async function seedAcademicData(
             other.teacher_id === candidate.teacher_id ||
             other.room_id === candidate.room_id),
       );
+    const classroomLessons = [];
+    const linkedLessons = [];
+    const assignments = [];
+    const teachingRows = new Map();
     const insertLesson = tx.prepare(
       'INSERT INTO school_lessons(id,group_id,subject_id,teacher_id,room_id,starts_at,ends_at,kind,status,note,practice_id,slot_id,academic_year,semester) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     );
     const insertAssignment = tx.prepare(
       'INSERT INTO school_assignments(id,subject_id,group_id,teacher_id,title,type,description,steps_json,due_at,lesson_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
     );
-    for (let week = 0; week < weeks.length; week++) {
-      for (const [groupIndex, group] of [...groups.values()].entries()) {
-        const curriculum = plan.groupSubjects.filter((pair) => pair.groupKey === group.key);
-        for (const [subjectIndex, pair] of curriculum.entries()) {
-          const subject = subjects.get(pair.subjectCode);
-          const qualified = teachers.filter(
-            (teacher) =>
-              teacher.subjectIds.includes(subject.id) && teacher.languages.includes(group.language),
-          );
-          if (!qualified.length)
-            throw new Error(`Нет преподавателя для ${group.name}/${subject.name}.`);
-          for (const kind of ['lecture', 'practice']) {
-            const allowedTypes = requiredRoomTypes(pair.subjectCode, kind);
-            const suitable = rooms.filter(
-              (room) => room.capacity >= group.roster && allowedTypes.includes(room.type),
+    async function addLesson(values) {
+      if (!fullTerm) return insertLesson.run(...values);
+      (values[7] === 'srsp' ? linkedLessons : classroomLessons).push(values);
+    }
+    async function addAssignment(values) {
+      if (!fullTerm) return insertAssignment.run(...values);
+      assignments.push(values);
+    }
+    for (const term of terms) {
+      const teachersForClass = new Map();
+      for (let week = 0; week < term.weeks.length; week++) {
+        for (const [groupIndex, group] of [...groups.values()].entries()) {
+          const curriculum = term.curriculum.filter((pair) => pair.groupKey === group.key);
+          for (const [subjectIndex, pair] of curriculum.entries()) {
+            const subject = subjects.get(pair.subjectCode);
+            const qualified = teachers.filter(
+              (teacher) =>
+                teacher.subjectIds.includes(subject.id) &&
+                teacher.languages.includes(group.language),
             );
-            let chosen;
-            const preferredDay = (subjectIndex + (kind === 'practice' ? 2 : 0)) % 5;
-            for (let dayTry = 0; dayTry < 5 && !chosen; dayTry++) {
-              const date = weeks[week][(preferredDay + dayTry) % 5];
-              if ((daily.get(`${group.id}:${date}`) || 0) >= 4) continue;
-              for (let slotTry = 0; slotTry < ACADEMIC_SLOTS.length && !chosen; slotTry++) {
-                const slot =
-                  ACADEMIC_SLOTS[(slotTry + (groupIndex % 3) * 3) % ACADEMIC_SLOTS.length];
-                for (let teacherTry = 0; teacherTry < qualified.length && !chosen; teacherTry++) {
-                  const teacher = qualified[(teacherTry + week + subjectIndex) % qualified.length];
-                  for (const room of suitable) {
-                    const startsAt = new Date(`${date}T${slot.startsAt}:00+05:00`).toISOString();
-                    const endsAt = new Date(`${date}T${slot.endsAt}:00+05:00`).toISOString();
-                    const candidate = {
-                      group_id: group.id,
-                      teacher_id: teacher.id,
-                      room_id: room.id,
-                      start: Date.parse(startsAt),
-                      end: Date.parse(endsAt),
-                      startsAt,
-                      endsAt,
-                      date,
-                      slot,
-                    };
-                    if (!conflicts(candidate)) {
-                      chosen = candidate;
-                      break;
+            if (!qualified.length)
+              throw new Error(`Нет преподавателя для ${group.name}/${subject.name}.`);
+            for (const kind of ['lecture', 'practice']) {
+              const classKey = `${group.id}:${subject.id}`;
+              const fixedTeacher = teachersForClass.get(classKey);
+              const availableTeachers = fixedTeacher
+                ? qualified.filter(({ id }) => id === fixedTeacher)
+                : qualified;
+              const allowedTypes = requiredRoomTypes(pair.subjectCode, kind);
+              const suitable = rooms.filter(
+                (room) => room.capacity >= group.roster && allowedTypes.includes(room.type),
+              );
+              let chosen;
+              const preferredDay = (subjectIndex + (kind === 'practice' ? 2 : 0)) % 5;
+              for (let dayTry = 0; dayTry < 5 && !chosen; dayTry++) {
+                const date = term.weeks[week][(preferredDay + dayTry) % 5];
+                if ((daily.get(`${group.id}:${date}`) || 0) >= 4) continue;
+                for (let slotTry = 0; slotTry < ACADEMIC_SLOTS.length && !chosen; slotTry++) {
+                  const slot =
+                    ACADEMIC_SLOTS[(slotTry + (groupIndex % 3) * 3) % ACADEMIC_SLOTS.length];
+                  for (
+                    let teacherTry = 0;
+                    teacherTry < availableTeachers.length && !chosen;
+                    teacherTry++
+                  ) {
+                    const offset = fullTerm ? groupIndex : week;
+                    const teacher =
+                      availableTeachers[
+                        (teacherTry + offset + subjectIndex) % availableTeachers.length
+                      ];
+                    for (const room of suitable) {
+                      const startsAt = new Date(`${date}T${slot.startsAt}:00+05:00`).toISOString();
+                      const endsAt = new Date(`${date}T${slot.endsAt}:00+05:00`).toISOString();
+                      const candidate = {
+                        group_id: group.id,
+                        teacher_id: teacher.id,
+                        room_id: room.id,
+                        start: Date.parse(startsAt),
+                        end: Date.parse(endsAt),
+                        startsAt,
+                        endsAt,
+                        date,
+                        slot,
+                      };
+                      if (!conflicts(candidate)) {
+                        chosen = candidate;
+                        break;
+                      }
                     }
                   }
                 }
               }
-            }
-            if (!chosen)
-              throw new Error(
-                `Не найден свободный слот: неделя ${week + 1}, ${group.name}, ${subject.name}, ${kind}. Изменения отменены.`,
-              );
-            await tx
-              .prepare(
-                'INSERT INTO school_teaching_assignments(teacher_id,group_id,subject_id) VALUES (?,?,?) ON CONFLICT DO NOTHING',
-              )
-              .run(chosen.teacher_id, group.id, subject.id);
-            const id = `academic-${academicYear}-w${week + 1}-${group.key}-${pair.subjectCode}-${kind}`;
-            await insertLesson.run(
-              id,
-              group.id,
-              subject.id,
-              chosen.teacher_id,
-              chosen.room_id,
-              chosen.startsAt,
-              chosen.endsAt,
-              kind,
-              'scheduled',
-              `Учебный набор: ${subject.name}. Неделя ${week + 1}.`,
-              null,
-              chosen.slot.id,
-              academicYear,
-              1,
-            );
-            occupied.push(chosen);
-            daily.set(
-              `${group.id}:${chosen.date}`,
-              (daily.get(`${group.id}:${chosen.date}`) || 0) + 1,
-            );
-            if (kind === 'practice') {
-              const srspId = `${id}-srsp`;
-              await insertLesson.run(
-                srspId,
+              if (!chosen)
+                throw new Error(
+                  `Не найден свободный слот: неделя ${week + 1}, ${group.name}, ${subject.name}, ${kind}. Изменения отменены.`,
+                );
+              const teaching = [chosen.teacher_id, group.id, subject.id];
+              if (fullTerm) {
+                teachingRows.set(teaching.join(':'), teaching);
+                teachersForClass.set(classKey, chosen.teacher_id);
+              } else {
+                await tx
+                  .prepare(
+                    'INSERT INTO school_teaching_assignments(teacher_id,group_id,subject_id) VALUES (?,?,?) ON CONFLICT DO NOTHING',
+                  )
+                  .run(...teaching);
+              }
+              const id = `${term.lessonPrefix}-w${week + 1}-${group.key}-${pair.subjectCode}-${kind}`;
+              await addLesson([
+                id,
                 group.id,
                 subject.id,
                 chosen.teacher_id,
-                null,
-                null,
-                null,
-                'srsp',
+                chosen.room_id,
+                chosen.startsAt,
+                chosen.endsAt,
+                kind,
                 'scheduled',
-                'Самостоятельная работа под руководством преподавателя.',
-                id,
+                `Учебный набор: ${subject.name}. Неделя ${week + 1}.`,
                 null,
-                academicYear,
-                1,
-              );
-              for (const [lessonId, type] of [
-                [id, 'practice'],
-                [srspId, 'srsp'],
-              ]) {
-                const title = `${subject.name}: ${type === 'srsp' ? 'СРСП' : 'практическая работа'} ${week + 1}`;
-                const dueAt = new Date(Date.parse(chosen.endsAt) + 7 * DAY).toISOString();
-                await insertAssignment.run(
-                  `${lessonId}-assignment`,
-                  subject.id,
+                chosen.slot.id,
+                term.academicYear,
+                term.semester,
+              ]);
+              rememberTime(chosen);
+              if (kind === 'practice') {
+                const srspId = `${id}-srsp`;
+                await addLesson([
+                  srspId,
                   group.id,
+                  subject.id,
                   chosen.teacher_id,
-                  title,
-                  type,
-                  `Отработайте материал темы «${subject.name}» и подготовьте краткий отчёт с выводами.`,
-                  JSON.stringify([
-                    'Изучите конспект занятия.',
-                    'Выполните упражнения по теме.',
-                    'Проверьте результат и загрузите отчёт.',
-                  ]),
-                  dueAt,
-                  lessonId,
-                );
+                  null,
+                  null,
+                  null,
+                  'srsp',
+                  'scheduled',
+                  'Самостоятельная работа под руководством преподавателя.',
+                  id,
+                  null,
+                  term.academicYear,
+                  term.semester,
+                ]);
+                for (const [lessonId, type] of [
+                  [id, 'practice'],
+                  [srspId, 'srsp'],
+                ]) {
+                  const assignment = fullTerm
+                    ? fullTermAssignment(pair.subjectCode, type, week)
+                    : {
+                        title: `${subject.name}: ${type === 'srsp' ? 'СРСП' : 'практическая работа'} ${week + 1}`,
+                        description: `Отработайте материал темы «${subject.name}» и подготовьте краткий отчёт с выводами.`,
+                        steps: [
+                          'Изучите конспект занятия.',
+                          'Выполните упражнения по теме.',
+                          'Проверьте результат и загрузите отчёт.',
+                        ],
+                      };
+                  const dueAt = new Date(Date.parse(chosen.endsAt) + 7 * DAY).toISOString();
+                  await addAssignment([
+                    `${lessonId}-assignment`,
+                    subject.id,
+                    group.id,
+                    chosen.teacher_id,
+                    assignment.title,
+                    type,
+                    assignment.description,
+                    JSON.stringify(assignment.steps),
+                    dueAt,
+                    lessonId,
+                  ]);
+                }
               }
             }
           }
         }
       }
     }
+    if (fullTerm) {
+      await insertBatch(
+        tx,
+        'school_teaching_assignments',
+        ['teacher_id', 'group_id', 'subject_id'],
+        [...teachingRows.values()],
+      );
+      const columns = [
+        'id',
+        'group_id',
+        'subject_id',
+        'teacher_id',
+        'room_id',
+        'starts_at',
+        'ends_at',
+        'kind',
+        'status',
+        'note',
+        'practice_id',
+        'slot_id',
+        'academic_year',
+        'semester',
+      ];
+      await insertBatch(tx, 'school_lessons', columns, classroomLessons);
+      await insertBatch(tx, 'school_lessons', columns, linkedLessons);
+      await insertBatch(
+        tx,
+        'school_assignments',
+        [
+          'id',
+          'subject_id',
+          'group_id',
+          'teacher_id',
+          'title',
+          'type',
+          'description',
+          'steps_json',
+          'due_at',
+          'lesson_id',
+        ],
+        assignments,
+      );
+      await fillFullTermRecords(tx, terms, now);
+    }
 
-    const legacyMismatch = await tx
-      .prepare(
-        `SELECT count(*) AS count FROM school_teaching_assignments a
+    const legacyMismatch = fullTerm
+      ? { count: 0 }
+      : await tx
+          .prepare(
+            `SELECT count(*) AS count FROM school_teaching_assignments a
       WHERE NOT EXISTS (SELECT 1 FROM school_teacher_subjects s WHERE s.teacher_id=a.teacher_id AND s.subject_id=a.subject_id)
       OR NOT EXISTS (SELECT 1 FROM school_group_subjects s WHERE s.group_id=a.group_id AND s.subject_id=a.subject_id AND s.academic_year=? AND s.semester=1)`,
-      )
-      .get(academicYear);
+          )
+          .get(academicYear);
     if (Number(legacyMismatch.count))
       warnings.push(
         `Сохранены ${legacyMismatch.count} исторических назначений вне нового учебного плана. Backend должен различать исторические и новые занятия; автоматическое перераспределение запрещено.`,

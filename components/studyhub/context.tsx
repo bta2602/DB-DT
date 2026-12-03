@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { AccountMode, Bootstrap, Role, Session, User } from '@/lib/studyhub/api-contract';
+import type { AccountMode, Bootstrap, Session, User } from '@/lib/studyhub/api-contract';
 import { emptyData } from '@/lib/studyhub/client-utils';
 import { useI18n } from './preferences';
 
@@ -24,23 +24,19 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = { method?: string; body?: unknown | FormData };
-export type RoleSelection =
-  { role: AccountMode; source: 'account' } | { role: Role; source: 'demo' };
 type StudyHubContextValue = {
   user: User | null;
   data: Bootstrap;
   ready: boolean;
   error: string;
   now: number;
-  demoEnabled: boolean;
-  demoRoles?: Role[];
   availableModes: AccountMode[];
   accountEmail?: string;
   switchingRole: boolean;
   request: <T = unknown>(path: string, options?: RequestOptions) => Promise<T>;
   refresh: () => Promise<void>;
   reloadSession: () => Promise<Session>;
-  switchRole: (selection: RoleSelection) => Promise<Session>;
+  switchRole: (role: AccountMode) => Promise<Session>;
   mutate: (method: string, path: string, body: unknown) => Promise<void>;
   notify: (message: string) => void;
   downloadFile: (id: string, name?: string) => Promise<void>;
@@ -178,7 +174,7 @@ export function StudyHubProvider({
       session = await request<Session>('/api/session');
       if (epoch !== loadEpoch.current) return session;
       const next = session.user
-        ? validateData(await request<Bootstrap>('/api/bootstrap'))
+        ? validateData(await request<Bootstrap>('/api/bootstrap?view=workspace'))
         : emptyData();
       if (epoch !== loadEpoch.current) return session;
       // Replace the account and its records together after login or role switching.
@@ -207,7 +203,7 @@ export function StudyHubProvider({
     }
     const epoch = ++loadEpoch.current;
     try {
-      const next = validateData(await request<Bootstrap>('/api/bootstrap'));
+      const next = validateData(await request<Bootstrap>('/api/bootstrap?view=workspace'));
       if (epoch !== loadEpoch.current) return;
       setData(next);
       setSession((current) => {
@@ -234,14 +230,13 @@ export function StudyHubProvider({
   }, [initialSession, reloadSession]);
 
   const switchRole = useCallback(
-    async ({ role, source }: RoleSelection) => {
+    async (role: AccountMode) => {
       if (roleSwitch.current) throw new ApiError('Дождитесь переключения роли.');
       roleSwitch.current = true;
       setSwitchingRole(true);
       loadEpoch.current++;
       try {
-        const path = source === 'account' ? '/api/auth/mode' : '/api/auth/demo';
-        await request(path, { method: 'POST', body: { role } });
+        await request('/api/auth/mode', { method: 'POST', body: { role } });
         return await reloadSession();
       } finally {
         roleSwitch.current = false;
@@ -315,8 +310,6 @@ export function StudyHubProvider({
         ready,
         error: t(error),
         now,
-        demoEnabled: Boolean(session?.demoEnabled),
-        demoRoles: session?.demoRoles,
         availableModes: session?.availableModes ?? [],
         accountEmail: session?.accountEmail,
         switchingRole,

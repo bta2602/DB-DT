@@ -19,11 +19,9 @@ import {
   saveAssignment,
   saveAttendance,
   saveGrade,
+  getSemesterJournal,
   savePeriodMarks,
   saveSubmission,
-  isDemoEnabled,
-  getDemoRoles,
-  signInDemo,
   switchAccountMode,
   runAuthRequest,
   saveMaterial,
@@ -217,12 +215,11 @@ export function getSession(request: NextRequest) {
   return execute(request, async () => {
     const existing = await readSession(request.cookies.get(COOKIE)?.value || '');
     const session = existing || (await createGuestSession());
-    const demoEnabled = await isDemoEnabled();
     const response = json({
       user: session.user,
       csrfToken: session.csrfToken,
-      demoEnabled,
-      demoRoles: await getDemoRoles(demoEnabled),
+      demoEnabled: false,
+      demoRoles: [],
       availableModes: existing?.availableModes,
       accountEmail: existing?.accountEmail,
     });
@@ -230,20 +227,11 @@ export function getSession(request: NextRequest) {
   });
 }
 
-export function demoLogin(request: NextRequest) {
-  return execute(request, async () => {
-    if (!(await isDemoEnabled()))
-      throw new AuthError(404, 'DEMO_DISABLED', 'Учебный доступ отключён.');
-    const previous = await mutationSession(request);
-    const input = await body(request, ['role']);
-    const session = await signInDemo(input.role, previous.token);
-    return writeCookie(
-      json({ ok: true, csrfToken: session.csrfToken, demoEnabled: true }),
-      request,
-      session.token,
-      session.expiresAt,
-    );
-  });
+export function demoLogin() {
+  return json(
+    { error: { code: 'DEMO_DISABLED', message: 'Войдите с почтой и паролем своего аккаунта.' } },
+    404,
+  );
 }
 
 export function changeAccountMode(request: NextRequest) {
@@ -308,7 +296,8 @@ export function logout(request: NextRequest) {
 export function bootstrap(request: NextRequest) {
   return execute(request, async () => {
     const session = await currentSession(request, true);
-    return json(await bootstrapFor(session.user!));
+    const workspace = request.nextUrl.searchParams.get('view') === 'workspace';
+    return json(await bootstrapFor(session.user!, { workspace }));
   });
 }
 
@@ -406,6 +395,24 @@ export function periodMarksMutation(request: NextRequest) {
     const session = await mutationSession(request, true);
     const input = await body(request, periodMarksFields);
     return json(await savePeriodMarks(session.user!, input));
+  });
+}
+
+export function semesterJournalRead(request: NextRequest) {
+  return execute(request, async () => {
+    const session = await currentSession(request, true);
+    const query = request.nextUrl.searchParams;
+    const semester = Number(query.get('semester'));
+    if (semester !== 1 && semester !== 2)
+      throw new AuthError(422, 'INVALID_PERIOD_MARKS', 'Выберите первый или второй семестр.');
+    return json(
+      await getSemesterJournal(session.user!, {
+        groupId: query.get('groupId') ?? '',
+        subjectId: query.get('subjectId') ?? '',
+        academicYear: Number(query.get('academicYear')),
+        semester,
+      }),
+    );
   });
 }
 

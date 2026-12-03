@@ -24,7 +24,8 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
   await t.test('Guest session, cookie flags and private API protection', async () => {
     const { data, response } = await admin.call('/api/session');
     assert.equal(data.user, null);
-    assert.equal(data.demoEnabled, true);
+    assert.equal(data.demoEnabled, false);
+    assert.deepEqual(data.demoRoles, []);
     assert.match(data.csrfToken, /^[A-Za-z0-9_-]{43}$/);
     const cookie = response.headers.getSetCookie().join(';');
     assert.match(cookie, /HttpOnly/i);
@@ -33,37 +34,29 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     await admin.call('/api/bootstrap', {}, 401);
   });
 
-  await t.test('Demo switch rotates sessions and rejects invalid roles / CSRF', async () => {
-    const old = new TestClient(baseUrl);
-    old.cookie = admin.cookie;
-    const previousCookie = admin.cookie;
-    const previousCsrf = admin.csrf;
-    const session = await admin.demo('admin');
-    assert.equal(session.user.role, 'admin');
-    assert.notEqual(admin.cookie, previousCookie);
-    assert.notEqual(admin.csrf, previousCsrf);
-    await old.call('/api/bootstrap', {}, 401);
-    await admin.call('/api/auth/demo', { method: 'POST', body: { role: 'owner' } }, 422);
-    await admin.call(
-      '/api/auth/demo',
-      {
-        method: 'POST',
-        body: { role: 'teacher' },
-        headers: { 'X-CSRF-Token': '' },
-      },
-      403,
-    );
-    await admin.call(
-      '/api/auth/demo',
-      {
-        method: 'POST',
-        body: { role: 'teacher' },
-        headers: { Origin: 'https://other.example' },
-      },
-      403,
-    );
-    assert.equal((await admin.session()).user.role, 'admin');
-  });
+  await t.test(
+    'Private sign-in rotates sessions and the former demo route stays closed',
+    async () => {
+      const old = new TestClient(baseUrl);
+      old.cookie = admin.cookie;
+      const previousCookie = admin.cookie;
+      const previousCsrf = admin.csrf;
+      const session = await admin.signInFixture('admin');
+      assert.equal(session.user.role, 'admin');
+      assert.notEqual(admin.cookie, previousCookie);
+      assert.notEqual(admin.csrf, previousCsrf);
+      await old.call('/api/bootstrap', {}, 401);
+      for (const role of ['student', 'teacher', 'admin', 'dean']) {
+        const { data } = await admin.call(
+          '/api/auth/demo',
+          { method: 'POST', body: { role } },
+          404,
+        );
+        assert.equal(data.error.code, 'DEMO_DISABLED');
+      }
+      assert.equal((await admin.session()).user.role, 'admin');
+    },
+  );
 
   await t.test(
     'A loopback alias accepts its own origin on the configured port',
@@ -73,8 +66,8 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       url.hostname = 'localhost';
       const local = new TestClient(url.origin);
       await local.session();
-      const path = '/api/auth/demo';
-      const request = { method: 'POST', body: { role: 'student' } };
+      const path = '/api/auth/login';
+      const request = { method: 'POST', body: local.fixtureAccount('student') };
       const differentPort = url.port === '3000' ? '3001' : '3000';
       for (const origin of [baseUrl, `http://localhost:${differentPort}`]) {
         const rejected = await local.call(path, { ...request, headers: { Origin: origin } }, 403);
@@ -86,14 +79,14 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
         403,
       );
       assert.equal(missingCsrf.data.error.code, 'INVALID_CSRF');
-      assert.equal((await local.demo('student')).user.role, 'student');
+      assert.equal((await local.signInFixture('student')).user.role, 'student');
       await local.call('/api/auth/logout', { method: 'POST', body: {} });
     },
   );
 
-  await t.test('All three demo accounts have persisted and scoped data', async () => {
-    const studentSession = await student.demo('student');
-    const teacherSession = await teacher.demo('teacher');
+  await t.test('Fixture accounts have persisted and scoped data', async () => {
+    const studentSession = await student.signInFixture('student');
+    const teacherSession = await teacher.signInFixture('teacher');
     assert.equal(studentSession.user.role, 'student');
     assert.equal(teacherSession.user.role, 'teacher');
     const data = await admin.bootstrap();
@@ -122,6 +115,25 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     assert.ok(scoped.grades.every((row) => row.studentId === studentSession.user.id));
     assert.ok(scoped.submissions.every((row) => row.studentId === studentSession.user.id));
     assert.ok(scoped.lessons.every((row) => row.groupId === studentSession.user.groupId));
+  });
+
+  await t.test('Workspace bootstrap keeps the admin register and student records', async () => {
+    const full = await admin.bootstrap();
+    const { data: workspace } = await admin.call('/api/bootstrap?view=workspace');
+    for (const key of Object.keys(full)) {
+      const skipped = [
+        'assignments',
+        'submissions',
+        'grades',
+        'periodMarks',
+        'attendance',
+        'materials',
+      ];
+      assert.deepEqual(workspace[key], skipped.includes(key) ? [] : full[key], key);
+    }
+    assert.ok(full.grades.length && full.submissions.length);
+    const { data: studentWorkspace } = await student.call('/api/bootstrap?view=workspace');
+    assert.deepEqual(studentWorkspace, await student.bootstrap());
   });
 
   await t.test('Every navigation route returns a usable HTML page', async () => {
@@ -230,142 +242,103 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
   });
 
   await t.test(
-    'Checkpoint marks and ratings persist separately with permissions and version conflicts',
+    'Semester journal scopes the roster and enforces independent checkpoints',
     async () => {
-      const peerUser = (await admin.bootstrap()).users.find(
-        (user) => user.email === `peer-${suffix}@example.test`,
-      );
+      const period = { academicYear: lessonPeriod(campusDate()).academicYear - 2, semester: 1 };
+      const journalQuery = { groupId: group.id, subjectId: subject.id, ...period };
       const value = {
-        groupId: group.id,
-        subjectId: subject.id,
+        ...journalQuery,
         studentId: studentUser.id,
-        ...lessonPeriod(campusDate()),
-        rk1: 0,
-        r1: 82.25,
-        rk2: null,
-        r2: 100,
+        phase: 'rk1',
+        score: 80,
         version: 0,
       };
       const put = (client, body, status = 200) =>
         client.call('/api/period-marks', { method: 'PUT', body }, status);
-      const find = async (client) =>
-        (await client.bootstrap()).periodMarks.find(
-          (row) =>
-            row.studentId === studentUser.id &&
-            row.semester === value.semester &&
-            row.academicYear === value.academicYear,
-        );
+      const get = (client, status = 200) =>
+        client.call('/api/period-marks?' + new URLSearchParams(journalQuery), {}, status);
       await put(student, value, 403);
       await put(admin, value, 403);
       const otherTeacher = new TestClient(baseUrl);
-      await otherTeacher.demo('teacher');
+      await otherTeacher.signInFixture('teacher');
       await put(otherTeacher, value, 403);
+      await get(otherTeacher, 403);
       const guest = new TestClient(baseUrl);
       await guest.session();
       await put(guest, value, 401);
-      for (const invalid of ['90', -1, 100.01, 90.001])
-        await put(teacher, { ...value, r1: invalid }, 422);
-      for (const invalid of ['80', -0.01, 100.01, 90.001])
-        await put(teacher, { ...value, examScore: invalid }, 422);
-      await put(teacher, { ...value, finalGrade: 100 }, 422);
+      await get(guest, 401);
+      for (const score of ['90', -1, 100.01, 90.001]) await put(teacher, { ...value, score }, 422);
+      await put(teacher, { ...value, r1: 100 }, 422);
       await put(teacher, { ...value, version: null }, 422);
-      await put(teacher, { ...value, studentId: 'demo-student-1' }, 422);
-      await teacher.call(
-        '/api/period-marks',
-        {
+      await put(teacher, { ...value, studentId: 'wrong-student' }, 422);
+      const empty = (await get(teacher)).data;
+      assert.equal(empty.weeks.length, 15);
+      assert.equal(empty.students.length, 2);
+      assert.ok(empty.students.every((row) => row.entries.length === 0));
+      assert.equal((await get(student)).data.students.length, 1);
+
+      await admin.call('/api/academic/group-subjects', {
+        method: 'PUT',
+        body: { groupId: group.id, subjectIds: [subject.id], ...period },
+      });
+      const markLesson = async (week, mark) => {
+        const { date, slotId } = lessonInterval(empty.weeks[week - 1].start, 'p1');
+        await admin.call('/api/lessons', {
+          method: 'POST',
+          body: {
+            groupId: group.id,
+            subjectId: subject.id,
+            teacherId: teacherUser.id,
+            roomId: room.id,
+            date,
+            slotId,
+            kind: 'lecture',
+            status: 'scheduled',
+            note: `Journal ${suffix}`,
+          },
+        });
+        const journalLesson = (await teacher.bootstrap()).lessons.find(
+          (row) => row.groupId === group.id && row.date === date,
+        );
+        const locked = await put(teacher, { ...value, phase: week === 1 ? 'rk1' : 'rk2' }, 422);
+        assert.equal(locked.data.error.code, 'JOURNAL_STAGE_LOCKED');
+        await teacher.call(`/api/lessons/${journalLesson.id}/grades/${studentUser.id}`, {
           method: 'PUT',
-          body: value,
-          headers: { 'X-CSRF-Token': '' },
-        },
-        403,
-      );
+          body: { grade: mark, status: 'graded', version: null },
+        });
+      };
+      await markLesson(1, 80);
+      await markLesson(8, 90);
+      const future = await put(teacher, { ...value, academicYear: period.academicYear + 3 }, 422);
+      assert.equal(future.data.error.code, 'JOURNAL_STAGE_LOCKED');
 
       await put(teacher, value);
-      assert.deepEqual(await find(student), {
-        ...value,
-        examScore: null,
-        finalGrade: null,
-        version: 1,
-      });
-      assert.deepEqual(await find(teacher), {
-        ...value,
-        examScore: null,
-        finalGrade: null,
-        version: 1,
-      });
-      assert.equal(await find(peer), undefined);
-      assert.equal(await find(otherTeacher), undefined);
       await put(teacher, value, 409);
+      const first = (await get(student)).data.students[0].marks;
+      assert.equal(first.r1, 80);
+      assert.equal(first.r2, null);
+      assert.equal(first.stages.examScore.reason, 'needs-ratings');
+
       const race = await Promise.all([
-        put(teacher, { ...value, rk2: 75.5, version: 1 }, [200, 409]),
-        put(teacher, { ...value, rk2: 90.25, version: 1 }, [200, 409]),
+        put(teacher, { ...value, phase: 'rk2', score: 88, version: 1 }, [200, 409]),
+        put(teacher, { ...value, phase: 'rk2', score: 92, version: 1 }, [200, 409]),
       ]);
       assert.deepEqual(race.map(({ response }) => response.status).sort(), [200, 409]);
-      const winner = await find(student);
-      assert.equal(winner.version, 2);
-      assert.ok([75.5, 90.25].includes(winner.rk2));
-      await put(teacher, { ...value, examScore: 75.5, version: 2 });
-      assert.equal((await find(student)).finalGrade, 84.875);
-      assert.equal((await find(teacher)).examScore, 75.5);
-      await put(teacher, { ...value, r1: 60, version: 3 });
-      assert.equal((await find(student)).examScore, 75.5, 'Older payloads preserve the saved exam');
-      assert.equal((await find(student)).finalGrade, 78.2);
-      await put(teacher, { ...value, examScore: 1, version: 3 }, 409);
-      await put(teacher, { ...value, finalGrade: 99, version: 4 }, 422);
-      await put(teacher, {
-        ...value,
-        rk1: null,
-        r1: null,
-        rk2: null,
-        r2: null,
-        examScore: null,
-        version: 4,
-      });
-      assert.deepEqual(await find(student), {
-        ...value,
-        rk1: null,
-        r1: null,
-        rk2: null,
-        r2: null,
-        examScore: null,
-        finalGrade: null,
-        version: 5,
-      });
-      await put(teacher, { ...value, semester: value.semester === 1 ? 2 : 1 });
-      await put(teacher, { ...value, academicYear: value.academicYear - 1 });
-      await put(teacher, { ...value, studentId: peerUser.id, r1: 0.29 });
-      assert.equal((await peer.bootstrap()).periodMarks.length, 1);
-      assert.equal((await peer.bootstrap()).periodMarks[0].r1, 0.29);
-      await put(teacher, {
-        ...value,
-        studentId: peerUser.id,
-        r1: 0,
-        r2: 0,
-        examScore: 0,
-        version: 1,
-      });
-      assert.equal((await peer.bootstrap()).periodMarks[0].finalGrade, 0);
-      assert.equal((await peer.bootstrap()).periodMarks[0].examScore, 0);
-      assert.equal((await student.bootstrap()).periodMarks.length, 3);
-      assert.ok(
-        (await student.bootstrap()).periodMarks.every((row) => row.studentId === studentUser.id),
-      );
-
-      let version = (await find(teacher)).version;
-      for (const [examScore, finalGrade] of [
-        [70, 79],
-        [90, 87],
-        [0, 51],
-        [null, null],
-      ]) {
-        await put(teacher, { ...value, r1: 80, r2: 90, examScore, version });
-        version += 1;
-        const teacherResult = await find(teacher);
-        assert.deepEqual(await find(student), teacherResult);
-        assert.equal(teacherResult.examScore, examScore);
-        assert.equal(teacherResult.finalGrade, finalGrade);
-        assert.equal(teacherResult.version, version);
-      }
+      const second = (await get(student)).data.students[0].marks;
+      assert.equal(second.rk1, 80);
+      assert.equal(second.r1, 80);
+      assert.equal(second.r2, (second.rk2 + 90) / 2);
+      assert.equal(second.admissionRating, (80 + 90 + 80 + second.rk2) / 4);
+      await put(teacher, { ...value, phase: 'examScore', score: 49, version: 2 });
+      assert.equal((await get(student)).data.students[0].marks.finalGrade, null);
+      await put(teacher, { ...value, phase: 'examScore', score: 70, version: 3 });
+      const final = (await get(student)).data.students[0].marks;
+      assert.equal(final.examScore, 70);
+      assert.equal(final.finalGrade, Number(((first.r1 + second.r2) * 0.3 + 28).toFixed(3)));
+      const peerView = (await get(peer)).data.students;
+      assert.equal(peerView.length, 1);
+      assert.notEqual(peerView[0].studentId, studentUser.id);
+      assert.equal(peerView[0].marks.examScore, null);
     },
   );
 

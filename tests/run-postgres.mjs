@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { TestClient } from './http-client.mjs';
+import { setApiFixturePasswords } from './api-accounts.mjs';
 import { assertDifferentPostgresTargets } from '../scripts/postgres-target.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -89,7 +90,7 @@ async function main() {
     ...process.env,
     DATABASE_URL: qa.DATABASE_URL,
     STUDYHUB_DATA_DIR: '',
-    STUDYHUB_DEMO_MODE: 'true',
+    STUDYHUB_DEMO_MODE: 'false',
     STUDYHUB_ORIGIN: baseUrl,
     TEST_BASE_URL: baseUrl,
     STUDYHUB_TEST_POSTGRES: 'true',
@@ -98,7 +99,7 @@ async function main() {
     NEXT_TELEMETRY_DISABLED: '1',
   };
   process.env.DATABASE_URL = environment.DATABASE_URL;
-  process.env.STUDYHUB_DEMO_MODE = 'true';
+  process.env.STUDYHUB_DEMO_MODE = 'false';
   const connection = await import('../database/connection.mjs');
   closeDatabase = connection.closeDatabase;
   const db = await connection.getDatabase();
@@ -118,6 +119,8 @@ async function main() {
       .run(markerKey, new Date().toISOString());
   });
 
+  environment.STUDYHUB_TEST_ACCOUNTS = await setApiFixturePasswords(db);
+
   async function runTests(filename) {
     const child = spawn(process.execPath, ['--test', '--test-reporter=spec', filename], {
       cwd: root,
@@ -132,7 +135,7 @@ async function main() {
     if (code !== 0) throw new Error(`PostgreSQL test failed: ${filename} (exit ${code}).`);
   }
 
-  async function startServer(demoMode = 'true') {
+  async function startServer(demoMode = 'false') {
     serverOutput = '';
     server = spawn(
       process.execPath,
@@ -170,7 +173,8 @@ async function main() {
   await runTests('tests/api.test.mjs');
   await runTests('tests/academic-api.test.mjs');
   const client = new TestClient(baseUrl);
-  const session = await client.demo('admin');
+  const { admin } = JSON.parse(environment.STUDYHUB_TEST_ACCOUNTS);
+  const session = await client.login(admin.email, admin.password);
   const before = await client.bootstrap();
   await stopServer();
   await startServer();
@@ -181,7 +185,7 @@ async function main() {
   await startServer('false');
   const guest = new TestClient(baseUrl);
   assert.equal((await guest.session()).demoEnabled, false);
-  await guest.call('/api/auth/demo', { method: 'POST', body: { role: 'admin' } }, [403, 404]);
+  await guest.call('/api/auth/demo', { method: 'POST', body: { role: 'admin' } }, 404);
   console.log('PASS: role switching is unavailable when disabled.');
   console.log('QA branch retained with test data. Reset/recreate it before another run.');
 }

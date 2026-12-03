@@ -51,6 +51,7 @@ import { StorageFeedback } from './storage-feedback';
 import { SearchSelect } from './search-select';
 import { lessonToolsLabels } from '@/lib/studyhub/lesson-tools-labels';
 import { nextSort, sortRows, type SortState } from '@/lib/studyhub/table-sort';
+import { useSemesterJournal } from './use-semester-journal';
 import { SortHeading } from './sort-heading';
 import {
   journalPeriodOf,
@@ -770,10 +771,10 @@ function JournalContent({
         label: column.title ? `${category} · ${column.title}` : category,
       };
     });
+  const showSemester = showFinal || mode === 'period';
+  const semester = useSemesterJournal(showSemester ? { groupId, subjectId, ...period } : null);
   const marks = new Map(
-    data.periodMarks
-      .filter((item) => inSubject(item) && periodKey(item) === selectedPeriod)
-      .map((item) => [item.studentId, item]),
+    semester.journal?.students.map((student) => [student.studentId, student.marks]),
   );
   const infoColumn = infoKey
     ? columns.find((column) => column.kind + ':' + column.id === infoKey)
@@ -869,7 +870,11 @@ function JournalContent({
             <button
               type="button"
               className="button"
-              disabled={(!columns.length && !showFinal) || !visibleStudents.length}
+              disabled={
+                (!columns.length && !showFinal) ||
+                !visibleStudents.length ||
+                (showFinal && !semester.journal)
+              }
               onClick={exportJournal}
             >
               {exportLabel}
@@ -972,6 +977,20 @@ function JournalContent({
               />
             </Field>
           </TeacherFilterPanel>
+          {showSemester &&
+            groupId &&
+            subjectId &&
+            !semester.journal &&
+            (semester.error ? (
+              <p role="alert" className="form-error">
+                {t(semester.error)}{' '}
+                <button type="button" className="button small" onClick={semester.retry}>
+                  {t('Повторить')}
+                </button>
+              </p>
+            ) : (
+              <p role="status">{t('Загрузка раздела…')}</p>
+            ))}
           {mode === 'period' ? (
             <PeriodJournal
               key={groupId + ':' + subjectId + ':' + selectedPeriod}
@@ -979,6 +998,7 @@ function JournalContent({
               subjectId={subjectId}
               students={visibleStudents}
               period={period}
+              byStudent={marks}
             />
           ) : !columns.length && !showFinal ? (
             <EmptyState

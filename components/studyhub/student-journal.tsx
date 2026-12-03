@@ -1,6 +1,8 @@
 'use client';
 
 import { useId, useState } from 'react';
+import type { User } from '@/lib/studyhub/api-contract';
+import { useSemesterJournal } from './use-semester-journal';
 import { journalDate } from '@/lib/studyhub/journal-columns';
 import { buildStudentJournal, studentJournalPeriods } from '@/lib/studyhub/student-journal';
 import { useStudyHub } from './context';
@@ -83,12 +85,16 @@ function JournalScores({
 }
 
 export function StudentJournal({ subjectId }: { subjectId: string }) {
-  const { data, user, now } = useStudyHub();
+  const { user } = useStudyHub();
+  return user?.groupId ? <StudentPeriodJournal subjectId={subjectId} user={user} /> : null;
+}
+
+function StudentPeriodJournal({ subjectId, user }: { subjectId: string; user: User }) {
+  const { data, now } = useStudyHub();
   const { t } = useI18n();
   const headingId = useId();
   const semesterId = useId();
   const [selectedKey, setSelectedKey] = useState('');
-  if (!user) return null;
 
   const current = journalPeriodOf(now);
   const periods = studentJournalPeriods(data, user, subjectId, current);
@@ -108,7 +114,22 @@ export function StudentJournal({ subjectId }: { subjectId: string }) {
       }
     }
   }
-  const { weeks, outside, marks, admissionRating } = journal;
+  const {
+    journal: semester,
+    error,
+    retry,
+  } = useSemesterJournal({ groupId: user.groupId!, subjectId, ...period });
+  const student = semester?.students.find((row) => row.studentId === user.id);
+  const entries = (student?.entries ?? []).map((entry) => ({
+    ...entry,
+    id: entry.kind + '-' + entry.id,
+  }));
+  const weeks = (semester?.weeks ?? []).map((week) => ({
+    ...week,
+    entries: entries.filter((entry) => entry.week === week.number),
+  }));
+  const outside = entries.filter((entry) => entry.week === null);
+  const marks = student?.marks;
 
   return (
     <section className={styles.journal} aria-labelledby={headingId}>
@@ -130,56 +151,69 @@ export function StudentJournal({ subjectId }: { subjectId: string }) {
         </div>
       </div>
 
-      <section className={styles.panel}>
-        <h3>{t('Недели 1–7')}</h3>
-        <ol className={styles.weeks}>
-          {weeks.slice(0, 7).map((week) => (
-            <JournalWeek key={week.number} week={week} />
-          ))}
-        </ol>
-        <JournalScores
-          scores={[
-            ['РК1', marks?.rk1],
-            ['Р1', marks?.r1],
-          ]}
-        />
-      </section>
+      {error ? (
+        <p role="alert" className="form-error">
+          {t(error)}{' '}
+          <button className="button small" type="button" onClick={retry}>
+            {t('Повторить')}
+          </button>
+        </p>
+      ) : !semester ? (
+        <p role="status">{t('Загрузка раздела…')}</p>
+      ) : (
+        <>
+          <section className={styles.panel}>
+            <h3>{t('Недели 1–7')}</h3>
+            <ol className={styles.weeks}>
+              {weeks.slice(0, 7).map((week) => (
+                <JournalWeek key={week.number} week={week} />
+              ))}
+            </ol>
+            <JournalScores
+              scores={[
+                ['РК1', marks?.rk1],
+                ['Р1', marks?.r1],
+              ]}
+            />
+          </section>
 
-      <section className={styles.panel}>
-        <h3>{t('Недели 8–15')}</h3>
-        <ol className={styles.weeks} start={8}>
-          {weeks.slice(7).map((week) => (
-            <JournalWeek key={week.number} week={week} />
-          ))}
-        </ol>
-        <JournalScores
-          scores={[
-            ['РК2', marks?.rk2],
-            ['Р2', marks?.r2],
-          ]}
-        />
-      </section>
+          <section className={styles.panel}>
+            <h3>{t('Недели 8–15')}</h3>
+            <ol className={styles.weeks} start={8}>
+              {weeks.slice(7).map((week) => (
+                <JournalWeek key={week.number} week={week} />
+              ))}
+            </ol>
+            <JournalScores
+              scores={[
+                ['РК2', marks?.rk2],
+                ['Р2', marks?.r2],
+              ]}
+            />
+          </section>
 
-      <div className={styles.panel}>
-        <JournalScores
-          final
-          scores={[
-            ['Рейтинг допуска', admissionRating],
-            ['Оценка за экзамен', marks?.examScore],
-            ['Итоговая оценка', marks?.finalGrade],
-          ]}
-        />
-      </div>
+          <div className={styles.panel}>
+            <JournalScores
+              final
+              scores={[
+                ['Рейтинг допуска', marks?.admissionRating],
+                ['Оценка за экзамен', marks?.examScore],
+                ['Итоговая оценка', marks?.finalGrade],
+              ]}
+            />
+          </div>
 
-      {outside.length > 0 && (
-        <section className={styles.panel}>
-          <h3>{t('Записи за пределами 15 недель')}</h3>
-          <JournalEntries entries={outside} />
-        </section>
+          {outside.length > 0 && (
+            <section className={styles.panel}>
+              <h3>{t('Записи за пределами 15 недель')}</h3>
+              <JournalEntries entries={outside} />
+            </section>
+          )}
+          <p className={styles.legend}>
+            {t('Шкала 0–100 · Н — отсутствие · н.п. — оценка не предусмотрена · «—» — нет отметки')}
+          </p>
+        </>
       )}
-      <p className={styles.legend}>
-        {t('Шкала 0–100 · Н — отсутствие · н.п. — оценка не предусмотрена · «—» — нет отметки')}
-      </p>
     </section>
   );
 }

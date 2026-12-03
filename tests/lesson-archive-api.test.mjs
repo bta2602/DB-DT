@@ -14,9 +14,9 @@ test(
       teacher = new TestClient(baseUrl),
       student = new TestClient(baseUrl),
       guest = new TestClient(baseUrl);
-    await admin.demo('admin');
-    await teacher.demo('teacher');
-    await student.demo('student');
+    await admin.signInFixture('admin');
+    await teacher.signInFixture('teacher');
+    await student.signInFixture('student');
     await guest.session();
     const before = await admin.bootstrap();
     const lesson = before.lessons.find(

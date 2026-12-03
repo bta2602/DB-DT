@@ -54,10 +54,15 @@ export class TestClient {
     return (await this.call('/api/bootstrap')).data;
   }
 
-  async demo(role) {
-    if (!this.csrf) await this.session();
-    await this.call('/api/auth/demo', { method: 'POST', body: { role } });
-    return this.session();
+  fixtureAccount(role) {
+    const account = JSON.parse(process.env.STUDYHUB_TEST_ACCOUNTS || '{}')[role];
+    assert.ok(account, `API test account is unavailable: ${role}`);
+    return account;
+  }
+
+  async signInFixture(role) {
+    const { email, password } = this.fixtureAccount(role);
+    return this.login(email, password);
   }
 
   async login(email, password) {

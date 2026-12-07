@@ -110,28 +110,17 @@ export function ScheduleLoad({ lessons }: { lessons: Lesson[] }) {
   const days = Array.from({ length: 7 }, (_, i) => ({
     date: offsetDay(first, i),
     contact: 0,
-    srsp: 0,
   }));
   const byDay = new Map(days.map((day) => [day.date, day]));
   for (const lesson of lessons) {
     const day = byDay.get(lesson.date);
-    if (day && !lesson.archivedAt && lesson.status !== 'cancelled')
-      day[lesson.kind === 'srsp' ? 'srsp' : 'contact']++;
+    if (day && lesson.status !== 'cancelled') day.contact++;
   }
   const items = days.map((day) => ({
     label: formatWeekday(day.date, locale),
     date: day.date,
-    value: day.contact + day.srsp,
-    description:
-      formatDate(day.date, locale) +
-      ' · ' +
-      copy.contact +
-      ' ' +
-      day.contact +
-      ' · ' +
-      copy.srsp +
-      ' ' +
-      day.srsp,
+    value: day.contact,
+    description: formatDate(day.date, locale) + ' · ' + copy.contact + ' ' + day.contact,
   }));
   return (
     <section className={styles.panel}>
@@ -146,9 +135,6 @@ export function ScheduleLoad({ lessons }: { lessons: Lesson[] }) {
       <div className={styles.weekFoot}>
         <span>
           {copy.contact} <b>{days.reduce((sum, day) => sum + day.contact, 0)}</b>
-        </span>
-        <span>
-          {copy.srsp} <b>{days.reduce((sum, day) => sum + day.srsp, 0)}</b>
         </span>
       </div>
     </section>

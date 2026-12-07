@@ -14,12 +14,14 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { formatDate, dateKey, homeSection, roles, teachingMenu } from '@/lib/studyhub/client-utils';
-import type { Role } from '@/lib/studyhub/api-contract';
+import {
+  canOpenSection, dateKey, formatDate, homeSection, roles, workspaceMenu,
+} from '@/lib/studyhub/client-utils';
 import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { useStudyHub } from './context';
 import { AuthPage } from './auth-page';
 import { AinaMark } from './aina-mark';
+import { NotificationCenter } from './notification-center';
 import { ProfileForm } from './profile-form';
 import { DataDeletionPanel } from './deletion-requests';
 import { ProfileAvatar } from './profile-avatar';
@@ -52,7 +54,7 @@ const titles: Record<string, string> = {
   assignments: 'Мои задания',
   subjects: 'Журнал (ЖТУ)',
   gradeTools: 'Калькулятор и прогноз',
-  documents: 'Справки и транскрипт',
+  documents: 'Справки',
   statistics: 'Статистика',
   support: 'Айна',
   welcome: 'Знакомство с университетом',
@@ -61,27 +63,6 @@ const titles: Record<string, string> = {
   profile: 'Профиль',
   academic: 'Учебные настройки',
 };
-const menus: Record<Role, [string, string][]> = {
-  dean: [...teachingMenu, ['statistics', 'chart']],
-  admin: [
-    ['overview', 'grid'],
-    ['statistics', 'chart'],
-    ['schedule', 'calendar'],
-    ['rooms', 'building'],
-    ['people', 'users'],
-    ['academic', 'book'],
-  ],
-  teacher: [...teachingMenu, ['statistics', 'chart']],
-  student: [
-    ['today', 'home'],
-    ['schedule', 'calendar'],
-    ['subjects', 'book'],
-    ['gradeTools', 'math'],
-    ['tasks', 'tasks'],
-    ['documents', 'file'],
-  ],
-};
-
 // Pages pass their content to this shell, so navigation can load each route separately.
 export function StudyHubApp({
   section = '',
@@ -106,10 +87,11 @@ export function StudyHubApp({
   const navigation = useRef<HTMLElement>(null);
   const accountReturnFocus = useRef<HTMLElement | null>(null);
   const home = homeSection(user?.role, user?.groupId);
+  const nav = user ? workspaceMenu(user.role, user.groupId) : [];
   const pendingGroup = home === 'welcome';
   const page = section || home;
-  const mustOpenHome = Boolean(user && !['register', 'login', 'profile', 'support'].includes(page) &&
-    (pendingGroup ? page !== 'welcome' : page === 'welcome'));
+  const mustOpenHome = Boolean(user && !['register', 'login'].includes(page) &&
+    (pendingGroup ? !canOpenSection(page, nav) : page === 'welcome'));
   useEffect(() => {
     if (mustOpenHome) router.replace('/' + home);
   }, [mustOpenHome, home, router]);
@@ -215,11 +197,7 @@ export function StudyHubApp({
     );
   }
 
-  const nav = pendingGroup ? [['welcome', 'building']] : [
-    ...menus[user.role],
-    ...(user.role === 'student' ? [] : [['grade-requests', 'edit']]),
-  ];
-  const allowed = nav.some(([item]) => item === page) || page === 'profile' || page === 'support';
+  const allowed = canOpenSection(page, nav);
   const waiting = data.submissions.filter((submission) => submission.status === 'submitted').length;
   const pageHasDate =
     page === 'today' || page === 'overview' || (user.role === 'dean' && page === 'schedule');
@@ -354,6 +332,7 @@ export function StudyHubApp({
           </div>
           <div className="top-actions">
             <PreferenceControls />
+            <NotificationCenter key={user.id} />
             <button
               type="button"
               className="icon-btn refresh-button"
@@ -409,7 +388,7 @@ export function StudyHubApp({
           returnFocusRef={accountReturnFocus}
           onClose={() => setAccountOpen(false)}
         >
-          <ProfileForm key={`${user.id}-${user.version}`} user={user} />
+          <ProfileForm key={user.id} user={user} />
           <section className="sheet-preferences">
             <h3>{t('Настройки интерфейса')}</h3>
             <PreferenceControls />

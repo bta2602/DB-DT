@@ -9,6 +9,8 @@ export const deadlineLabels = {
     title: 'Срок задания',
     all: 'Любой срок',
     overdue: 'Просрочено',
+    past: 'Срок уже прошёл',
+    handedInLate: 'Сдано с опозданием',
     today: 'Сегодня',
     week: 'На этой неделе',
     soon: 'Меньше суток до сдачи',
@@ -19,6 +21,8 @@ export const deadlineLabels = {
     title: 'Тапсыру мерзімі',
     all: 'Барлық мерзімдер',
     overdue: 'Мерзімі өткен',
+    past: 'Тапсыру мерзімі өтті',
+    handedInLate: 'Кеш тапсырылды',
     today: 'Бүгін',
     week: 'Осы аптада',
     soon: '24 сағаттан аз қалды',
@@ -29,6 +33,8 @@ export const deadlineLabels = {
     title: 'Deadline',
     all: 'Any deadline',
     overdue: 'Overdue',
+    past: 'Deadline has passed',
+    handedInLate: 'Submitted late',
     today: 'Today',
     week: 'This week',
     soon: 'Less than 24 hours left',
@@ -39,6 +45,10 @@ export const deadlineLabels = {
 
 function needsWork(status: string) {
   return status === 'missing' || status === 'revision';
+}
+
+export function submittedLate(submittedAt: string, dueAt: string) {
+  return Date.parse(submittedAt) > Date.parse(dueAt);
 }
 
 export function deadlineFlag(dueAt: string, status: string, now: number) {

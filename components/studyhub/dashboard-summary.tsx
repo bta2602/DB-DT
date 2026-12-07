@@ -48,7 +48,6 @@ export const dashboardLabels = {
     submitted: 'Сдано заданий',
     agenda: 'Ближайшие занятия',
     week: 'Расписание',
-    remaining: 'Осталось',
     noReviews: 'Все присланные работы проверены',
   },
   kk: {
@@ -78,7 +77,6 @@ export const dashboardLabels = {
     submitted: 'Тапсырылған жұмыстар',
     agenda: 'Алдағы сабақтар',
     week: 'Сабақ кестесі',
-    remaining: 'Қалды',
     noReviews: 'Барлық жіберілген жұмыс тексерілді',
   },
   en: {
@@ -108,7 +106,6 @@ export const dashboardLabels = {
     submitted: 'Submitted work',
     agenda: 'Upcoming classes',
     week: 'Schedule',
-    remaining: 'Remaining',
     noReviews: 'All submitted work has been reviewed',
   },
 };
@@ -278,30 +275,19 @@ export function DashboardAgenda({ lessons, filters }: { lessons: Lesson[]; filte
               return (
                 <li key={lesson.id} className={styles.agendaRow}>
                   <span className={styles.slotTime}>
-                    <strong>{schedule.startsAt ? formatTime(schedule.startsAt) : t('СРСП')}</strong>
+                    <strong>{formatTime(schedule.startsAt)}</strong>
                     {schedule.endsAt && <small>{formatTime(schedule.endsAt)}</small>}
                   </span>
                   <div className={styles.agendaSubject}>
                     {own ? (
-                      <Link
-                        href={
-                          lesson.kind === 'srsp'
-                            ? '/assignments'
-                            : `/journal?lesson=${encodeURIComponent(lesson.id)}`
-                        }
-                      >
+                      <Link href={`/journal?lesson=${encodeURIComponent(lesson.id)}`}>
                         {topic}
                       </Link>
                     ) : (
                       <strong>{topic}</strong>
                     )}
                     <span>{[room?.name, person?.name].filter(Boolean).join(' · ')}</span>
-                    <CampusDirections
-                      room={room}
-                      showAddress={
-                        !room?.buildingAddress || !room.name.includes(room.buildingAddress)
-                      }
-                    />
+                    <CampusDirections room={room} roomNameShown />
                   </div>
                   <span className={styles.kind} data-kind={current ? 'current' : lesson.kind}>
                     {t(academicTypeLabel(lesson.kind, locale))}

@@ -88,6 +88,15 @@ test('recognizes personal study questions in RU, KK and EN while leaving navigat
   ])
     assert.equal(academicCoachIntent(q), null);
 });
+test('published work still needs attention after cancelling its class', () => {
+  const data = makeData({
+    lessons: [lesson('cancelled', '2026-11-24', { status: 'cancelled' })],
+    assignments: [assignment('case study', '2026-12-01', { lessonId: 'cancelled' })],
+    submissions: [submission('case study', null, { status: 'revision' })],
+  });
+  assert.match(answer(data, 'progress', 'en').text, /case study/);
+});
+
 test('uses this student, current group, current term and completed classes; linked reviews count once and null is not zero', () => {
   const d = makeData({
     lessons: [

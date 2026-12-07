@@ -94,9 +94,10 @@ test('profile photos follow directory visibility, updates and role switching', a
     const readId = async (id) =>
       (await db.prepare('SELECT photo_id FROM auth_profile_photos WHERE user_id=?').get(id))
         ?.photo_id;
-    await updateOwnProfile('s', {}, 1, photo);
+    const saved = await updateOwnProfile('s', {}, 1, photo);
     const id = await readId('s');
     assert.ok(id);
+    assert.deepEqual(saved, { id: 's', photoId: id, version: 2 });
     for (const who of ['s', 't', 'admin'])
       assert.ok((await readProfilePhoto(actor(who), id)).byteLength > 0);
     for (const who of ['other', 'peer'])
@@ -116,10 +117,13 @@ test('profile photos follow directory visibility, updates and role switching', a
       { status: 403 },
     );
     assert.equal(await readId('s'), id);
-    await updateOwnProfile('s', {}, 2, null);
+    assert.deepEqual(await updateOwnProfile('s', {}, 2, null), {
+      id: 's', photoId: null, version: 3,
+    });
     await assert.rejects(() => readProfilePhoto(actor('s'), id), { status: 404 });
-    await updateOwnProfile('alt', {}, 1, photo);
+    const alternate = await updateOwnProfile('alt', {}, 1, photo);
     for (const who of ['admin', 'alt', 'alt-t']) assert.ok(await readId(who));
+    assert.equal(alternate.photoId, await readId('alt'));
   } finally {
     await closeDatabase();
     await rm(dir, { recursive: true, force: true });

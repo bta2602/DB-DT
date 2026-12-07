@@ -43,6 +43,7 @@ import { databaseErrorInfo } from '../../database/connection.mjs';
 import { periodMarksFields } from './period-marks.mjs';
 import { isInstructorRole } from './roles.mjs';
 import { workspaceStatistics } from './workspace-statistics.mjs';
+import { listNotifications, readNotifications } from './notifications.mjs';
 import { validChat, answerSupport } from './support-service';
 import { localAcademic, localWellbeing } from './support-advice';
 import { normalizeLocale } from './i18n';
@@ -55,6 +56,13 @@ import {
   reviewCorrection,
 } from './profile-corrections.mjs';
 import { getDatabase } from '../../database/connection.mjs';
+import { issueStudentRecord, ownIssuedRecord, ownRecordHistory } from './issued-records';
+import {
+  recoveryInbox,
+  redeemRecovery,
+  requestPasswordRecovery,
+  reviewRecovery,
+} from './password-recovery.mjs';
 
 const COOKIE = 'studyhub_session';
 const gzipWorkspace = promisify(gzip);
@@ -256,6 +264,18 @@ export function demoLogin() {
   );
 }
 
+export function notifications(request: NextRequest) {
+  return execute(request, async () => {
+    if (request.method === 'GET') {
+      const session = await currentSession(request, true);
+      return json(await listNotifications(session.user!));
+    }
+    const session = await mutationSession(request, true);
+    const { keys } = await body(request, ['keys']);
+    return json(await readNotifications(session.user!, keys));
+  });
+}
+
 export function changeAccountMode(request: NextRequest) {
   return execute(request, async () => {
     const previous = await mutationSession(request, true);
@@ -281,6 +301,50 @@ export function login(request: NextRequest) {
       session.token,
       session.expiresAt,
     );
+  });
+}
+
+export function issueDocument(request: NextRequest) {
+  return execute(request, async () => {
+    const session = await mutationSession(request, true);
+    const input = await body(request, ['type', 'language', 'term']);
+    return json(await issueStudentRecord(session.user!, input, expectedOrigin(request)));
+  });
+}
+
+export function documentHistory(request: NextRequest) {
+  return execute(request, async () => {
+    const session = await currentSession(request, true);
+    return json(await ownRecordHistory(session.user!, request.nextUrl.searchParams));
+  });
+}
+
+export function historicalDocument(request: NextRequest, token: string) {
+  return execute(request, async () => {
+    const session = await currentSession(request, true);
+    return json(await ownIssuedRecord(session.user!, token));
+  });
+}
+
+export function passwordRecovery(request: NextRequest) {
+  return execute(request, async () => {
+    await mutationSession(request);
+    const input = await body(request, ['email', 'code', 'password']);
+    if (input.code !== undefined || input.password !== undefined) await redeemRecovery(input);
+    else await requestPasswordRecovery(input.email);
+    return json({ ok: true });
+  });
+}
+
+export function passwordRecoveryInbox(request: NextRequest) {
+  return execute(request, async () => {
+    if (request.method === 'GET') {
+      const session = await currentSession(request, true);
+      return json({ items: await recoveryInbox(session.user!) });
+    }
+    const session = await sessionForRoles(request, 'admin');
+    const input = await body(request, ['userId', 'action', 'verified']);
+    return json(await reviewRecovery(session.user!, input));
   });
 }
 
@@ -475,19 +539,20 @@ export function updateProfile(request: NextRequest) {
           throw new AuthError(422, 'INVALID_BODY', 'Не удалось прочитать поля формы.');
         input[key] = value;
       }
-      await updateOwnProfile(session.user!.id, input, Number(input.version), file.bytes);
+      const photo = await updateOwnProfile(session.user!.id, input, Number(input.version), file.bytes);
+      return json({ ok: true, photo });
     } else {
       const input = await body(request, [...fields, 'resetPhoto']);
       if (input.resetPhoto !== undefined && typeof input.resetPhoto !== 'boolean')
         throw new AuthError(422, 'INVALID_BODY', 'Не удалось прочитать поля формы.');
-      await updateOwnProfile(
+      const photo = await updateOwnProfile(
         session.user!.id,
         input,
         input.version,
         input.resetPhoto ? null : undefined,
       );
+      return json({ ok: true, photo });
     }
-    return json({ ok: true });
   });
 }
 
@@ -517,6 +582,12 @@ export function scheduleDraftRequest(request: NextRequest, id?: string) {
       return json(await confirmScheduleDraft(session.user!, id));
     }
     const input = await body(request, [
+      'scope',
+      'schoolId',
+      'academicYear',
+      'semester',
+      'subjectIds',
+      'slotIndexes',
       'groupId',
       'buildingId',
       'start',
@@ -792,7 +863,7 @@ async function uploadedForm(request: NextRequest, allowedFields: string[]) {
   if (
     keys.some((key) => !allowedFields.includes(key)) ||
     new Set(keys).size !== keys.length ||
-    !(file instanceof File) ||
+    !file || typeof file === 'string' ||
     !file.size
   ) {
     throw new AuthError(422, 'FILE_REQUIRED', 'Выберите один непустой файл работы.');

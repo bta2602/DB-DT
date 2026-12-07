@@ -12,6 +12,7 @@ import { migrateSqlitePeriodMarks } from './migrations/period-marks.mjs';
 import { migrateSqliteDeanRole } from './migrations/dean-role.mjs';
 import { migrateSqliteStudyPrograms } from './migrations/study-programs.mjs';
 import { migrateSqliteAdmission } from './migrations/group-admission.mjs';
+import { migrateSqliteIssuedHistory } from './issued-records.mjs';
 
 // Academic data upgrades require explicit maintenance commands.
 export { migrateSqliteAcademic, migratePostgresAcademic } from './migrations/academic-data.mjs';
@@ -203,6 +204,7 @@ async function connect(key) {
   const filename = resolve(directory, 'auth.sqlite');
   const sqlite = new DatabaseSync(filename);
   sqlite.exec(authSchema + schoolSchema);
+  migrateSqliteIssuedHistory(sqlite);
   const columns = sqlite.prepare('PRAGMA table_info(auth_users)').all();
   if (!columns.some((row) => row.name === 'birth_date'))
     sqlite.exec('ALTER TABLE auth_users ADD COLUMN birth_date TEXT');

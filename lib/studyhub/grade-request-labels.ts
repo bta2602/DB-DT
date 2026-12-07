@@ -1,6 +1,5 @@
 export const gradeRequestLabels = {
   ru: {
-    title: 'Запросы на исправление',
     link: 'Запросить разрешение',
     reason: 'Причина исправления',
     hint: 'Укажите, какую оценку и почему нужно исправить.',
@@ -28,7 +27,6 @@ export const gradeRequestLabels = {
     target: 'Исправление оценки',
   },
   kk: {
-    title: 'Түзетуге сұраулар',
     link: 'Рұқсат сұрау',
     reason: 'Түзету себебі',
     hint: 'Қай бағаны және не себепті түзету керегін көрсетіңіз.',
@@ -55,7 +53,6 @@ export const gradeRequestLabels = {
     target: 'Бағаны түзету',
   },
   en: {
-    title: 'Grade correction requests',
     link: 'Request permission',
     reason: 'Reason for the correction',
     hint: 'Describe the mark you need to change and why.',

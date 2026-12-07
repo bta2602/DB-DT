@@ -8,13 +8,48 @@ export const roles: Record<Role, string> = {
   dean: 'Декан',
 };
 
-export const teachingMenu: [section: string, icon: string][] = [
+type MenuEntry = [section: string, icon: string];
+const teachingMenu: MenuEntry[] = [
   ['today', 'home'],
   ['journal', 'book'],
   ['review', 'tasks'],
   ['assignments', 'file'],
   ['schedule', 'calendar'],
+  ['statistics', 'chart'],
+  ['grade-requests', 'edit'],
 ];
+
+const menus: Record<Role, MenuEntry[]> = {
+  teacher: teachingMenu,
+  dean: teachingMenu,
+  admin: [
+    ['overview', 'grid'],
+    ['statistics', 'chart'],
+    ['schedule', 'calendar'],
+    ['rooms', 'building'],
+    ['people', 'users'],
+    ['academic', 'book'],
+    ['grade-requests', 'edit'],
+  ],
+  student: [
+    ['today', 'home'],
+    ['schedule', 'calendar'],
+    ['subjects', 'book'],
+    ['gradeTools', 'math'],
+    ['tasks', 'tasks'],
+    ['documents', 'file'],
+  ],
+};
+
+export function workspaceMenu(role: Role, groupId?: string | null): MenuEntry[] {
+  return role === 'student' && groupId === null
+    ? [['welcome', 'building'], ['documents', 'file']]
+    : menus[role];
+}
+
+export function canOpenSection(section: string, menu: MenuEntry[]) {
+  return section === 'profile' || section === 'support' || menu.some(([item]) => item === section);
+}
 
 export function homeSection(role?: Role, groupId?: string | null) {
   if (role === 'student' && groupId === null) return 'welcome';
@@ -112,6 +147,30 @@ const timeFormatter = new Intl.DateTimeFormat('ru-RU', {
   hour12: false,
 });
 export const dateKey = (date: Date | string = new Date()) => keyFormatter.format(new Date(date));
+const fullDateFormatters = Object.fromEntries(
+  ['ru', 'en'].map((locale) => [
+    locale,
+    {
+      long: new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: TIME_ZONE }),
+      medium: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: TIME_ZONE }),
+    },
+  ]),
+);
+
+/** Calendar dates keep their day; timestamps are shown on the campus calendar. */
+export function formatFullDate(
+  value: string,
+  locale: keyof typeof localeTags,
+  style: 'medium' | 'long' = 'medium',
+) {
+  const date = new Date(value.length === 10 ? value + 'T12:00:00+05:00' : value);
+  if (locale === 'kk') {
+    const day = dateKey(date);
+    return day.slice(0, 4) + ' ж. ' + formatDate(day, locale);
+  }
+  return fullDateFormatters[locale][style].format(date);
+}
+
 export function formatDate(value?: string | null, locale: keyof typeof localeTags = 'ru') {
   if (!value) return '—';
   const date = new Date(value.length === 10 ? value + 'T12:00:00+05:00' : value);

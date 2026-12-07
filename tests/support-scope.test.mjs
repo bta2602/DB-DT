@@ -46,6 +46,12 @@ test('each localized guide topic routes for the authenticated role', () => {
         );
     }
 });
+test('a dean asking to assign a room in their school gets the booking instructions', () => {
+  const [guide, others] = topics('dean', 'ru');
+  const question = 'Как назначить аудиторию для занятия в корпусе моей высшей школы?';
+  const route = scopeQuestion([ask(question)], guide, others);
+  assert.equal(route.topic?.title, 'Как назначить аудиторию для занятия?');
+});
 test('out-of-scope, personal-record, homework and action requests are answered locally', async (t) => {
   let calls = 0;
   t.mock.method(globalThis, 'fetch', async () => {

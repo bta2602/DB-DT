@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useEffect } from 'react';
+import { formatFullDate } from '@/lib/studyhub/client-utils';
 import { legalCopy, legalPaths, projectMail, type LegalPage } from '@/lib/studyhub/legal-documents';
 import { legalVersions } from '@/lib/studyhub/legal-versions.mjs';
 import { useI18n } from './preferences';
@@ -76,11 +77,7 @@ export function LegalContent({ page, onLeave }: { page: LegalPage; onLeave?: () 
       {publishedDate && (
         <p className={styles.version}>
           {copy.revision}{' '}
-          <time dateTime={publishedDate}>
-            {new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
-              new Date(publishedDate + 'T00:00:00Z'),
-            )}
-          </time>
+          <time dateTime={publishedDate}>{formatFullDate(publishedDate, locale, 'long')}</time>
         </p>
       )}
       {page === 'contacts' ? (

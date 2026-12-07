@@ -5,6 +5,7 @@ export const universityTables = [
   'school_programs',
   'school_room_buildings',
   'school_faculty_buildings',
+  'school_subject_buildings',
 ];
 
 export const universityDirectorySchema = `
@@ -27,9 +28,13 @@ export const universityDirectorySchema = `
     faculty_id TEXT PRIMARY KEY REFERENCES school_faculties(id) ON DELETE CASCADE,
     building_id TEXT NOT NULL REFERENCES school_buildings(id)
   );
+  CREATE TABLE IF NOT EXISTS school_subject_buildings (
+    subject_id TEXT PRIMARY KEY REFERENCES school_subjects(id) ON DELETE CASCADE,
+    building_id TEXT NOT NULL REFERENCES school_buildings(id)
+  );
   INSERT INTO school_faculty_buildings(faculty_id,building_id)
     SELECT f.id,b.id FROM school_faculties f JOIN school_buildings b ON
-      (f.id='aiu-school-ds' AND b.id='aiu-building-6') OR
+      (f.id='aiu-school-ds' AND b.id='aiu-building-7') OR
       (f.id='aiu-school-fin' AND b.id='aiu-building-5') OR
       (f.id='aiu-school-geo' AND b.id='aiu-building-2') OR
       (f.id='aiu-school-gd' AND b.id='aiu-building-4')

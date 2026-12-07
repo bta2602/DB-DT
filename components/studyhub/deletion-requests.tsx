@@ -1,6 +1,7 @@
 'use client';
 
 import { LegalLink } from './legal-dialog-context';
+import { formatFullDate, formatTime } from '@/lib/studyhub/client-utils';
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, Modal } from './shared';
@@ -26,12 +27,7 @@ const inboxPath = ownPath + '/inbox';
 function RequestStatus({ item }: { item: Item }) {
   const { locale } = useI18n(),
     copy = deletionCopy[locale];
-  const stamp = (date: string) =>
-    new Date(date).toLocaleString(locale, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Almaty',
-    });
+  const stamp = (date: string) => formatFullDate(date, locale) + ' · ' + formatTime(date);
   return (
     <>
       <p>

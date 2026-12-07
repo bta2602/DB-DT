@@ -1,6 +1,9 @@
 import { universityDirectorySchema } from './university-directory.mjs';
+import { notificationsSchema } from './notifications.mjs';
 import { deletionRequestsSchema } from './deletion-requests.mjs';
 import { profileCorrectionsSchema } from './profile-corrections.mjs';
+import { passwordRecoverySchema } from './password-recovery.mjs';
+import { issuedRecordsSchema } from './issued-records.mjs';
 import { studentSubgroupsSchema } from './student-subgroups.mjs';
 import { gradePermissionSchema } from './migrations/grade-permissions.mjs';
 import {
@@ -66,6 +69,8 @@ export const authSchema = `
     ${accountModesSchema}
     ${deletionRequestsSchema}
     ${profileCorrectionsSchema}
+    ${passwordRecoverySchema}
+    ${issuedRecordsSchema}
     ${registrationConsentsSchema}
     CREATE TABLE IF NOT EXISTS auth_limits (
       bucket TEXT PRIMARY KEY,
@@ -244,6 +249,7 @@ export const learningSchema = `
     lesson_id TEXT REFERENCES school_lessons(id) ON DELETE RESTRICT
   );
   ${assignmentFilesSchema}
+  ${notificationsSchema}
   ${submissionsSchema}
   ${gradesSchema}
   ${periodMarksSchema}

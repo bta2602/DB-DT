@@ -35,6 +35,10 @@ export function isScheduleFilters(value: unknown): value is ScheduleFilters {
 /** Scope records before applying any optional user-selected filter. */
 export type DeanScheduleView = 'mine' | 'school';
 
+export function isTimetableLesson(lesson: Pick<Lesson, 'archivedAt' | 'kind'>) {
+  return !lesson.archivedAt && lesson.kind !== 'srsp' && lesson.kind !== 'СРСП';
+}
+
 export function scheduleScope(
   data: Bootstrap,
   user: User | null,
@@ -47,7 +51,7 @@ export function scheduleScope(
   const deanSees = (record: { teacherId: string; groupId: string }) =>
     view === 'mine' ? record.teacherId === user?.id : schoolGroups.has(record.groupId);
   const lessons = data.lessons.filter((lesson) => {
-    if (lesson.archivedAt) return false;
+    if (!isTimetableLesson(lesson)) return false;
     if (schoolWide) return true;
     if (user?.role === 'dean') return deanSees(lesson);
     if (user?.role === 'teacher') return lesson.teacherId === user.id;

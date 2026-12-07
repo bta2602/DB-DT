@@ -1,7 +1,9 @@
 'use client';
+import { CompactFilters } from './compact-filters';
 
 import { useSearchParams } from 'next/navigation';
 import { StudentInsights } from './dashboard-insights';
+import { isTimetableLesson } from '@/lib/studyhub/schedule-filters';
 import { studentStatistics } from '@/lib/studyhub/student-statistics.mjs';
 import { campusDate, lessonPeriod } from '@/lib/studyhub/lesson-rules.mjs';
 
@@ -12,8 +14,6 @@ import {
   orderedAssignments,
   type AssignmentOrder,
 } from './assignment-tools';
-import { SortHeading } from './sort-heading';
-import { sortRows, nextSort, type SortState } from '@/lib/studyhub/table-sort';
 import { useState, type FormEvent } from 'react';
 import type { Assignment, Bootstrap, Submission } from '@/lib/studyhub/api-contract';
 import { allowedSubmissionExtensions, maxSubmissionBytes } from '@/lib/studyhub/api-contract';
@@ -22,13 +22,13 @@ import {
   deadlineFlag,
   deadlineLabels,
   matchesDeadline,
+  submittedLate,
   type DeadlineFilter,
 } from '@/lib/studyhub/deadlines';
 import {
   average,
   formatDate,
   formatTime,
-  gradeLabel,
   numericGrade,
   lessonKindLabel,
   statusNames,
@@ -114,6 +114,9 @@ function AssignmentCards({
             <span className="student-work-type">{t(lessonKindLabel(assignment.type))}</span>
             {flag && (
               <Badge kind={flag === 'overdue' ? 'red' : 'amber'}>{deadlineText[flag]}</Badge>
+            )}
+            {submission && submittedLate(submission.submittedAt, assignment.dueAt) && (
+              <Badge kind="amber">{deadlineText.handedInLate}</Badge>
             )}
             <span className="student-work-footer">
               {submission?.status === 'reviewed' ? (
@@ -230,6 +233,8 @@ function AssignmentDialog({
           </button>
           <p className="muted small mt">
             {formatDate(submission.submittedAt, locale)}, {formatTime(submission.submittedAt)}
+            {submittedLate(submission.submittedAt, assignment.dueAt) &&
+              ' · ' + deadlineLabels[locale].handedInLate}
           </p>
         </section>
       )}
@@ -271,7 +276,7 @@ function AssignmentDialog({
 }
 
 export function StudentToday() {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const { data, user, now } = useStudyHub();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const labels = dashboardLabels[locale];
@@ -279,7 +284,7 @@ export function StudentToday() {
     (lesson) =>
       user?.groupId &&
       lesson.groupId === user.groupId &&
-      !lesson.archivedAt &&
+      isTimetableLesson(lesson) &&
       lesson.status !== 'cancelled',
   );
   const assignments = data.assignments.filter(
@@ -290,20 +295,17 @@ export function StudentToday() {
       .filter((item) => item.studentId === user?.id)
       .map((item) => [item.assignmentId, item]),
   );
-  const tasks = assignments
-    .filter(
-      (item) => !['submitted', 'reviewed'].includes(submissions.get(item.id)?.status || 'missing'),
-    )
-    .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
   const insights = studentStatistics(data, user, now);
   const mark = insights.count ? insights.points / insights.count : null;
   const termTasks = assignments.filter((item) => {
     const due = lessonPeriod(campusDate(Date.parse(item.dueAt)));
     return due.academicYear === insights.academicYear && due.semester === insights.semester;
   });
-  const handedIn = termTasks.filter((item) =>
-    ['submitted', 'reviewed'].includes(submissions.get(item.id)?.status || ''),
-  ).length;
+  const handedIn = termTasks.filter((item) => submissions.has(item.id)).length;
+  const returned = termTasks.filter((item) => submissions.get(item.id)?.status === 'revision').length;
+  const tasks = termTasks
+    .filter((item) => !submissions.has(item.id) || submissions.get(item.id)?.status === 'revision')
+    .sort((a, b) => Math.abs(Date.parse(a.dueAt) - now) - Math.abs(Date.parse(b.dueAt) - now));
   const selected = assignments.find((item) => item.id === selectedId);
   return (
     <>
@@ -326,7 +328,10 @@ export function StudentToday() {
             unit: '/ ' + termTasks.length,
             icon: 'tasks',
             percent: termTasks.length ? Math.round((100 * handedIn) / termTasks.length) : undefined,
-            detail: labels.remaining + ' ' + (termTasks.length - handedIn),
+            detail: [
+              t(statusNames.missing) + ' · ' + (termTasks.length - handedIn),
+              returned ? t(statusNames.revision) + ' · ' + returned : '',
+            ].filter(Boolean).join(' / '),
           },
           {
             label: labels.courses,
@@ -389,6 +394,11 @@ export function StudentToday() {
 }
 
 export function TasksPage() {
+  const initialId = useSearchParams().get('assignment');
+  return <StudentTasks key={initialId || ''} initialId={initialId} />;
+}
+
+function StudentTasks({ initialId }: { initialId: string | null }) {
   const { t, locale } = useI18n();
   const { data, user, now } = useStudyHub();
   const [filterResetKey, setFilterResetKey] = useState(0);
@@ -400,7 +410,7 @@ export function TasksPage() {
     fallback: defaultTaskFilters,
     validate: isStudentTaskFilters,
   });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialId);
   const labels = studentFilterLabels[locale];
   const deadlineText = deadlineLabels[locale];
   const submissions = new Map(
@@ -442,7 +452,7 @@ export function TasksPage() {
         description={t('От первого шага до обратной связи преподавателя.')}
       />
       <div className="control-panel">
-        <div className="tabs" role="group" aria-label={t('Статус задания')}>
+        <div className="tabs submission-status-tabs" role="group" aria-label={t('Статус задания')}>
           {taskStatuses.map((item) => (
             <button
               type="button"
@@ -456,73 +466,75 @@ export function TasksPage() {
             </button>
           ))}
         </div>
-        <div className="control-grid">
-          <Field label={t('Поиск задания')}>
-            <input
-              type="search"
-              value={query}
-              maxLength={500}
+        <CompactFilters summary={`${labels.results}: ${assignments.length} · ${deadlineText.count}: ${overdueCount}`}>
+          <div className="control-grid">
+            <Field label={t('Поиск задания')}>
+              <input
+                type="search"
+                value={query}
+                maxLength={500}
+                disabled={!stored.ready}
+                onChange={(event) => changeFilters({ query: event.target.value })}
+                placeholder={t('Найти задание…')}
+              />
+            </Field>
+            <SearchSelect
+              label={labels.subject}
+              options={subjects}
+              placeholder={labels.allSubjects}
+              value={subjectId}
+              resetKey={filterResetKey}
               disabled={!stored.ready}
-              onChange={(event) => changeFilters({ query: event.target.value })}
-              placeholder={t('Найти задание…')}
+              onChange={(value) => changeFilters({ subjectId: value })}
             />
-          </Field>
-          <SearchSelect
-            label={labels.subject}
-            options={subjects}
-            placeholder={labels.allSubjects}
-            value={subjectId}
-            resetKey={filterResetKey}
-            disabled={!stored.ready}
-            onChange={(value) => changeFilters({ subjectId: value })}
-          />
-          <Field label={labels.type}>
-            <select
-              value={type}
+            <Field label={labels.type}>
+              <select
+                value={type}
+                disabled={!stored.ready}
+                onChange={(event) => changeFilters({ type: event.target.value })}
+              >
+                <option value="">{labels.allTypes}</option>
+                {types.map((item) => (
+                  <option key={item} value={item}>
+                    {t(lessonKindLabel(item))}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <AssignmentSortSelect value={order} onChange={setOrder} />
+            <Field label={deadlineText.title}>
+              <select
+                value={deadline}
+                disabled={!stored.ready}
+                onChange={(event) =>
+                  changeFilters({ deadline: event.target.value as DeadlineFilter })
+                }
+              >
+                {deadlineFilters.map((item) => (
+                  <option key={item} value={item}>
+                    {deadlineText[item]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="control-actions">
+            <button
+              className="button"
+              type="button"
               disabled={!stored.ready}
-              onChange={(event) => changeFilters({ type: event.target.value })}
+              onClick={() => {
+                stored.reset();
+                setFilterResetKey((key) => key + 1);
+              }}
             >
-              <option value="">{labels.allTypes}</option>
-              {types.map((item) => (
-                <option key={item} value={item}>
-                  {t(lessonKindLabel(item))}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <AssignmentSortSelect value={order} onChange={setOrder} />
-          <Field label={deadlineText.title}>
-            <select
-              value={deadline}
-              disabled={!stored.ready}
-              onChange={(event) =>
-                changeFilters({ deadline: event.target.value as DeadlineFilter })
-              }
-            >
-              {deadlineFilters.map((item) => (
-                <option key={item} value={item}>
-                  {deadlineText[item]}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <div className="control-actions">
-          <button
-            className="button"
-            type="button"
-            disabled={!stored.ready}
-            onClick={() => {
-              stored.reset();
-              setFilterResetKey((key) => key + 1);
-            }}
-          >
-            {labels.reset}
-          </button>
-          <p className="control-status" role="status">
-            {labels.results}: {assignments.length} · {deadlineText.count}: {overdueCount}
-          </p>
-        </div>
+              {labels.reset}
+            </button>
+            <p className="control-status" role="status">
+              {labels.results}: {assignments.length} · {deadlineText.count}: {overdueCount}
+            </p>
+          </div>
+        </CompactFilters>
         <StorageFeedback status={stored.status} />
       </div>
       {assignments.length ? (
@@ -549,69 +561,23 @@ export function TasksPage() {
   );
 }
 
-function subjectGrades(data: Bootstrap, studentId: string | undefined, subjectId: string) {
-  const tasks = new Map(
-    data.assignments.filter((a) => a.subjectId === subjectId).map((a) => [a.id, a]),
+function subjectAverage(data: Bootstrap, studentId: string | undefined, subjectId: string) {
+  const lessons = new Set(data.lessons.filter((l) => l.subjectId === subjectId).map((l) => l.id));
+  // Linked reviews already contribute to their lesson's grade in the journal.
+  const standalone = new Set(
+    data.assignments.filter((a) => a.subjectId === subjectId && !a.lessonId).map((a) => a.id),
   );
-  const linked = new Map<string, { title: string; comment: string }[]>();
-  for (const review of data.submissions) {
-    const task = tasks.get(review.assignmentId);
-    if (review.studentId === studentId && review.status === 'reviewed' && task?.lessonId) {
-      const items = linked.get(task.lessonId) ?? [];
-      items.push({ title: task.title, comment: review.comment });
-      linked.set(task.lessonId, items);
-    }
-  }
-  const lessonGrades = data.grades.flatMap((grade) => {
-    const lesson = data.lessons.find(
-      (item) => item.id === grade.lessonId && item.subjectId === subjectId,
-    );
-    return lesson && grade.studentId === studentId && grade.status !== 'unmarked'
-      ? [
-          {
-            id: `lesson-${lesson.id}`,
-            source: 'lesson' as const,
-            title:
-              linked
-                .get(lesson.id)
-                ?.map((t) => t.title)
-                .join(' · ') || lessonKindLabel(lesson.kind),
-            date: lesson.startsAt || lesson.date,
-            grade: numericGrade(grade),
-            label: String(gradeLabel(grade)),
-            comment:
-              linked
-                .get(lesson.id)
-                ?.map((t) => t.comment)
-                .filter(Boolean)
-                .join(' · ') || '',
-          },
-        ]
-      : [];
-  });
-  const workGrades = data.submissions.flatMap((submission) => {
-    const assignment = data.assignments.find(
-      (item) => item.id === submission.assignmentId && item.subjectId === subjectId,
-    );
-    return assignment &&
-      !assignment.lessonId &&
-      submission.studentId === studentId &&
-      submission.status === 'reviewed' &&
-      submission.grade !== null
-      ? [
-          {
-            id: `work-${submission.id}`,
-            source: 'work' as const,
-            title: assignment.title,
-            date: submission.submittedAt,
-            grade: submission.grade,
-            label: String(submission.grade),
-            comment: submission.comment,
-          },
-        ]
-      : [];
-  });
-  return [...lessonGrades, ...workGrades].sort((a, b) => b.date.localeCompare(a.date));
+  return average([
+    ...data.grades
+      .filter((g) => g.studentId === studentId && lessons.has(g.lessonId))
+      .map(numericGrade),
+    ...data.submissions
+      .filter(
+        (s) =>
+          s.studentId === studentId && s.status === 'reviewed' && standalone.has(s.assignmentId),
+      )
+      .map((s) => s.grade),
+  ]);
 }
 
 export function SubjectsPage() {
@@ -623,8 +589,7 @@ function SubjectBrowser({ openTools }: { openTools: boolean }) {
   const { t, locale } = useI18n();
   const { data, user, downloadFile, notify } = useStudyHub();
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
-  const [tab, setTab] = useState<'journal' | 'grades' | 'materials'>('journal');
-  const [sort, setSort] = useState<SortState>({ key: 'date', direction: 'desc' });
+  const [tab, setTab] = useState<'journal' | 'materials'>('journal');
   const subject =
     selectedId === undefined && openTools
       ? data.subjects[0]
@@ -632,13 +597,11 @@ function SubjectBrowser({ openTools }: { openTools: boolean }) {
   if (!subject)
     return (
       <>
-        <PageHeading title={t('Мои предметы')} description={t('Оценки и учебные материалы.')} />
+        <PageHeading title={t('Журнал (ЖТУ)')} description={t('Оценки и учебные материалы.')} />
         {data.subjects.length ? (
           <div className="subject-grid">
             {data.subjects.map((item) => {
-              const score = average(
-                subjectGrades(data, user?.id, item.id).map((grade) => grade.grade),
-              );
+              const score = subjectAverage(data, user?.id, item.id);
               return (
                 <button
                   type="button"
@@ -676,22 +639,6 @@ function SubjectBrowser({ openTools }: { openTools: boolean }) {
         )}
       </>
     );
-  const grades =
-    tab === 'grades'
-      ? sortRows(
-          subjectGrades(data, user?.id, subject.id).map((row) => ({
-            ...row,
-            title: row.source === 'lesson' ? t(row.title) : row.title,
-          })),
-          sort,
-          (row, key) => {
-            if (key === 'date') return Date.parse(row.date);
-            if (key === 'grade') return row.grade;
-            return key === 'comment' ? row.comment : row.title;
-          },
-          locale,
-        )
-      : [];
   const materials = data.materials.filter((item) => item.subjectId === subject.id);
   return (
     <>
@@ -704,7 +651,6 @@ function SubjectBrowser({ openTools }: { openTools: boolean }) {
         {(
           [
             ['journal', t('Журнал')],
-            ['grades', t('Список оценок')],
             ['materials', t('Материалы')],
           ] as const
         ).map(([value, label]) => (
@@ -722,58 +668,6 @@ function SubjectBrowser({ openTools }: { openTools: boolean }) {
       {tab === 'journal' && (
         <StudentJournal key={subject.id} subjectId={subject.id} openTools={openTools} />
       )}
-      {tab === 'grades' &&
-        (grades.length ? (
-          <div className="card table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <SortHeading
-                    label={t('Дата')}
-                    column="date"
-                    sort={sort}
-                    onSort={(key) => setSort(nextSort(sort, key))}
-                  />
-                  <SortHeading
-                    label={t('Работа / занятие')}
-                    column="title"
-                    sort={sort}
-                    onSort={(key) => setSort(nextSort(sort, key))}
-                  />
-                  <SortHeading
-                    label={t('Оценка')}
-                    column="grade"
-                    sort={sort}
-                    onSort={(key) => setSort(nextSort(sort, key))}
-                  />
-                  <SortHeading
-                    label={t('Комментарий')}
-                    column="comment"
-                    sort={sort}
-                    onSort={(key) => setSort(nextSort(sort, key))}
-                  />
-                </tr>
-              </thead>
-              <tbody>
-                {grades.map((grade) => (
-                  <tr key={grade.id}>
-                    <td>{formatDate(grade.date, locale)}</td>
-                    <td>{grade.title}</td>
-                    <td>
-                      <span className="grade">{t(grade.label)}</span>
-                    </td>
-                    <td className="preserve-lines">{grade.comment || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <EmptyState
-            title={t('Оценок за занятия и задания пока нет')}
-            description={t('Они появятся после проверки преподавателем.')}
-          />
-        ))}
       {tab === 'materials' &&
         (materials.length ? (
           <div className="stack">
@@ -809,7 +703,7 @@ export function ProfilePage() {
   return (
     <>
       <PageHeading title={t('Мой профиль')} />
-      {user && <ProfileForm key={`${user.id}-${user.version}`} user={user} />}
+      {user && <ProfileForm key={user.id} user={user} />}
     </>
   );
 }

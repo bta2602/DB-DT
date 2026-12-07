@@ -62,6 +62,8 @@ export type User = {
 export type Group = {
   id: Id;
   inDeanSchool?: boolean;
+  schoolId?: Id | null;
+  schoolName?: string | null;
   name: string;
   course: number;
   curatorId: Id | null;

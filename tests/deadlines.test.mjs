@@ -21,9 +21,9 @@ const typescriptImports = registerHooks({
     }
   },
 });
-let deadlineFlag, matchesDeadline;
+let deadlineFlag, matchesDeadline, submittedLate;
 try {
-  ({ deadlineFlag, matchesDeadline } = await import('../lib/studyhub/deadlines.ts'));
+  ({ deadlineFlag, matchesDeadline, submittedLate } = await import('../lib/studyhub/deadlines.ts'));
 } finally {
   typescriptImports.deregister();
 }
@@ -31,6 +31,12 @@ try {
 const now = Date.parse('2026-11-04T10:00:00Z');
 const day = 24 * 60 * 60 * 1000;
 const at = (offset) => new Date(now + offset).toISOString();
+
+test('a submission is late only after the deadline instant, regardless of its UTC offset', () => {
+  const due = '2026-12-05T18:00:00+05:00';
+  assert.equal(submittedLate('2026-12-05T13:00:00Z', due), false);
+  assert.equal(submittedLate('2026-12-05T13:00:00.001Z', due), true);
+});
 
 test('missing and returned work warn at the overdue and 24-hour boundaries', () => {
   for (const status of ['missing', 'revision']) {

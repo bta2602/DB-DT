@@ -15,6 +15,7 @@ import {
   periodMarksSchema,
 } from '../database/schema.mjs';
 import { postgresSchema } from '../database/connection.mjs';
+import { issuedHistoryUpgrade, migrateSqliteIssuedHistory } from '../database/issued-records.mjs';
 import {
   migrateSqliteDeanRole,
   postgresDeanRoleUpgrade,
@@ -123,6 +124,10 @@ function recordingTarget(
             .all()
             .some((column) => column.name === 'exam_score')
         )
+          sqlite.exec(sql.replace(' IF NOT EXISTS', ''));
+      } else if (sql === issuedHistoryUpgrade) {
+        const columns = sqlite.prepare('PRAGMA table_info(school_issued_records)').all();
+        if (!columns.some((column) => column.name === 'issued_at'))
           sqlite.exec(sql.replace(' IF NOT EXISTS', ''));
       } else if (sql.includes('REVOKE ALL PRIVILEGES')) {
         events.push('restrict-supabase');
@@ -235,6 +240,40 @@ test('Importer copies academic rows before installing their rules, and repeats w
     target.sqlite.prepare("SELECT kind FROM school_lessons WHERE id='historic'").get().kind,
     'Практика',
   );
+});
+
+test('legacy issued documents keep their original day and URL across import and SQLite upgrade', async (t) => {
+  const filename = await sourceFixture(t);
+  const source = new DatabaseSync(filename);
+  try {
+    source.exec(`CREATE TABLE school_issued_records (
+      token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES auth_users(id), digest TEXT NOT NULL,
+      origin TEXT NOT NULL, document TEXT NOT NULL, UNIQUE(user_id,digest))`);
+    const insert = source.prepare('INSERT INTO school_issued_records VALUES (?,?,?,?,?)');
+    const dates = { en: 'December 6, 2026', kk: '2026 ж. 6 желтоқсан', ru: '6 декабря 2026 г.' };
+    const origin = 'https://example.test';
+    for (const [language, date] of Object.entries(dates)) {
+      const document = JSON.stringify({ language, record: { date: 'StudyHub · ' + date } });
+      insert.run(language, 'student', language, origin, document);
+    }
+    const snapshot = await readSqliteSnapshot(filename);
+    const target = recordingTarget(t);
+    await importSqliteSnapshot(target.adapter, snapshot);
+    migrateSqliteIssuedHistory(source);
+    migrateSqliteIssuedHistory(source);
+    const sql = 'SELECT token,origin,issued_at FROM school_issued_records ORDER BY token';
+    assert.deepEqual(source.prepare(sql).all(), target.sqlite.prepare(sql).all());
+    assert.deepEqual(
+      source.prepare(sql).all().map((row) => [row.token, row.origin, row.issued_at]),
+      Object.keys(dates).map((language) => [language, origin, '2026-12-06']),
+    );
+    target.sqlite.exec('DROP INDEX issued_records_owner_history');
+    target.sqlite.exec('ALTER TABLE school_issued_records DROP COLUMN issued_at');
+    assert.equal((await importSqliteSnapshot(target.adapter, snapshot)).imported, false);
+    assert.deepEqual(source.prepare(sql).all(), target.sqlite.prepare(sql).all());
+  } finally {
+    source.close();
+  }
 });
 
 test('new snapshots preserve stored subgroups and legacy snapshots build balanced groups on import', async (t) => {

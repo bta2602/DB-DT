@@ -19,7 +19,7 @@ const subscribeReady = () => () => {};
 const browserReady = () => true;
 const serverReady = () => false;
 const destinations: Record<string, string> = {
-  '/documents': 'Справки и транскрипт',
+  '/documents': 'Справки',
   '/subjects': 'Журнал (ЖТУ)',
   '/subjects?tools=grades': 'Калькулятор и прогноз',
   '/tasks': 'Задания',

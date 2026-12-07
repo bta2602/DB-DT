@@ -62,6 +62,10 @@ export const legalCopy: Record<Locale, LegalCopy> = {
         'Роль и группа определяют доступ к расписанию, работам, вложениям, посещаемости и оценкам. Студент видит свою успеваемость. Преподаватели, деканы и администраторы получают доступ в пределах своих полномочий. Дата рождения отображается владельцу в личном профиле.',
       ],
       [
+        'Справки с QR-кодом',
+        'Когда вы формируете справку, StudyHub сохраняет её текст в вашей истории выдачи и создаёт индивидуальную ссылку. Справку можно повторно скачать из истории. Любой, кому вы передадите PDF, ссылку или QR-код, сможет прочитать эту копию без входа. При удалении аккаунта его сохранённые справки удаляются, и ссылки перестают открываться.',
+      ],
+      [
         'Где хранятся данные',
         'Netlify обслуживает сайт и обрабатывает технические данные веб-запросов. Аккаунты, учебные записи и загруженные файлы экспериментальной копии хранятся в Neon в регионе Франкфурт, Германия. Обработка за пределами Казахстана входит в устройство этой копии.',
       ],
@@ -155,6 +159,10 @@ export const legalCopy: Record<Locale, LegalCopy> = {
         'Рөл мен топ сабақ кестесіне, жұмыстарға, тіркемелерге, қатысу мен бағаларға қолжетімділікті анықтайды. Студент өзінің үлгерімін көреді. Оқытушылар, декандар мен әкімшілерге өз өкілеттігіне сай қолжетімділік беріледі. Туған күн жеке профильде оның иесіне көрсетіледі.',
       ],
       [
+        'QR-коды бар анықтамалар',
+        'Анықтаманы дайындаған кезде StudyHub оның мәтінін сіздің берілген құжаттар тарихыңызда сақтап, жеке сілтеме жасайды. Анықтаманы тарихтан қайта жүктеуге болады. Сіз PDF файлын, сілтемені немесе QR-кодты берген кез келген адам көшірмені жүйеге кірмей оқи алады. Аккаунт жойылғанда, оған тиесілі анықтамалардың көшірмелері де жойылады және сілтемелер ашылмайды.',
+      ],
+      [
         'Деректер қайда сақталады',
         'Сайт Netlify платформасында жұмыс істейді. Ол веб-сұраулардың техникалық деректерін өңдейді. Тәжірибелік нұсқаның аккаунттары, оқу жазбалары және жүктелген файлдары Германияның Франкфурт өңіріндегі Neon базасында сақталады. Деректер Қазақстаннан тыс жерде өңделеді.',
       ],
@@ -246,6 +254,10 @@ export const legalCopy: Record<Locale, LegalCopy> = {
       [
         'Who can see academic records',
         'Your role and group determine access to timetables, coursework, attachments, attendance and marks. Students see their own results. Teachers, deans and administrators have access within their assigned responsibilities. Your birth date is shown to you in your personal profile.',
+      ],
+      [
+        'Documents with QR codes',
+        'When you generate a document, StudyHub saves its text in your issue history and creates an individual link. You can download the same document again from your history. Anyone you share the PDF, link or QR code with can read that copy without signing in. Deleting the account removes its saved documents and disables their links.',
       ],
       [
         'Where records are held',

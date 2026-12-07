@@ -40,12 +40,13 @@ const topics: Topic[] = [
   {
     roles: ['student'],
     path: '/documents',
-    words: 'справ документ транскрип pdf анықт құжат transcript certificate document',
+    words:
+      'справ документ транскрип ведомост общежити мобильност pdf анықт құжат жатақхана ұтқырлық transcript certificate document dormitory mobility',
     title: ['Как получить справку?', 'Анықтаманы қалай аламын?', 'How do I get a certificate?'],
     answer: [
-      'Откройте «Справки и транскрипт». Выберите вид документа и, если нужен, семестр. Нажмите «Печать / PDF» и выберите сохранение в PDF.',
-      '«Анықтамалар мен транскрипт» бөліміне кіріп, құжат түрін және қажет болса семестрді таңдаңыз. «Басып шығару / PDF» арқылы PDF ретінде сақтаңыз.',
-      'Open Certificates and transcript. Choose a document and, where applicable, the semester. Select Print / PDF and save it as a PDF.',
+      'В разделе «Справки» выберите вид документа, язык и, если нужно, семестр. Нажмите «Сформировать справку», чтобы увидеть QR-код, скачать PDF или распечатать документ. Чтобы скачать справку повторно, откройте вкладку «История выдачи». Там можно выбрать вид справки, язык и период выдачи.',
+      '«Анықтамалар» бөлімінде құжаттың түрін, тілін және қажет болса семестрді таңдаңыз. «Анықтаманы дайындау» батырмасын басқанда QR-коды бар құжат ашылады. Оны басып шығаруға немесе PDF ретінде жүктеуге болады. Анықтаманы қайта жүктеу үшін «Берілген құжаттар» бөлімінен оны түрі, тілі немесе берілген күні бойынша табыңыз.',
+      'In Certificates, select the document type, language and, if needed, semester. Select Generate document to see the QR code, download the PDF or print. To download a certificate again, open Issue history and filter by type, language or date of issue.',
     ],
   },
   {
@@ -99,9 +100,9 @@ const topics: Topic[] = [
       'How do I attach a file to an assignment?',
     ],
     answer: [
-      'В «Мои задания» нажмите «Создать задание». Выберите группу, предмет, практику или СРСП и дату занятия. Заполните условия и срок, прикрепите файл и опубликуйте.',
-      '«Менің тапсырмаларым» бөлімінде тапсырма жасаңыз. Топты, пәнді, практиканы немесе СОӨЖ-ді және күнді таңдаңыз. Шартын, мерзімін енгізіп, файлды тіркеп жариялаңыз.',
-      'Open My assignments and create an assignment. Choose the group, subject, practice or independent study, and a class date. Enter the instructions and deadline, attach your file, then publish.',
+      'В «Мои задания» нажмите «Создать задание». Выберите группу, предмет, практику или СРСП и дату занятия. Укажите название, условия и срок, прикрепите файл и опубликуйте.',
+      '«Менің тапсырмаларым» бөлімінде тапсырма жасаңыз. Топты, пәнді, практиканы немесе СОӨЖ-ді және күнді таңдаңыз. Атауын, шартын және мерзімін енгізіп, файлды тіркеп жариялаңыз.',
+      'Open My assignments and create an assignment. Choose the group, subject, practice or independent study, and a class date. Enter the title, instructions and deadline, attach your file, then publish.',
     ],
   },
   {
@@ -146,15 +147,16 @@ const topics: Topic[] = [
       'How do I find the class building?',
     ],
     answer: [
-      'В расписании выберите день или неделю и откройте занятие. Рядом с адресом корпуса нажмите «Открыть в 2ГИС» и подтвердите переход. У СРСП нет аудитории и времени.',
-      'Кестеде күнді немесе аптаны таңдап, сабақты ашыңыз. Мекенжай жанындағы «2GIS-те ашу» түймесін басып, өтуді растаңыз. СОӨЖ үшін аудитория мен уақыт көрсетілмейді.',
-      'Open the day or week in Schedule and select a class. Choose Open in 2GIS next to the building address and confirm. Independent study has no room or time slot.',
+      'В расписании выберите день или неделю и откройте занятие. Если в списке больше двух пар, нажмите «Ещё занятий». Рядом с адресом корпуса нажмите «Открыть в 2ГИС» и подтвердите переход. СРСП можно найти в журнале.',
+      'Кестеден күнді немесе аптаны таңдап, сабақты ашыңыз. Тізімде екіден көп сабақ болса, «Басқа сабақтар» түймесін басыңыз. Мекенжай жанындағы «2GIS-те ашу» түймесін басып, өтуді растаңыз. ОСӨЖ журналда көрсетіледі.',
+      'Open the day or week in Schedule and select a class. When a day lists more than two classes, choose More classes. Choose Open in 2GIS next to the building address and confirm. Guided independent study is listed in the gradebook.',
     ],
   },
   {
     roles: everyone,
     path: '/profile',
-    words: 'профил язык выход имя фамил отчеств рожден исправлен тем тіл профиль шығу туған profile name birth correction language logout theme',
+    words:
+      'профил язык выход имя фамил отчеств рожден исправлен тем тіл профиль шығу туған profile name birth correction language logout theme',
     title: [
       'Как изменить профиль или язык?',
       'Профильді немесе тілді қалай өзгертемін?',

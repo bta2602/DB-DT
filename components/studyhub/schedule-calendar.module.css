@@ -50,41 +50,10 @@
 .date:is(:hover, :focus-visible) {
   background: var(--campus-hover);
 }
-.untimedLabel,
-.untimedDay {
-  border-bottom: 1px solid var(--calendar-rule);
-}
-.untimedLabel {
-  align-content: center;
-  text-align: center;
-  font-size: 10px;
-  color: var(--campus-muted);
-}
-.untimedDay {
-  min-width: 0;
-  padding: 4px 2px;
-}
-.untimedDay button {
-  display: grid;
-  text-align: start;
-  width: 100%;
-  padding: 3px 6px;
-  border-radius: 6px;
-  color: var(--campus-accent);
-  background: var(--campus-hover);
-}
-.untimedDay strong,
-.untimedDay span,
 .event span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.untimedDay strong {
-  font-size: 11px;
-}
-.untimedDay span {
-  font-size: 10px;
 }
 .hours,
 .day {
@@ -158,8 +127,7 @@
 .event span {
   font-size: 10px;
 }
-.event:is(:focus-visible, :hover),
-.untimedDay button:hover {
+.event:is(:focus-visible, :hover) {
   outline: 2px solid var(--campus-accent);
   outline-offset: -2px;
   z-index: 1;
@@ -230,8 +198,7 @@
   .event strong {
     font-size: 10px;
   }
-  .event span,
-  .untimedDay span {
+  .event span {
     font-size: 9px;
   }
 }

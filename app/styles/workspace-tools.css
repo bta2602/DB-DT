@@ -38,6 +38,15 @@
   width: 13px;
   height: 13px;
 }
+.language-trigger .language-short { display: none; }
+@media (max-width: 23rem) {
+  .hub-main .topbar .language-trigger .language-full { display: none; }
+  .hub-main .topbar .language-trigger .language-short { display: inline; }
+  .hub-main .topbar .preference-controls .language-picker button.language-trigger {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+}
 .hub-main .topbar:has(.language-options),
 .campus-auth .hallmark-auth-header:has(.language-options) {
   z-index: 12;
@@ -50,11 +59,11 @@
   gap: 2px;
   min-width: 154px;
   padding: 5px;
-  border-radius: 17px;
-  border: 1px solid var(--campus-edge);
+  border-radius: var(--menu-radius);
+  border: 1px solid var(--campus-rule);
   background: var(--campus-paper);
   backdrop-filter: blur(22px);
-  box-shadow: var(--campus-shadow);
+  box-shadow: var(--menu-shadow);
 }
 .preference-controls .language-picker .language-options button {
   display: flex;
@@ -66,7 +75,7 @@
   height: auto;
   min-width: 0;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--menu-item-radius);
   padding: 8px 11px;
   box-shadow: none;
   background: transparent;
@@ -272,54 +281,137 @@ dialog.studyhub-dialog.profile-sheet {
   font-size: 12px;
   font-weight: 550;
 }
+@font-face {
+  font-family: 'Record Serif';
+  src: url('/fonts/pt-serif/PT_Serif-Web-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Record Serif';
+  src: url('/fonts/pt-serif/PT_Serif-Web-Bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
 .record-paper {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   width: 100%;
-  max-width: 850px;
+  max-width: 794px;
+  min-height: min(1100px, 105vw);
   margin: 0 auto;
-  padding: clamp(22px, 5vw, 64px);
-  background: var(--campus-paper);
-  border: 1px solid var(--campus-edge);
-  border-radius: 22px;
+  padding: clamp(22px, 6vw, 76px);
+  color: #21242a;
+  background: #fff;
+  border: 1px solid #d9dce3;
+  border-radius: 4px;
   box-shadow: var(--campus-shadow);
+  font:
+    400 1rem/1.55 'Record Serif',
+    Georgia,
+    serif;
+  overflow-wrap: anywhere;
 }
 .record-paper header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: space-between;
-  color: var(--campus-muted);
-  border-bottom: 1px solid var(--campus-rule);
-  padding-bottom: 16px;
-  font-size: 13px;
+  display: grid;
+  gap: 1px;
+  align-self: flex-start;
+  max-width: 32ch;
+}
+.record-paper header span,
+.record-paper time,
+.record-paper .record-note,
+.record-paper footer {
+  color: #515660;
+  font-size: 0.83rem;
+}
+.record-paper time {
+  margin-top: 5px;
 }
 .record-paper h2 {
-  font-size: clamp(25px, 3vw, 38px);
-  margin: 24px 0 12px;
-  line-height: 1.15;
+  margin: clamp(28px, 6vw, 62px) auto 24px;
+  color: inherit;
+  text-align: center;
+  font:
+    700 clamp(1.28rem, 2.3vw, 1.65rem)/1.2 'Record Serif',
+    Georgia,
+    serif;
+  letter-spacing: 0;
+}
+.record-paper p {
+  margin: 0 0 14px;
 }
 .record-paper dl {
-  display: grid;
-  grid-template-columns: minmax(100px, 0.75fr) 1.5fr;
-  gap: 10px;
-  margin: 24px 0;
+  margin: 0 0 20px;
 }
-.record-paper dt,
-.record-note,
-.record-paper footer {
-  color: var(--campus-muted);
+.record-paper dl div {
+  display: grid;
+  grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+  gap: 8px 16px;
+  padding-block: 3px;
+}
+.record-paper dt {
+  color: #515660;
 }
 .record-paper dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: 700;
 }
-.record-note,
-.record-paper footer {
-  font-size: 12px;
+.record-paper h3 {
+  margin: 4px 0 12px;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.record-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  font: inherit;
+  font-size: 0.86rem;
+}
+.record-paper th,
+.record-paper td {
+  padding: 7px 6px;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid #d4d6db;
+}
+.record-paper thead th {
+  background: #eff0f3;
+  border-top: 1px solid #d4d6db;
+}
+.record-paper tbody th {
+  font-weight: 400;
+}
+.record-paper .record-note {
+  margin-top: 14px;
 }
 .record-paper footer {
-  margin-top: 32px;
-  border-top: 1px solid var(--campus-rule);
-  padding-top: 14px;
+  margin-top: auto;
+  padding-top: 42px;
+}
+@media screen and (max-width: 550px) {
+  .record-paper {
+    padding: 22px 16px;
+    font-size: 0.93rem;
+  }
+  .record-paper .report-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .record-paper table:has(th:nth-child(4)) {
+    min-width: 28rem;
+  }
+}
+.document-controls .button {
+  justify-self: start;
+}
+.document-source {
+  justify-self: center;
+  text-align: center;
 }
 @media (max-width: 560px) {
   .report-metrics {
@@ -351,6 +443,8 @@ dialog.studyhub-dialog.profile-sheet {
       .toast,
       .skip,
       .document-controls,
+      .document-source,
+      [aria-labelledby='cookie-notice-heading'],
       .page-heading,
       nextjs-portal
     ) {
@@ -367,10 +461,13 @@ dialog.studyhub-dialog.profile-sheet {
   .record-paper,
   .record-paper * {
     color: black !important;
-    background: white !important;
     box-shadow: none !important;
   }
+  .record-paper * {
+    background: transparent !important;
+  }
   .record-paper {
+    background: white !important;
     max-width: none;
     border: 0;
     padding: 0.3in;
@@ -381,4 +478,43 @@ dialog.studyhub-dialog.profile-sheet {
   .record-paper tr {
     break-inside: avoid;
   }
+}
+@media (max-width: 30rem) {
+  .tabs.submission-status-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    inline-size: 100%;
+  }
+  .tabs.submission-status-tabs button {
+    min-block-size: var(--touch-target);
+    padding: var(--space-2);
+    font-size: var(--text-xs);
+  }
+  .submission-status-tabs > :first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+.verified-record {
+  padding: clamp(0.65rem, 3vw, 2.5rem);
+  min-height: 100svh;
+}
+.document-sharing-hint {
+  margin: 0.65rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.document-options {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.document-sections {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+}
+@media print {
+  .document-sections { display: none !important; }
+  .verified-record { padding: 0; }
 }

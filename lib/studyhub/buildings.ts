@@ -11,6 +11,10 @@ export function roomBuildings(rooms: Room[]) {
 
 export const calendarCopy = {
   ru: {
+    period: 'Период расписания',
+    grid: 'Сетка',
+    list: 'Список',
+    moreLessons: 'Показать ещё',
     building: 'Корпус',
     allBuildings: 'Все корпуса',
     pickBuilding: 'Выберите корпус',
@@ -22,6 +26,10 @@ export const calendarCopy = {
     groupCount: 'Ещё занятий',
   },
   kk: {
+    period: 'Кесте кезеңі',
+    grid: 'Тор',
+    list: 'Тізім',
+    moreLessons: 'Тағы көрсету',
     building: 'Корпус',
     allBuildings: 'Барлық корпустар',
     pickBuilding: 'Корпусты таңдаңыз',
@@ -33,6 +41,10 @@ export const calendarCopy = {
     groupCount: 'Басқа сабақтар',
   },
   en: {
+    period: 'Schedule period',
+    grid: 'Grid',
+    list: 'List',
+    moreLessons: 'Show more',
     building: 'Building',
     allBuildings: 'All buildings',
     pickBuilding: 'Select a building',

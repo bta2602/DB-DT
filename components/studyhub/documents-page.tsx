@@ -1,274 +1,232 @@
 'use client';
 
 import { useState } from 'react';
-import { dateKey } from '@/lib/studyhub/client-utils';
-import { lessonPeriod } from '@/lib/studyhub/lesson-rules.mjs';
-import { studyProgramPrefixes } from '@/lib/studyhub/study-programs.mjs';
+import { type Locale } from '@/lib/studyhub/i18n';
+import type { Group, User } from '@/lib/studyhub/api-contract';
+import {
+  hasTerm,
+  recordTypes,
+  studentRecord,
+  termName,
+  type RecordType,
+} from '@/lib/studyhub/student-record';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
-import { EmptyState, Icon, PageHeading } from './shared';
+import { ReportSelect } from './report-select';
+import { RecordPaper } from './record-paper';
+import { RecordHistory } from './record-history';
+import type { IssuedRecord } from '@/lib/studyhub/issued-records';
+import { Icon, PageHeading } from './shared';
+import styles from './statistics.module.css';
 
-const recordTypes = {
-  enrollment: 'Справка об обучении',
-  transcript: 'Транскрипт',
-  language: 'Справка о языке обучения',
-  workload: 'Выписка об учебной нагрузке',
-  attendance: 'Выписка о посещаемости',
-} as const;
+const languages = { ru: 'Русский', kk: 'Қазақша', en: 'English' } as const;
+const guide = 'https://old.aiu.kz/files/student-guide.pdf';
 
 export function DocumentsPage() {
-  const { data, now, user } = useStudyHub();
+  const { data, user } = useStudyHub();
   const { t, locale } = useI18n();
-  const [type, setType] = useState<keyof typeof recordTypes>('enrollment');
-  const [selected, setSelected] = useState('');
-  const group = data.groups.find((item) => item.id === user?.groupId);
-  if (!user || !group)
-    return (
-      <EmptyState
-        title={t('Справки и транскрипт')}
-        description={t('Документы появятся после зачисления в группу.')}
-      />
-    );
-  const today = dateKey(new Date(now));
-  const current = lessonPeriod(today);
-  const plans = data.groupSubjects.filter((p) => p.groupId === group.id);
-  const lessons = data.lessons.filter((l) => l.groupId === group.id && l.date);
-  const marks = data.periodMarks.filter((p) => p.studentId === user.id && p.groupId === group.id);
-  const asKey = (p: { academicYear: number; semester: number }) =>
-    p.academicYear + '-' + p.semester;
-  const periods = [
-    ...new Set([
-      asKey(current),
-      ...plans.map(asKey),
-      ...marks.map(asKey),
-      ...lessons.map((l) => asKey(lessonPeriod(l.date))),
-    ]),
-  ]
-    .sort()
-    .reverse();
-  const active = periods.includes(selected) ? selected : periods[0];
-  const offered = new Set(plans.filter((p) => asKey(p) === active).map((p) => p.subjectId));
-  const lessonSubject = new Map(
-    lessons.filter((l) => asKey(lessonPeriod(l.date)) === active).map((l) => [l.id, l.subjectId]),
-  );
-  for (const id of lessonSubject.values()) offered.add(id);
-  const official = marks.filter((p) => asKey(p) === active);
-  for (const p of official) offered.add(p.subjectId);
-  const scores = new Map<string, number[]>();
-  for (const item of data.grades) {
-    const subject = lessonSubject.get(item.lessonId);
-    if (!subject || item.studentId !== user.id || item.status !== 'graded' || item.grade === null)
-      continue;
-    const list = scores.get(subject) || [];
-    list.push(item.grade);
-    scores.set(subject, list);
-  }
-  const subjects = data.subjects
-    .filter((s) => offered.has(s.id))
-    .sort((a, b) => a.name.localeCompare(b.name, locale));
-  const display = (v: number | null | undefined) =>
-    v == null ? '—' : v.toLocaleString(locale, { maximumFractionDigits: 2 });
-  const periodName = (key: string) => {
-    const [year, semester] = key.split('-');
-    return year + '–' + (Number(year) + 1) + ' · ' + t('Семестр') + ' ' + semester;
-  };
-  const label = type === 'transcript' ? 'Академический транскрипт' : recordTypes[type];
-  const termLessons = lessons.filter(
-    (l) => !l.archivedAt && l.status !== 'cancelled' && asKey(lessonPeriod(l.date)) === active,
-  );
-  const attendance = new Map(
-    data.attendance.filter((a) => a.studentId === user.id).map((a) => [a.lessonId, a.status]),
-  );
-  const lang = group.language ? t(group.language === 'kk' ? 'Казахский' : 'Русский') : '—';
+  const [section, setSection] = useState<'new' | 'history'>('new');
+  const [revision, setRevision] = useState(0);
+  if (!user || user.role !== 'student') return null;
+  const group = data.groups.find((g) => g.id === user.groupId);
   return (
     <div className="campus-reports documents-workspace">
-      <PageHeading title={t('Справки и транскрипт')} />
-      <div className="report-controls document-controls">
-        <div className="report-tabs" role="group" aria-label={t('Вид документа')}>
-          {(Object.keys(recordTypes) as (keyof typeof recordTypes)[]).map((key) => (
-            <button
-              type="button"
-              key={key}
-              aria-pressed={type === key}
-              onClick={() => setType(key)}
-            >
-              {t(recordTypes[key])}
-            </button>
-          ))}
-        </div>
-        {['transcript', 'attendance', 'workload'].includes(type) && (
-          <select
-            aria-label={t('Семестр')}
-            value={active}
-            onChange={(e) => setSelected(e.target.value)}
+      <PageHeading title={t('Справки')} />
+      {group && (
+        <div role="group" aria-label={t('Справки')} className="tabs document-sections">
+          <button
+            type="button"
+            className={section === 'new' ? 'active' : ''}
+            aria-pressed={section === 'new'}
+            onClick={() => setSection('new')}
           >
-            {periods.map((k) => (
-              <option key={k} value={k}>
-                {periodName(k)}
+            {t('Новая справка')}
+          </button>
+          <button
+            type="button"
+            className={section === 'history' ? 'active' : ''}
+            aria-pressed={section === 'history'}
+            onClick={() => setSection('history')}
+          >
+            {t('История выдачи')}
+          </button>
+        </div>
+      )}
+      {group && (
+        <NewRecord
+          key={user.id}
+          user={user}
+          group={group}
+          locale={locale}
+          visible={section === 'new'}
+          onIssue={() => setRevision((n) => n + 1)}
+        />
+      )}
+      {(!group || section === 'history') && (
+        <>
+          {!group && (
+            <p className="muted">{t('Новые справки будут доступны после назначения группы.')}</p>
+          )}
+          <RecordHistory key={user.id} revision={revision} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function NewRecord({
+  user,
+  group,
+  locale,
+  visible,
+  onIssue,
+}: {
+  user: User;
+  group: Group;
+  locale: Locale;
+  visible: boolean;
+  onIssue: () => void;
+}) {
+  const { data, now, request } = useStudyHub();
+  const { t } = useI18n();
+  const [type, setType] = useState<RecordType>('enrollment');
+  const [term, setTerm] = useState('');
+  const [chosenLanguage, setLanguage] = useState<Locale | null>(null);
+  const [busy, setBusy] = useState<'issue' | 'pdf' | null>(null);
+  const [failure, setFailure] = useState('');
+  const [issued, setIssued] = useState<{ key: string; document: IssuedRecord } | null>(null);
+  const language = chosenLanguage ?? locale;
+  const { record, periods, active } = studentRecord(data, user, group, now, type, term, language);
+  const selection = JSON.stringify([user.id, type, language, active, record]);
+  const preview = issued?.key === selection ? issued.document : null;
+  const source =
+    type === 'dormitory'
+      ? {
+          href: 'https://old.aiu.kz/ru/social-edu/dormitory',
+          label: 'Документы для заселения в AIU-Dorms',
+        }
+      : type === 'mobility' || type === 'exams'
+        ? {
+            href: 'https://aiu.kz/students/documents/academic-policy?lang=' + locale,
+            label: 'Академическая политика AIU',
+          }
+        : ['placement', 'curriculum', 'scholarship'].includes(type)
+          ? { href: guide, label: 'Путеводитель студента AIU' }
+          : null;
+
+  async function issue() {
+    if (busy) return;
+    setBusy('issue');
+    setFailure('');
+    try {
+      const document = await request<IssuedRecord>('/api/documents/issue', {
+        method: 'POST',
+        body: { type, language, ...(hasTerm(type) ? { term: active } : {}) },
+      });
+      setIssued({ key: selection, document });
+      onIssue();
+    } catch {
+      setFailure('Не удалось сформировать справку. Попробуйте ещё раз.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function download() {
+    if (busy || !preview) return;
+    setBusy('pdf');
+    setFailure('');
+    try {
+      const { downloadStudentRecord } = await import('@/lib/studyhub/download-student-record');
+      await downloadStudentRecord(
+        preview.record,
+        preview.type,
+        preview.language,
+        preview.verificationUrl,
+      );
+    } catch {
+      setFailure('Не удалось скачать PDF. Попробуйте ещё раз.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!visible) return null;
+  return (
+    <>
+      <div className={'document-controls ' + styles.filterPanel}>
+        <fieldset
+          className={`${styles.controls} document-options`}
+          disabled={!!busy}
+          aria-label={t('Новая справка')}
+        >
+          <ReportSelect
+            label={t('Вид документа')}
+            icon="file"
+            value={type}
+            onChange={(key) => setType(key as RecordType)}
+          >
+            {Object.entries(recordTypes).map(([key, label]) => (
+              <option key={key} value={key}>
+                {t(label)}
               </option>
             ))}
-          </select>
-        )}
-        <button type="button" className="button" onClick={() => window.print()}>
-          <Icon name="download" className="sm" />
-          {t('Печать / PDF')}
-        </button>
+          </ReportSelect>
+          {hasTerm(type) && (
+            <ReportSelect label={t('Семестр')} icon="calendar" value={active} onChange={setTerm}>
+              {periods.map((key) => (
+                <option key={key} value={key}>
+                  {termName(key, locale)}
+                </option>
+              ))}
+            </ReportSelect>
+          )}
+          <ReportSelect
+            label={t('Язык документа')}
+            icon="language"
+            value={language}
+            onChange={(value) => setLanguage(value as Locale)}
+          >
+            {Object.entries(languages).map(([code, label]) => (
+              <option key={code} value={code} lang={code}>
+                {label}
+              </option>
+            ))}
+          </ReportSelect>
+          {preview ? (
+            <>
+              <button type="button" className="button primary" onClick={download}>
+                <Icon name="download" className="sm" />
+                {t(busy === 'pdf' ? 'Подготовка PDF…' : 'Скачать PDF')}
+              </button>
+              <button type="button" className="button" onClick={() => window.print()}>
+                {t('Распечатать')}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="button primary" onClick={issue}>
+              {t(busy === 'issue' ? 'Формируем справку…' : 'Сформировать справку')}
+            </button>
+          )}
+        </fieldset>
+        <p className="document-sharing-hint">
+          {t(
+            'Сформированная справка сохраняется в истории. Любой, кому вы передадите QR-код, сможет её открыть.',
+          )}
+        </p>
+        {failure && <p role="alert">{t(failure)}</p>}
       </div>
-      <article className="record-paper">
-        <header>
-          <span>Astana International University</span>
-          <time dateTime={today}>
-            {new Intl.DateTimeFormat(locale, {
-              dateStyle: 'long',
-              timeZone: 'Asia/Qyzylorda',
-            }).format(now)}
-          </time>
-        </header>
-        <h2>{t(label)}</h2>
-        {type === 'enrollment' && (
-          <p>{t('Подтверждается обучение студента в указанной группе.')}</p>
-        )}
-        <dl>
-          <dt>{t('Студент')}</dt>
-          <dd>{user.name}</dd>
-          <dt>{t('Группа')}</dt>
-          <dd>{group.name}</dd>
-          <dt>{t('Курс')}</dt>
-          <dd>{group.course}</dd>
-          {group.program && (
-            <>
-              <dt>{t('Код специальности')}</dt>
-              <dd>{studyProgramPrefixes[group.program]}</dd>
-            </>
-          )}
-          {group.intakeYear && (
-            <>
-              <dt>{t('Год поступления')}</dt>
-              <dd>{group.intakeYear}</dd>
-            </>
-          )}
-          {group.language && (
-            <>
-              <dt>{t('Язык обучения')}</dt>
-              <dd>{t(group.language === 'kk' ? 'Казахский' : 'Русский')}</dd>
-            </>
-          )}
-        </dl>
-        {type === 'transcript' && (
-          <>
-            <h3>{periodName(active)}</h3>
-            <div className="report-table-scroll">
-              <table className="report-table">
-                <thead>
-                  <tr>
-                    {['Предмет', 'Текущий средний', 'Экзамен', 'Итоговая оценка'].map((k) => (
-                      <th scope="col" key={k}>
-                        {t(k)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {subjects.map((s) => {
-                    const period = official.find((p) => p.subjectId === s.id),
-                      vals = scores.get(s.id) || [];
-                    return (
-                      <tr key={s.id}>
-                        <th scope="row">{s.name}</th>
-                        <td>
-                          {display(
-                            vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
-                          )}
-                        </td>
-                        <td>{display(period?.examScore)}</td>
-                        <td>{display(period?.finalGrade)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {!subjects.length && <p>{t('Нет данных')}</p>}
-            <p className="record-note">
-              {t('Шкала 0–100. Прочерк означает, что результат ещё не выставлен.')}
-            </p>
-          </>
-        )}
-        {type === 'language' && (
-          <p>
-            {group.language
-              ? t('Язык преподавания для группы {group} — {language}.', {
-                  group: group.name,
-                  language: lang,
-                })
-              : t('Язык обучения группы ещё не указан.')}
-          </p>
-        )}
-        {(type === 'attendance' || type === 'workload') && (
-          <>
-            <h3>{periodName(active)}</h3>
-            {subjects.length ? (
-              <div className="report-table-scroll">
-                <table className="report-table">
-                  <thead>
-                    <tr>
-                      {(type === 'workload'
-                        ? ['Предмет', 'Лекции', 'Практики', 'СРСП']
-                        : [
-                            'Предмет',
-                            'Присутствие',
-                            'Опоздание',
-                            'Отсутствие',
-                            'Уважительная причина',
-                            'Без отметки',
-                          ]
-                      ).map((key) => (
-                        <th key={key} scope="col">
-                          {t(key)}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {subjects.map((subject) => {
-                      const classes = termLessons.filter((l) => l.subjectId === subject.id);
-                      const recorded = classes
-                        .filter((l) => l.kind !== 'srsp' && l.endsAt && Date.parse(l.endsAt) <= now)
-                        .map((l) => attendance.get(l.id));
-                      const counts =
-                        type === 'workload'
-                          ? ['lecture', 'practice', 'srsp'].map(
-                              (k) => classes.filter((l) => l.kind === k).length,
-                            )
-                          : ['present', 'late', 'absent', 'excused', undefined].map(
-                              (k) => recorded.filter((status) => status === k).length,
-                            );
-                      return (
-                        <tr key={subject.id}>
-                          <th scope="row">{subject.name}</th>
-                          {counts.map((n, i) => (
-                            <td key={i}>{n}</td>
-                          ))}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p>{t('Нет данных')}</p>
-            )}
-            <p className="record-note">
-              {t(
-                type === 'workload'
-                  ? 'Указано количество занятий в расписании за выбранный семестр.'
-                  : 'Учтены завершённые аудиторные занятия. Пустая отметка не считается пропуском.',
-              )}
-            </p>
-          </>
-        )}
-        <footer>{t('Учебный образец из экспериментальной версии StudyHub.')}</footer>
-      </article>
-    </div>
+      {preview && <RecordPaper {...preview} />}
+      {source && (
+        <a
+          className="text-link document-source"
+          href={source.href}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t(source.label)}
+        </a>
+      )}
+    </>
   );
 }

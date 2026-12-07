@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { statisticsLabels } from '@/lib/studyhub/statistics-labels';
 import { formatDate } from '@/lib/studyhub/client-utils';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { EmptyState, Icon, PageHeading } from './shared';
+import { ReportSelect } from './report-select';
 import styles from './statistics.module.css';
 
 const measures = [
@@ -17,6 +18,7 @@ const measures = [
   'waiting',
   'revision',
   'punctual',
+  'missing',
   'marked',
   'points',
   'low',
@@ -59,33 +61,6 @@ function total(rows: Row[]) {
     groups: groups.size,
     teachers: teachers.size,
   };
-}
-
-function ReportSelect({
-  label,
-  icon,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  icon: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: ReactNode;
-}) {
-  return (
-    <label className={styles.field}>
-      <span className={styles.caption}>{label}</span>
-      <span className={styles.control}>
-        <Icon name={icon} className={styles.leading} />
-        <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
-          {children}
-        </select>
-        <Icon name="down" className={styles.chevron} />
-      </span>
-    </label>
-  );
 }
 
 export function StatisticsPage() {
@@ -328,6 +303,9 @@ export function StatisticsPage() {
                   </li>
                 ))}
               </ul>
+              <p className={styles.note}>
+                {copy.missing} · <b>{number(combined.missing)}</b>. {copy.missingHint}
+              </p>
               {!combined.received && <p className={styles.note}>{copy.noWork}</p>}
             </section>
             <section className={styles.panel}>
@@ -418,7 +396,9 @@ export function StatisticsPage() {
                         t('Задания'),
                         t('Сдано работ'),
                         copy.waiting,
+                        copy.revision,
                         copy.reviewed,
+                        copy.missing,
                         copy.attended,
                         t('Средний балл за работы'),
                       ].map((label) => (
@@ -438,7 +418,9 @@ export function StatisticsPage() {
                           row.tasks,
                           row.received,
                           row.waiting,
+                          row.revision,
                           row.reviewed,
+                          row.missing,
                         ].map((v, i) => (
                           <td key={i}>{number(v)}</td>
                         ))}

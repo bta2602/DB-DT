@@ -91,7 +91,6 @@ button.mark:active,
   background: var(--surface);
   scroll-padding-inline-start: var(--kind-width);
   scroll-padding-block-start: 3.75rem;
-  scrollbar-color: color-mix(in srgb, var(--muted) 65%, var(--surface)) var(--surface-alt);
   scrollbar-gutter: stable;
   isolation: isolate;
 }

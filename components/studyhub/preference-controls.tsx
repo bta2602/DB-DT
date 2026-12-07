@@ -106,7 +106,8 @@ export function PreferenceControls() {
           aria-label={t('Язык интерфейса') + ' · ' + languageNames[locale]}
           onClick={() => setOpen(!open)}
         >
-          <span lang={locale}>{languageNames[locale]}</span>
+          <span className="language-full" lang={locale}>{languageNames[locale]}</span>
+          <span className="language-short" aria-hidden="true">{locale.toUpperCase()}</span>
           <Icon name="down" className="sm" />
         </button>
         {open && (

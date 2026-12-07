@@ -97,6 +97,7 @@ try {
       '--test',
       '--test-reporter=spec',
       'tests/browser-storage.test.mjs',
+      'tests/password-recovery.test.mjs',
       'tests/teacher-filters.test.mjs',
       'tests/journal-columns.test.mjs',
       'tests/student-journal.test.mjs',
@@ -110,6 +111,7 @@ try {
       'tests/grade-permissions.test.mjs',
       'tests/profile-photo.test.mjs',
       'tests/profile-corrections.test.mjs',
+      'tests/notifications.test.mjs',
       'tests/experiment-birth-dates.test.mjs',
       'tests/registration-documents.test.mjs',
       'tests/schedule-drafts.test.mjs',
@@ -151,6 +153,7 @@ try {
   await run(['--test', '--test-reporter=spec', 'tests/api.test.mjs']);
   await run(['--test', '--test-reporter=spec', 'tests/academic-api.test.mjs']);
   await run(['--test', '--test-reporter=spec', 'tests/lesson-archive-api.test.mjs']);
+  await run(['--test', '--test-reporter=spec', 'tests/issued-records-api.test.mjs']);
 
   // Keep the cookie and expected records in memory, then restart the real process.
   const client = new TestClient(baseUrl);

@@ -740,7 +740,6 @@ th[aria-sort='descending'] .sort-heading {
   margin-block-end: 8px;
   margin-inline-end: 4px;
   padding: clamp(14px, 3vw, 24px);
-  scrollbar-color: var(--control-border) transparent;
   overflow-wrap: anywhere;
 }
 

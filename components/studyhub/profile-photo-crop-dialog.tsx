@@ -23,23 +23,14 @@ import {
 import { Modal } from './shared';
 import styles from './profile-photo-crop.module.css';
 
-export type { ProfilePhotoCrop } from './prepare-profile-photo';
-
 type Props = {
   file: File;
-  initialCrop?: ProfilePhotoCrop;
   onCancel: () => void;
-  onApply: (file: File, crop: ProfilePhotoCrop) => void;
+  onSave: (file: File) => Promise<void>;
   returnFocusRef?: RefObject<HTMLElement | null>;
 };
 
-export function ProfilePhotoCropDialog({
-  file,
-  initialCrop,
-  onCancel,
-  onApply,
-  returnFocusRef,
-}: Props) {
+export function ProfilePhotoCropDialog({ file, onCancel, onSave, returnFocusRef }: Props) {
   const { t } = useI18n();
   const [image, setImage] = useState<ImageBitmap | null>(null);
   const [error, setError] = useState('');
@@ -68,10 +59,11 @@ export function ProfilePhotoCropDialog({
   async function apply(crop: ProfilePhotoCrop) {
     if (!image || busy) return;
     setBusy(true);
+    setError('');
     try {
-      onApply(await prepareProfilePhoto(image, crop), crop);
-    } catch {
-      setError(photoReadError);
+      await onSave(await prepareProfilePhoto(image, crop));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : photoReadError);
     } finally {
       setBusy(false);
     }
@@ -85,20 +77,15 @@ export function ProfilePhotoCropDialog({
       closeDisabled={busy}
       className={styles.dialog}
     >
-      {error ? (
+      {image ? (
+        <CropEditor image={image} busy={busy} onCancel={onCancel} apply={apply} />
+      ) : (
+        !error && <p role="status">{t('Загрузка фото…')}</p>
+      )}
+      {error && (
         <p className="error-text" role="alert">
           {t(error)}
         </p>
-      ) : image ? (
-        <CropEditor
-          image={image}
-          initialCrop={initialCrop}
-          busy={busy}
-          onCancel={onCancel}
-          apply={apply}
-        />
-      ) : (
-        <p role="status">{t('Загрузка фото…')}</p>
       )}
     </Modal>,
     document.body,
@@ -107,11 +94,10 @@ export function ProfilePhotoCropDialog({
 
 function CropEditor({
   image,
-  initialCrop,
   busy,
   onCancel,
   apply,
-}: Pick<Props, 'initialCrop' | 'onCancel'> & {
+}: Pick<Props, 'onCancel'> & {
   image: ImageBitmap;
   busy: boolean;
   apply: (crop: ProfilePhotoCrop) => void;
@@ -121,8 +107,8 @@ function CropEditor({
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const fullSize = Math.min(image.width, image.height);
-  const [crop, setCrop] = useState<ProfilePhotoCrop>(
-    () => initialCrop ?? fitCrop(image, fullSize, image.width / 2, image.height / 2),
+  const [crop, setCrop] = useState<ProfilePhotoCrop>(() =>
+    fitCrop(image, fullSize, image.width / 2, image.height / 2),
   );
   const zoom = Math.round((fullSize / crop.size) * 100);
 
@@ -227,7 +213,7 @@ function CropEditor({
           disabled={busy}
           onClick={() => apply(crop)}
         >
-          {t('Применить кадр')}
+          {busy ? t('Сохраняем…') : t('Сохранить фото')}
         </button>
       </div>
     </div>

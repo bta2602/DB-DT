@@ -177,10 +177,10 @@
   width: min(238px, calc(100vw - 70px));
   padding: 7px;
   border: 1px solid var(--campus-rule);
-  border-radius: 16px;
+  border-radius: var(--menu-radius);
   background: var(--campus-paper);
   backdrop-filter: blur(18px);
-  box-shadow: var(--campus-shadow);
+  box-shadow: var(--menu-shadow);
   text-align: start;
 }
 .list form {
@@ -215,7 +215,7 @@
   align-items: center;
   gap: 6px;
   padding: 9px 7px;
-  border-radius: 9px;
+  border-radius: var(--menu-item-radius);
   font-size: 13px;
   text-align: start;
 }

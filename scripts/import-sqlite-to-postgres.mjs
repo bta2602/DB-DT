@@ -11,6 +11,11 @@ import { planSubgroupAssignments, syncStudentSubgroups } from '../database/stude
 import { universityTables } from '../database/university-directory.mjs';
 import { periodExamScoreUpgrade } from '../database/migrations/period-marks.mjs';
 import {
+  issuedHistoryIndex,
+  issuedHistoryUpgrade,
+  legacyRecordDay,
+} from '../database/issued-records.mjs';
+import {
   lessonArchiveIndexes,
   lessonArchiveMigrationKey,
 } from '../database/migrations/lesson-archive.mjs';
@@ -46,11 +51,16 @@ const requiredTemporaryTables = ['auth_sessions', 'auth_limits'];
 const temporaryTables = [
   ...requiredTemporaryTables,
   'auth_session_modes',
+  'auth_password_recovery',
   'school_schedule_drafts',
 ];
 // Earlier backups predate these features. Personal profile links survive a transfer.
 const optionalTables = [
+  'school_issued_records',
   'auth_registration_consents',
+  'school_group_notifications',
+  'school_work_notifications',
+  'auth_notification_reads',
   'school_student_subgroups',
   'auth_profile_photos',
   'auth_deletion_requests',
@@ -218,6 +228,8 @@ function* batches(rows, columns) {
 
 async function insertTable(db, name, table) {
   const columns = table.columns.map((column) => column.name);
+  const oldRecords = name === 'school_issued_records' && !columns.includes('issued_at');
+  if (oldRecords) columns.push('issued_at');
   // Insert parent practices before linked SRSP records, including across batches.
   const orderedRows =
     name === 'school_lessons'
@@ -228,9 +240,10 @@ async function insertTable(db, name, table) {
       : table.rows;
   for (const rows of batches(orderedRows, table.columns)) {
     const values = rows.flatMap((row) =>
-      columns.map((column) =>
-        name === 'auth_users' && column === 'group_id' ? null : row[column],
-      ),
+      columns.map((column) => {
+        if (oldRecords && column === 'issued_at') return legacyRecordDay(row.document);
+        return name === 'auth_users' && column === 'group_id' ? null : row[column];
+      }),
     );
     const placeholders = rows.map(() => `(${columns.map(() => '?').join(',')})`).join(',');
     await db
@@ -374,6 +387,8 @@ export async function importSqliteSnapshot(db, snapshot, { supabase = false } = 
     // The Supabase schema and its revoked grants become visible in the same commit.
     if (supabase) await tx.exec(postgresSchema);
     await tx.exec(periodExamScoreUpgrade);
+    await tx.exec(issuedHistoryUpgrade);
+    await tx.exec(issuedHistoryIndex);
     await tx.exec(academicSeedMapSchema);
     if (supabase) await restrictSupabaseAccess(tx);
     const marker = await tx
@@ -390,6 +405,21 @@ export async function importSqliteSnapshot(db, snapshot, { supabase = false } = 
         throw new ImportError('Эта база уже получила другой снимок; повторный импорт отклонён.');
       }
       await verifyTarget(tx, snapshot);
+      // A target imported by the previous application already has a matching
+      // marker, but its verified original documents still need their issue day.
+      const sourceRecords = snapshot.tables.school_issued_records;
+      if (sourceRecords && !sourceRecords.columns.some((column) => column.name === 'issued_at')) {
+        const undated = await tx
+          .prepare("SELECT token,document FROM school_issued_records WHERE issued_at=''")
+          .all();
+        const setDay = tx.prepare(
+          "UPDATE school_issued_records SET issued_at=? WHERE token=? AND issued_at=''",
+        );
+        for (const { token, document } of undated) {
+          const day = legacyRecordDay(document);
+          if (day) await setDay.run(day, token);
+        }
+      }
       if (!snapshot.tables.school_student_subgroups) await syncStudentSubgroups(tx);
       return { imported: false, counts: await rowCounts(tx), skipped: snapshot.skipped };
     }

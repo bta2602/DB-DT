@@ -104,3 +104,44 @@
   padding: 0;
   margin: 0;
 }
+
+.choices {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.choices legend {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.check input {
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--campus-accent);
+}
+.subjectGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.6rem 0.9rem;
+  padding: 0.8rem;
+  margin-top: 0.45rem;
+  max-height: 12rem;
+  overflow: auto;
+  border: 1px solid var(--campus-rule);
+  border-radius: 14px;
+}
+@media (max-width: 500px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

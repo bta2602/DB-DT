@@ -126,7 +126,6 @@
   isolation: isolate;
   max-block-size: 72dvh;
   overscroll-behavior: contain;
-  scrollbar-color: var(--line-strong) var(--surface-alt);
   border-radius: var(--radius-lg);
 }
 

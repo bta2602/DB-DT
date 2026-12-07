@@ -315,10 +315,11 @@
   flex-direction: column;
   z-index: 3;
   border: 1px solid var(--campus-rule);
-  border-radius: 16px;
+  border-radius: var(--menu-radius);
   background: var(--campus-paper);
   padding: 8px;
-  box-shadow: 0 10px 35px rgb(31 35 64 / 16%);
+  box-shadow: var(--menu-shadow);
+  backdrop-filter: blur(18px);
 }
 .listHeading {
   display: flex;
@@ -346,7 +347,7 @@
 .chat .options button {
   width: 100%;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--menu-item-radius);
   padding: 10px 8px;
   font-size: 13px;
   background: transparent;

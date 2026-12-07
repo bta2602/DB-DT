@@ -20,6 +20,29 @@
   flex-wrap: wrap;
 }
 
+.page .calendarBar :global(.tabs + .tabs) {
+  margin-inline-start: 0;
+}
+
+.calendarBar :global(.tabs button) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.moreLessons {
+  display: block;
+  inline-size: 100%;
+  padding: var(--space-3);
+  color: var(--campus-accent);
+  background: var(--surface-alt);
+  font-weight: 600;
+}
+
+.moreLessons:focus-visible {
+  outline-offset: -3px;
+}
+
 .filtersDisclosure summary {
   padding: 6px 0;
   color: var(--campus-accent);
@@ -43,6 +66,12 @@
 .week {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   align-items: start;
+}
+
+.expandedLessons {
+  max-block-size: min(58vh, 28rem);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .day {
@@ -172,10 +201,6 @@
 
 .lesson[data-kind='practice'] .summary::before {
   background: #9b7fd8;
-}
-
-.lesson[data-kind='srsp'] .summary::before {
-  background: #58a998;
 }
 
 .lesson[data-status='cancelled'] .summary::before {

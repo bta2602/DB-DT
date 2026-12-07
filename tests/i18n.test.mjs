@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 import { dictionary, normalizeLocale, normalizeTheme, translate } from '../lib/studyhub/i18n.ts';
-import { formatDate } from '../lib/studyhub/client-utils.ts';
+import { formatDate, formatFullDate } from '../lib/studyhub/client-utils.ts';
 
 test('Kazakh dates use real month names and the college time zone', () => {
   assert.equal(formatDate('2026-10-30', 'kk'), '30 қазан');
@@ -16,6 +16,9 @@ test('Kazakh dates use real month names and the college time zone', () => {
   assert.equal(formatDate(null, 'kk'), '—');
   assert.equal(formatDate('2026-11-06', 'en'), '6 November');
   assert.equal(formatDate('2026-11-06', 'ru'), '6 ноября');
+  assert.equal(formatFullDate('2024-02-29', 'kk', 'long'), '2024 ж. 29 ақпан');
+  assert.equal(formatFullDate('2026-12-31T19:00:00Z', 'kk'), '2027 ж. 1 қаңтар');
+  assert.equal(formatFullDate('2026-05-01T00:15:00+09:00', 'en'), 'Apr 30, 2026');
 });
 
 test('Kazakh dates work when the browser has incomplete Kazakh ICU data', async (context) => {
@@ -27,6 +30,7 @@ test('Kazakh dates work when the browser has incomplete Kazakh ICU data', async 
   const limitedBrowser = await import('../lib/studyhub/client-utils.ts?limited-icu');
   assert.equal(limitedBrowser.formatDate('2026-10-30', 'kk'), '30 қазан');
   assert.equal(limitedBrowser.formatDate('2026-11-06', 'kk'), '6 қараша');
+  assert.equal(limitedBrowser.formatFullDate('2026-11-06', 'kk'), '2026 ж. 6 қараша');
 });
 
 test('preferences accept supported values and use safe defaults', () => {

@@ -6,8 +6,8 @@ import { LegalLink } from './legal-dialog-context';
 import legalStyles from './legal-page.module.css';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
-import { homeSection, teachingMenu } from '@/lib/studyhub/client-utils';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { canOpenSection, homeSection, workspaceMenu } from '@/lib/studyhub/client-utils';
 import { campusDate } from '@/lib/studyhub/lesson-rules.mjs';
 import { ApiError, useStudyHub } from './context';
 import { Brand, Icon } from './shared';
@@ -15,6 +15,8 @@ import { shellLabels } from '@/lib/studyhub/shell-labels';
 import { PreferenceControls } from './preference-controls';
 import { RegistrationDocuments } from './registration-documents';
 import { PasswordVisibilityButton } from './password-visibility-button';
+import { RecoveryDialog } from './password-recovery';
+import { recoveryCopy } from './recovery-copy';
 import { readUserName, UserNameFields } from './user-name-fields';
 
 function AuthField({
@@ -23,6 +25,7 @@ function AuthField({
   type = 'text',
   hint,
   error,
+  children,
   ...props
 }: {
   name: string;
@@ -30,6 +33,7 @@ function AuthField({
   type?: string;
   hint?: string;
   error?: string;
+  children?: ReactNode;
   autoComplete?: string;
   minLength?: number;
   maxLength?: number;
@@ -79,6 +83,7 @@ function AuthField({
       >
         {error ? t(error) : null}
       </span>
+      {children}
     </div>
   );
 }
@@ -93,6 +98,7 @@ export function AuthPage({
   const { request, reloadSession, ready, now, switchingRole, error: sessionError } = useStudyHub();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [error, setError] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -126,13 +132,11 @@ export function AuthPage({
       });
       const session = await reloadSession();
       const home = '/' + homeSection(session.user?.role, session.user?.groupId);
-      const unavailableForDean =
-        session.user?.role === 'dean' &&
-        returnPath !== '/profile' &&
-        !teachingMenu.some(([section]) => '/' + section === returnPath);
-      router.replace(
-        returnPath === '/' || unavailableForDean || home === '/welcome' ? home : returnPath + window.location.search,
-      );
+      const canReturn =
+        !register &&
+        session.user &&
+        canOpenSection(returnPath.slice(1), workspaceMenu(session.user.role, session.user.groupId));
+      router.replace(canReturn ? returnPath + window.location.search : home);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('Не удалось войти.'));
       if (cause instanceof ApiError) setFields(cause.fields);
@@ -201,7 +205,18 @@ export function AuthPage({
                     ? t('От 12 до 128 символов. Можно использовать слова и пробелы.')
                     : undefined
                 }
-              />
+              >
+                {!register && (
+                  <button
+                    type="button"
+                    className="text-link forgot-password-link"
+                    aria-haspopup="dialog"
+                    onClick={() => setRecoveryOpen(true)}
+                  >
+                    {recoveryCopy[locale].forgot}
+                  </button>
+                )}
+              </AuthField>
               {register && (
                 <AuthField
                   name="passwordConfirmation"
@@ -271,6 +286,7 @@ export function AuthPage({
             <LegalLink page="privacy">{t('Правовая информация')}</LegalLink>
             <LegalLink page="contacts">{t('Контакты')}</LegalLink>
           </nav>
+      {recoveryOpen && <RecoveryDialog close={() => setRecoveryOpen(false)} />}
     </main>
   );
 }

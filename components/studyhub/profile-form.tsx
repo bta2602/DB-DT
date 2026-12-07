@@ -2,19 +2,19 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { OwnProfile, User } from '@/lib/studyhub/api-contract';
-import { roles } from '@/lib/studyhub/client-utils';
+import { formatFullDate, roles } from '@/lib/studyhub/client-utils';
 import { splitLegacyName } from '@/lib/studyhub/user-names.mjs';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { Icon } from './shared';
 import { IdentityCorrectionControl } from './identity-corrections';
 import { ProfileAvatar } from './profile-avatar';
-import { ProfilePhotoCropDialog, type ProfilePhotoCrop } from './profile-photo-crop-dialog';
+import { ProfilePhotoCropDialog } from './profile-photo-crop-dialog';
 import styles from './profile-photo.module.css';
 
 export function ProfileForm({ user }: { user: User }) {
   const { t, locale } = useI18n();
-  const { data, mutate, notify, accountEmail, request } = useStudyHub();
+  const { data, saveProfilePhoto, notify, accountEmail, request } = useStudyHub();
   const [personal, setPersonal] = useState<OwnProfile | null>(null);
   const [profileUnavailable, setProfileUnavailable] = useState(false);
   useEffect(() => {
@@ -30,47 +30,25 @@ export function ProfileForm({ user }: { user: User }) {
     return () => {
       active = false;
     };
-  }, [request, user.id]);
+  }, [request, user.id, user.version]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const avatarButton = useRef<HTMLButtonElement>(null);
-  const editCropButton = useRef<HTMLButtonElement>(null);
   const photoHintId = useId();
-  const [photo, setPhoto] = useState<{
-    source: File;
-    crop: ProfilePhotoCrop;
-    file: File;
-    url: string;
-  } | null>(null);
   const [cropSource, setCropSource] = useState<File | null>(null);
   const [resetPhoto, setResetPhoto] = useState(false);
-  useEffect(
-    () => () => {
-      if (photo) URL.revokeObjectURL(photo.url);
-    },
-    [photo],
-  );
   const names = user.familyName || user.givenName ? user : splitLegacyName(user.name);
   const birthDate = personal?.birthDate;
 
-  async function savePhoto() {
-    if (busy || (!photo && !resetPhoto)) return;
+  async function restorePhoto() {
+    if (busy || !resetPhoto) return;
     setBusy(true);
     setError('');
     try {
-      if (photo) {
-        const upload = new FormData();
-        upload.set('version', String(user.version));
-        upload.set('file', photo.file);
-        await mutate('PATCH', '/api/profile', upload);
-      } else {
-        await mutate('PATCH', '/api/profile', {
-          version: user.version,
-          resetPhoto: true,
-        });
-      }
-      notify(t('Профиль сохранён.'));
+      await saveProfilePhoto(user, null);
+      setResetPhoto(false);
+      notify(t('Фото профиля сохранено.'));
     } catch (failure) {
       setError(
         failure instanceof Error
@@ -94,11 +72,7 @@ export function ProfileForm({ user }: { user: User }) {
           disabled={busy}
           onClick={() => fileInput.current?.click()}
         >
-          <ProfileAvatar
-            user={resetPhoto ? { ...user, photoId: undefined } : user}
-            preview={photo?.url}
-            size={72}
-          />
+          <ProfileAvatar user={resetPhoto ? { ...user, photoId: undefined } : user} size={72} />
           <span className={styles.pencil}>
             <Icon name="edit" />
           </span>
@@ -113,6 +87,7 @@ export function ProfileForm({ user }: { user: User }) {
             event.currentTarget.value = '';
             if (next) {
               setError('');
+              setResetPhoto(false);
               setCropSource(next);
             }
           }}
@@ -127,30 +102,18 @@ export function ProfileForm({ user }: { user: User }) {
           </p>
           <small id={photoHintId} className={styles.hint}>
             {t(
-              photo || resetPhoto
+              resetPhoto
                 ? 'Нажмите «Сохранить», чтобы применить фото.'
                 : 'JPG, PNG или WebP, до 12 МБ.',
             )}
           </small>
-          {photo && (
-            <button
-              type="button"
-              ref={editCropButton}
-              className={`text-link ${styles.photoAction}`}
-              disabled={busy}
-              onClick={() => setCropSource(photo.source)}
-            >
-              {t('Изменить кадр')}
-            </button>
-          )}
-          {(photo || (user.photoId && !resetPhoto)) && (
+          {user.photoId && !resetPhoto && (
             <button
               type="button"
               className={`text-link ${styles.photoAction}`}
               disabled={busy}
               onClick={() => {
-                setPhoto(null);
-                setResetPhoto(Boolean(user.photoId));
+                setResetPhoto(true);
                 setError('');
               }}
             >
@@ -159,9 +122,9 @@ export function ProfileForm({ user }: { user: User }) {
           )}
         </div>
       </header>
-      {(photo || resetPhoto) && (
+      {resetPhoto && (
         <div className={styles.photoActions}>
-          <button className="button primary" type="button" disabled={busy} onClick={savePhoto}>
+          <button className="button primary" type="button" disabled={busy} onClick={restorePhoto}>
             {busy ? t('Сохраняем…') : t('Сохранить')}
           </button>
           <button
@@ -169,7 +132,6 @@ export function ProfileForm({ user }: { user: User }) {
             type="button"
             disabled={busy}
             onClick={() => {
-              setPhoto(null);
               setResetPhoto(false);
               setError('');
               avatarButton.current?.focus();
@@ -201,14 +163,7 @@ export function ProfileForm({ user }: { user: User }) {
           <dt>{t('Дата рождения')}</dt>
           <dd aria-busy={!personal && !profileUnavailable}>
             {birthDate ? (
-              <time dateTime={birthDate}>
-                {new Intl.DateTimeFormat(locale, {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                  timeZone: 'UTC',
-                }).format(new Date(birthDate))}
-              </time>
+              <time dateTime={birthDate}>{formatFullDate(birthDate, locale, 'long')}</time>
             ) : !personal && !profileUnavailable ? (
               '…'
             ) : (
@@ -226,18 +181,16 @@ export function ProfileForm({ user }: { user: User }) {
           {t('Не удалось загрузить дату рождения.')}
         </p>
       )}
-      <IdentityCorrectionControl />
+      <IdentityCorrectionControl key={user.version} />
       {cropSource && (
         <ProfilePhotoCropDialog
           file={cropSource}
-          initialCrop={photo?.source === cropSource ? photo.crop : undefined}
-          returnFocusRef={photo?.source === cropSource ? editCropButton : avatarButton}
+          returnFocusRef={avatarButton}
           onCancel={() => setCropSource(null)}
-          onApply={(file, crop) => {
-            setPhoto({ source: cropSource, crop, file, url: URL.createObjectURL(file) });
-            setResetPhoto(false);
-            setError('');
+          onSave={async (file) => {
+            await saveProfilePhoto(user, file);
             setCropSource(null);
+            notify(t('Фото профиля сохранено.'));
           }}
         />
       )}

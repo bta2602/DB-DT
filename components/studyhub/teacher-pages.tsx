@@ -1,4 +1,5 @@
 'use client';
+import { CompactFilters } from './compact-filters';
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -35,7 +36,7 @@ import {
   orderedAssignments,
   type AssignmentOrder,
 } from './assignment-tools';
-import { deadlineFilters, deadlineLabels, type DeadlineFilter } from '@/lib/studyhub/deadlines';
+import { deadlineFilters, deadlineLabels, submittedLate, type DeadlineFilter } from '@/lib/studyhub/deadlines';
 import {
   academicTypeLabel,
   emptyJournalFilters,
@@ -88,7 +89,7 @@ import {
 } from './dashboard-summary';
 import { ScheduleLoad } from './dashboard-insights';
 import { DeanViewSwitch, useDeanScheduleView } from './dean-schedule-view';
-import { scheduleScope } from '@/lib/studyhub/schedule-filters';
+import { isTimetableLesson, scheduleScope } from '@/lib/studyhub/schedule-filters';
 
 const workLabels = {
   submitted: 'На проверке',
@@ -203,6 +204,8 @@ function useTeacherTaskFilters(
 function TeacherFilterPanel({
   children,
   className = '',
+  collapsible = true,
+  selection,
   ready,
   status,
   count,
@@ -210,6 +213,8 @@ function TeacherFilterPanel({
 }: {
   children: ReactNode;
   className?: string;
+  collapsible?: boolean;
+  selection?: string;
   ready: boolean;
   status: BrowserStorageStatus;
   count: number;
@@ -218,8 +223,8 @@ function TeacherFilterPanel({
   const { locale } = useI18n();
   const labels = teacherUi[locale];
   const title = { ru: 'Фильтры', kk: 'Сүзгілер', en: 'Filters' }[locale];
-  return (
-    <section className={`control-panel ${className}`.trim()}>
+  const controls = (
+    <>
       <fieldset className="control-grid" aria-label={title} disabled={!ready}>
         {children}
       </fieldset>
@@ -231,6 +236,13 @@ function TeacherFilterPanel({
           {labels.reset}
         </button>
       </div>
+    </>
+  );
+  return (
+    <section className={`control-panel ${className}`.trim()}>
+      {collapsible ? (
+        <CompactFilters summary={selection || `${labels.results}: ${count}`}>{controls}</CompactFilters>
+      ) : controls}
       <StorageFeedback status={status} />
     </section>
   );
@@ -319,7 +331,7 @@ function TeacherFilterFields({
             >
               {deadlineFilters.map((filter) => (
                 <option key={filter} value={filter}>
-                  {deadlineLabels[locale][filter]}
+                  {deadlineLabels[locale][filter === 'overdue' ? 'past' : filter]}
                 </option>
               ))}
             </select>
@@ -371,7 +383,8 @@ export function TeacherToday() {
   const { t, locale } = useI18n();
   const { data, user } = useStudyHub();
   const deanView = useDeanScheduleView();
-  const scope = teacherScope(data, user);
+  const teacher = teacherScope(data, user);
+  const scope = { ...teacher, lessons: teacher.lessons.filter(isTimetableLesson) };
   const storage = useTeacherTaskFilters(scope, 'overview');
   const { filters } = storage;
   const labels = dashboardLabels[locale];
@@ -399,6 +412,7 @@ export function TeacherToday() {
         {labels.filters}
       </summary>
       <TeacherFilterPanel
+        collapsible={false}
         ready={storage.ready}
         status={storage.status}
         count={lessons.length}
@@ -889,6 +903,7 @@ function JournalContent({
         <>
           <JournalTabs value={view} onChange={setView} />
           <TeacherFilterPanel
+            selection={[groupName, subgroup ? `${t('Подгруппа')} ${subgroup}` : '', subjectName].filter(Boolean).join(' · ')}
             ready={storage.ready}
             status={storage.status}
             count={visibleStudents.length}
@@ -1330,6 +1345,8 @@ export function ReviewWorkspace({
                 <strong>{work.file.name}</strong>
                 <small>
                   {formatDate(work.submittedAt, locale)} · {formatTime(work.submittedAt)}
+                  {submittedLate(work.submittedAt, assignment.dueAt) &&
+                    ' · ' + deadlineLabels[locale].handedInLate}
                 </small>
               </div>
               <WorkBadge status={work.status} />
@@ -1659,7 +1676,7 @@ function ReviewContent({
         description={t('Сначала самые ранние сдачи. Оценка и комментарий — рядом с работой.')}
       />
       <div className="teacher-queue-tabs">
-        <div className="tabs" role="group" aria-label={t('Статус проверки')}>
+        <div className="tabs submission-status-tabs" role="group" aria-label={t('Статус проверки')}>
           {(Object.keys(workLabels) as WorkStatus[]).map((key) => (
             <button
               type="button"
@@ -1788,9 +1805,8 @@ function ReviewContent({
                           {formatDate(record.work.submittedAt, locale)} ·{' '}
                           {formatTime(record.work.submittedAt)}
                         </time>
-                        {Date.parse(record.work.submittedAt) >
-                          Date.parse(record.assignment.dueAt) && (
-                          <div className="work-meta">{t('После срока')}</div>
+                        {submittedLate(record.work.submittedAt, record.assignment.dueAt) && (
+                          <div className="work-meta">{deadlineLabels[locale].handedInLate}</div>
                         )}
                       </>
                     ) : (

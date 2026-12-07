@@ -7,7 +7,7 @@ import type {
   IdentityInboxItem,
   IdentityValues,
 } from '@/lib/studyhub/api-contract';
-import { localeTag, type Locale } from '@/lib/studyhub/i18n';
+import { formatFullDate } from '@/lib/studyhub/client-utils';
 import { campusDate } from '@/lib/studyhub/lesson-rules.mjs';
 import { ApiError, useStudyHub } from './context';
 import { correctionCopy } from './identity-correction-copy';
@@ -25,13 +25,6 @@ const fields = {
   birthDate: 'Дата рождения',
 } as const;
 const keys = Object.keys(fields) as (keyof IdentityValues)[];
-
-function displayDate(value: string, locale: Locale) {
-  return new Intl.DateTimeFormat(localeTag[locale], {
-    dateStyle: 'medium',
-    timeZone: 'Asia/Almaty',
-  }).format(new Date(value));
-}
 
 function useCorrections<T>(path: string) {
   const { request } = useStudyHub();
@@ -62,19 +55,19 @@ function CorrectionDetails({ item }: { item: IdentityCorrection }) {
   const { t, locale } = useI18n();
   const copy = correctionCopy[locale];
   const show = (key: keyof IdentityValues, value: string | null) =>
-    !value ? t('Не указано') : key === 'birthDate' ? displayDate(value, locale) : value;
+    !value ? t('Не указано') : key === 'birthDate' ? formatFullDate(value, locale) : value;
   return (
     <div className={styles.details}>
       <p className={styles.meta}>
         <strong>{copy[item.status]}</strong>
         <span>
           {copy.createdAt}{' '}
-          <time dateTime={item.submittedAt}>{displayDate(item.submittedAt, locale)}</time>
+          <time dateTime={item.submittedAt}>{formatFullDate(item.submittedAt, locale)}</time>
         </span>
         {item.reviewedAt && (
           <span>
             {copy.decidedAt}{' '}
-            <time dateTime={item.reviewedAt}>{displayDate(item.reviewedAt, locale)}</time>
+            <time dateTime={item.reviewedAt}>{formatFullDate(item.reviewedAt, locale)}</time>
           </span>
         )}
       </p>

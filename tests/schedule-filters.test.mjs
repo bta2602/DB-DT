@@ -83,6 +83,26 @@ test('restoring filters drops removed or inaccessible values while keeping valid
   );
 });
 
+test('self-study stays out of all timetable views, counts and restored kind filters', () => {
+  const data = {
+    ...records,
+    groups: records.groups.map((g) => ({ ...g, inDeanSchool: true })),
+    lessons: [
+      ...records.lessons,
+      ...['srsp', 'СРСП'].map((kind) => ({ ...records.lessons[0], id: kind, kind })),
+    ],
+  };
+  for (const [role, view] of [['student'], ['teacher'], ['admin'], ['dean', 'mine'], ['dean', 'school']]) {
+    const user = { id: 't1', role, groupId: 'g1' };
+    const scope = scheduleScope(data, user, view);
+    assert.ok(scope.lessons.length);
+    assert.ok(scope.lessons.every((lesson) => ['lecture', 'practice'].includes(lesson.kind)));
+    assert.ok(scope.kinds.every((kind) => ['lecture', 'practice'].includes(kind)));
+    assert.equal(normalizeScheduleFilters({ ...emptyScheduleFilters, kind: 'srsp' }, scope, user).kind, '');
+  }
+  assert.equal(data.lessons.length, records.lessons.length + 2);
+});
+
 test('dean personal and faculty calendars are distinct even in a shared building', () => {
   const dean = { id: 'd', role: 'dean' };
   const data = {

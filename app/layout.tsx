@@ -35,6 +35,7 @@ import './styles/campus.css';
 import './styles/campus-academic.css';
 import './styles/campus-shell.css';
 import './styles/workspace-tools.css';
+import './styles/select-menus.css';
 
 const inter = localFont({
   src: './fonts/InterVariable.woff2',

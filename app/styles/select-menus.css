@@ -1,0 +1,133 @@
+:root {
+  --menu-radius: 16px;
+  --menu-item-radius: 10px;
+  --menu-shadow: 0 10px 28px -12px rgb(34 39 76 / 38%), inset 0 1px var(--campus-edge);
+  --scroll-thumb: color-mix(in srgb, var(--campus-muted) 72%, var(--surface));
+}
+
+:root[data-theme='dark'] {
+  --menu-shadow: 0 12px 32px -12px rgb(3 6 20 / 70%), inset 0 1px var(--campus-edge);
+}
+
+@media (forced-colors: none) {
+  :root {
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+
+  @media (pointer: fine) {
+    :where(*) {
+      scrollbar-width: thin;
+    }
+  }
+}
+
+:where(select:not(:disabled)) {
+  cursor: pointer;
+}
+
+/* List boxes, older browsers and system contrast modes keep the native controls. */
+@supports (appearance: base-select) {
+  @media (forced-colors: none) {
+    select:not([multiple], [size]),
+    select:not([multiple], [size])::picker(select) {
+      appearance: base-select;
+    }
+
+    select:not([multiple], [size]) {
+      align-items: center;
+      gap: 0.6rem;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+
+    select:not([multiple], [size])::picker-icon {
+      content: '';
+      flex: none;
+      inline-size: 0.45rem;
+      block-size: 0.45rem;
+      margin-inline: auto 0.2rem;
+      border: solid var(--campus-muted);
+      border-width: 0 1.5px 1.5px 0;
+      transform: translateY(-2px) rotate(45deg);
+    }
+
+    select:open::picker-icon {
+      border-color: var(--campus-accent);
+      transform: translateY(2px) rotate(225deg);
+    }
+
+    select:not([multiple], [size])::picker(select) {
+      box-sizing: border-box;
+      margin-block: 4px;
+      min-inline-size: min(anchor-size(width), calc(100dvi - 1rem));
+      max-inline-size: min(max(anchor-size(width), 21rem), calc(100dvi - 1rem));
+      max-block-size: min(21rem, 48dvh);
+      padding: 5px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scroll-padding-block: 5px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;
+      border: 1px solid var(--campus-rule);
+      border-radius: var(--menu-radius);
+      background: var(--campus-paper);
+      color: var(--campus-ink);
+      box-shadow: var(--menu-shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    select:not([multiple], [size]) option {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-block-size: 2.25rem;
+      padding: 0.45rem 0.65rem;
+      border: 0;
+      border-radius: var(--menu-item-radius);
+      background: transparent;
+      color: var(--campus-ink);
+      font: inherit;
+      font-weight: 450;
+      line-height: 1.35;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    select:not([multiple], [size]) option:checked {
+      color: var(--campus-accent);
+      background: var(--campus-selected);
+      font-weight: 600;
+    }
+
+    select:not([multiple], [size]) option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      color: var(--campus-accent);
+    }
+
+    select:not([multiple], [size]) option:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: -2px;
+    }
+
+    select:not([multiple], [size]) option:disabled {
+      color: var(--campus-muted);
+      cursor: not-allowed;
+    }
+  }
+
+  @media (forced-colors: none) and (hover: hover) {
+    select:not([multiple], [size]) option:not(:checked, :disabled):hover {
+      background: var(--campus-hover);
+    }
+  }
+
+  @media (forced-colors: none) and (pointer: coarse) {
+    select:not([multiple], [size]) option {
+      min-block-size: var(--touch-target);
+    }
+  }
+}

@@ -43,7 +43,6 @@ export function ScheduleCalendar({
       return {
         day,
         clusters: calendarLayout(lessons),
-        independent: lessons.filter((l) => l.kind === 'srsp' || !l.startsAt),
       };
     });
   const clusters = days.flatMap((d) => d.clusters);
@@ -92,29 +91,6 @@ export function ScheduleCalendar({
                 <strong>{Number(day.slice(-2))}</strong>
               </button>
             ))}
-            {days.some((d) => d.independent.length > 0) && (
-              <>
-                <span className={styles.untimedLabel}>{t('СРСП')}</span>
-                {days.map(({ day, independent }) => (
-                  <div key={day} className={styles.untimedDay}>
-                    {independent.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setDetails(independent)}
-                        title={independent.map(title).join(' · ')}
-                      >
-                        <strong>
-                          {independent.length > 1
-                            ? t('СРСП') + ' · ' + independent.length
-                            : title(independent[0])}
-                        </strong>
-                        <span>{copy.untimed}</span>
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </>
-            )}
             <div className={styles.hours}>
               {Array.from({ length: (finish - begin) / 60 }, (_, i) => (
                 <time key={i}>{String(begin / 60 + i).padStart(2, '0')}:00</time>

@@ -1,4 +1,5 @@
 'use client';
+import { CompactFilters } from './compact-filters';
 
 import registerStyles from './academic-register.module.css';
 
@@ -206,83 +207,85 @@ export function RoomsPage() {
         }
       />
       <div className={`control-panel ${registerStyles.filters} ${registerStyles.registryFilters}`}>
-        <div className="control-grid">
-          <Field label={calendarCopy[locale].building}>
-            <select
-              value={filters.building || ''}
+        <CompactFilters summary={`${labels.found}: ${rooms.length} ${labels.total} ${data.rooms.length}`}>
+          <div className="control-grid">
+            <Field label={calendarCopy[locale].building}>
+              <select
+                value={filters.building || ''}
+                disabled={!storage.ready}
+                onChange={(event) => change('building', event.target.value)}
+              >
+                <option value="">{calendarCopy[locale].allBuildings}</option>
+                {roomBuildings(data.rooms).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={labels.search}>
+              <input
+                type="search"
+                value={filters.query}
+                maxLength={100}
+                disabled={!storage.ready}
+                onChange={(event) => change('query', event.target.value)}
+              />
+            </Field>
+            <Field label={labels.floor}>
+              <select
+                value={filters.floor}
+                disabled={!storage.ready}
+                onChange={(event) => change('floor', event.target.value)}
+              >
+                <option value="">{labels.all}</option>
+                {floors.map((floor) => (
+                  <option key={floor} value={floor}>
+                    {floor}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={labels.type}>
+              <select
+                value={filters.type}
+                disabled={!storage.ready}
+                onChange={(event) => change('type', event.target.value)}
+              >
+                <option value="">{labels.all}</option>
+                {roomTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {labels.roomsType[type]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={labels.occupancy}>
+              <select
+                value={filters.occupancy}
+                disabled={!storage.ready || !availabilityKnown}
+                onChange={(event) => change('occupancy', event.target.value)}
+              >
+                <option value="">{labels.all}</option>
+                <option value="free">{labels.free}</option>
+                <option value="busy">{labels.busy}</option>
+              </select>
+            </Field>
+          </div>
+          <div className="control-actions">
+            <button
+              className="button"
+              type="button"
               disabled={!storage.ready}
-              onChange={(event) => change('building', event.target.value)}
+              onClick={storage.reset}
             >
-              <option value="">{calendarCopy[locale].allBuildings}</option>
-              {roomBuildings(data.rooms).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label={labels.search}>
-            <input
-              type="search"
-              value={filters.query}
-              maxLength={100}
-              disabled={!storage.ready}
-              onChange={(event) => change('query', event.target.value)}
-            />
-          </Field>
-          <Field label={labels.floor}>
-            <select
-              value={filters.floor}
-              disabled={!storage.ready}
-              onChange={(event) => change('floor', event.target.value)}
-            >
-              <option value="">{labels.all}</option>
-              {floors.map((floor) => (
-                <option key={floor} value={floor}>
-                  {floor}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label={labels.type}>
-            <select
-              value={filters.type}
-              disabled={!storage.ready}
-              onChange={(event) => change('type', event.target.value)}
-            >
-              <option value="">{labels.all}</option>
-              {roomTypes.map((type) => (
-                <option key={type} value={type}>
-                  {labels.roomsType[type]}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label={labels.occupancy}>
-            <select
-              value={filters.occupancy}
-              disabled={!storage.ready || !availabilityKnown}
-              onChange={(event) => change('occupancy', event.target.value)}
-            >
-              <option value="">{labels.all}</option>
-              <option value="free">{labels.free}</option>
-              <option value="busy">{labels.busy}</option>
-            </select>
-          </Field>
-        </div>
-        <div className="control-actions">
-          <button
-            className="button"
-            type="button"
-            disabled={!storage.ready}
-            onClick={storage.reset}
-          >
-            {labels.reset}
-          </button>
-          <p className="control-status" role="status">
-            {labels.found}: {rooms.length} {labels.total} {data.rooms.length}
-          </p>
-        </div>
+              {labels.reset}
+            </button>
+            <p className="control-status" role="status">
+              {labels.found}: {rooms.length} {labels.total} {data.rooms.length}
+            </p>
+          </div>
+        </CompactFilters>
         <StorageFeedback status={storage.status} />
         {!availabilityKnown && <p className="campus-notice">{labels.unknownOccupancy}</p>}
       </div>
@@ -331,12 +334,7 @@ export function RoomsPage() {
                       {room.number && room.name.trim() && room.name.trim() !== room.number && (
                         <small className={registerStyles.roomName}>{room.name}</small>
                       )}
-                      <CampusDirections
-                        room={room}
-                        showAddress={
-                          !room.buildingAddress || !room.name.includes(room.buildingAddress)
-                        }
-                      />
+                      <CampusDirections room={room} roomNameShown />
                     </td>
                     <td>{room.floor ?? '—'}</td>
                     <td>{room.type ? labels.roomsType[room.type] : labels.unknown}</td>

@@ -13,16 +13,79 @@ export const normalizeTheme = (value?: string | null): Theme =>
 
 // Russian source text is the fallback. User-entered content is never translated.
 export const dictionary: Record<string, readonly [kk: string, en: string]> = {
-  'ФИО': ['Аты-жөні', 'Full name'],
-  'Пользователь может запросить исправление в своём профиле.': ['Пайдаланушы өз профилінде түзетуге өтініш бере алады.', 'The user can request a correction from their profile.'],
-  'Для изменения личных данных отправьте запрос администратору.': ['Жеке деректерді өзгерту үшін әкімшіге өтініш жіберіңіз.', 'To change your personal details, send a request to an administrator.'],
-  'У вас уже есть запрос на рассмотрении.': ['Сіздің бір өтінішіңіз қаралып жатыр.', 'You already have a request pending review.'],
-  'Укажите, что нужно изменить.': ['Өзгерткіңіз келетін деректерді көрсетіңіз.', 'Specify the details to change.'],
-  'Ваш запрос должен рассмотреть другой администратор.': ['Өтінішіңізді басқа әкімші қарауы керек.', 'Another administrator must review your request.'],
-  'Запрос уже рассмотрен. Обновите список.': ['Өтініш қаралды. Тізімді жаңартыңыз.', 'This request has already been reviewed. Refresh the list.'],
-  'Личные данные изменились после подачи запроса. Отклоните его и попросите пользователя отправить новый.': ['Өтініш жіберілгеннен кейін жеке деректер өзгерді. Өтінішті қабылдамай, пайдаланушыдан жаңасын жіберуді сұраңыз.', 'The personal details have changed since the request was submitted. Reject it and ask the user to send a new one.'],
-  'Комментарий должен содержать не более 1000 символов.': ['Түсіндірменің ұзындығы 1000 таңбадан аспауы керек.', 'Keep the comment within 1,000 characters.'],
-  'Контакты': ['Байланыс', 'Contacts'],
+  'Документ не найден.': ['Құжат табылмады.', 'Document not found.'],
+  'Обновите страницу и повторите действие.': ['Бетті жаңартып, әрекетті қайталаңыз.', 'Refresh the page and try again.'],
+  'Сформированная справка сохраняется в истории. Любой, кому вы передадите QR-код, сможет её открыть.': [
+    'Дайын анықтама тарихта сақталады. QR-кодты берген кез келген адам оны аша алады.',
+    'Issued documents are saved in your history. Anyone you share the QR code with can open the document.',
+  ],
+  'История выдачи': ['Берілген құжаттар', 'Issue history'],
+  'Новая справка': ['Жаңа анықтама', 'New document'],
+  'Сформировать справку': ['Анықтаманы дайындау', 'Generate document'],
+  'Формируем справку…': ['Анықтама дайындалуда…', 'Generating document…'],
+  'Распечатать': ['Басып шығару', 'Print'],
+  'Не удалось сформировать справку. Попробуйте ещё раз.': [
+    'Анықтаманы дайындау мүмкін болмады. Қайталап көріңіз.',
+    'Could not generate the document. Please try again.',
+  ],
+  'Новые справки будут доступны после назначения группы.': [
+    'Жаңа анықтамалар топ тағайындалғаннан кейін қолжетімді болады.',
+    'New documents will be available once you are assigned to a group.',
+  ],
+  'Документы доступны студентам.': ['Құжаттар студенттерге қолжетімді.', 'Documents are available to students.'],
+  'Проверьте параметры документа.': ['Құжат параметрлерін тексеріңіз.', 'Check the document options.'],
+  'Требуются права администратора.': [
+    'Әкімші құқықтары қажет.',
+    'Administrator access is required.',
+  ],
+  'Проверьте поля формы.': ['Нысан өрістерін тексеріңіз.', 'Check the form fields.'],
+  Обновить: ['Жаңарту', 'Refresh'],
+  'Загрузка…': ['Жүктелуде…', 'Loading…'],
+  Рассмотреть: ['Қарау', 'Review'],
+  'Код недействителен или истёк.': [
+    'Код жарамсыз немесе мерзімі өтті.',
+    'The code is invalid or has expired.',
+  ],
+  'Обновите список заявок.': ['Өтініштер тізімін жаңартыңыз.', 'Refresh the request list.'],
+  'Подтвердите личность владельца аккаунта.': [
+    'Аккаунт иесінің жеке басын растаңыз.',
+    'Verify the account owner’s identity.',
+  ],
+  ФИО: ['Аты-жөні', 'Full name'],
+  'Пользователь может запросить исправление в своём профиле.': [
+    'Пайдаланушы өз профилінде түзетуге өтініш бере алады.',
+    'The user can request a correction from their profile.',
+  ],
+  'Для изменения личных данных отправьте запрос администратору.': [
+    'Жеке деректерді өзгерту үшін әкімшіге өтініш жіберіңіз.',
+    'To change your personal details, send a request to an administrator.',
+  ],
+  'У вас уже есть запрос на рассмотрении.': [
+    'Сіздің бір өтінішіңіз қаралып жатыр.',
+    'You already have a request pending review.',
+  ],
+  'Укажите, что нужно изменить.': [
+    'Өзгерткіңіз келетін деректерді көрсетіңіз.',
+    'Specify the details to change.',
+  ],
+  'Ваш запрос должен рассмотреть другой администратор.': [
+    'Өтінішіңізді басқа әкімші қарауы керек.',
+    'Another administrator must review your request.',
+  ],
+  'Запрос уже рассмотрен. Обновите список.': [
+    'Өтініш қаралды. Тізімді жаңартыңыз.',
+    'This request has already been reviewed. Refresh the list.',
+  ],
+  'Личные данные изменились после подачи запроса. Отклоните его и попросите пользователя отправить новый.':
+    [
+      'Өтініш жіберілгеннен кейін жеке деректер өзгерді. Өтінішті қабылдамай, пайдаланушыдан жаңасын жіберуді сұраңыз.',
+      'The personal details have changed since the request was submitted. Reject it and ask the user to send a new one.',
+    ],
+  'Комментарий должен содержать не более 1000 символов.': [
+    'Түсіндірменің ұзындығы 1000 таңбадан аспауы керек.',
+    'Keep the comment within 1,000 characters.',
+  ],
+  Контакты: ['Байланыс', 'Contacts'],
   'Правовая информация': ['Құқықтық ақпарат', 'Legal information'],
   'Документы и контакты': ['Құжаттар және байланыс', 'Documents and contacts'],
   'Политика конфиденциальности': ['Құпиялылық саясаты', 'Privacy policy'],
@@ -59,7 +122,10 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
     'Availability has changed. Generate a new draft.',
   ],
   'Дата рождения': ['Туған күні', 'Date of birth'],
-  'Не удалось загрузить дату рождения.': ['Туған күнді жүктеу мүмкін болмады.', 'Could not load your date of birth.'],
+  'Не удалось загрузить дату рождения.': [
+    'Туған күнді жүктеу мүмкін болмады.',
+    'Could not load your date of birth.',
+  ],
   'Подтвердите ознакомление с политикой конфиденциальности.': [
     'Құпиялық саясатымен танысқаныңызды растаңыз.',
     'Confirm that you have read the privacy policy.',
@@ -128,8 +194,8 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
     'Drag the photo or use the arrow keys to move it.',
   ],
   'Масштаб фото': ['Фото масштабы', 'Photo zoom'],
-  'Применить кадр': ['Қиылған суретті қолдану', 'Apply crop'],
-  'Изменить кадр': ['Кадрды өзгерту', 'Adjust crop'],
+  'Сохранить фото': ['Фотосуретті сақтау', 'Save photo'],
+  'Фото профиля сохранено.': ['Профиль фотосуреті сақталды.', 'Profile photo saved.'],
   'Вернуть стандартное фото': ['Бастапқы фотосуретті қайтару', 'Restore default photo'],
   'JPG, PNG или WebP, до 12 МБ.': [
     'JPG, PNG немесе WebP, 12 МБ-қа дейін.',
@@ -175,20 +241,111 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
     'Сайт туралы қысқаша сұрақ енгізіңіз.',
     'Enter a short question about the site.',
   ],
-  'Справка о языке обучения': [
-    'Оқыту тілі туралы анықтама',
-    'Certificate of language of instruction',
+  'Справка для общежития': ['Жатақханаға арналған анықтама', 'Dormitory enrollment certificate'],
+  'По данным учебного журнала, {name} обучается в Международном университете Астана на {course}-м курсе, в группе {group}.':
+    [
+      'Оқу журналындағы мәліметтерге сәйкес, {name} Астана халықаралық университетінің {course}-курсында, {group} тобында оқиды.',
+      'The academic register confirms that {name} is enrolled in year {course} at Astana International University in group {group}.',
+    ],
+  'Международный университет Астана': [
+    'Астана халықаралық университеті',
+    'Astana International University',
   ],
-  'Выписка об учебной нагрузке': ['Оқу жүктемесі туралы үзінді', 'Study load statement'],
-  'Выписка о посещаемости': ['Сабаққа қатысу туралы үзінді', 'Attendance statement'],
-  'Язык преподавания для группы {group} — {language}.': [
-    '{group} тобының оқыту тілі — {language}.',
-    'The language of instruction for group {group} is {language}.',
+  'Язык документа': ['Құжат тілі', 'Document language'],
+  'Скачать PDF': ['PDF жүктеп алу', 'Download PDF'],
+  'История выданных справок': ['Берілген анықтамалар тарихы', 'Issued document history'],
+  'Все виды': ['Барлық түрлер', 'All types'],
+  'Все языки': ['Барлық тілдер', 'All languages'],
+  'Дата выдачи с': ['Берілген күні (бастап)', 'Issued from'],
+  'Дата выдачи по': ['Берілген күні (дейін)', 'Issued through'],
+  'Сбросить фильтры': ['Сүзгілерді тазарту', 'Clear filters'],
+  'По выбранным фильтрам справок нет.': [
+    'Таңдалған сүзгілерге сәйкес анықтамалар жоқ.',
+    'No certificates match these filters.',
   ],
-  'Язык обучения группы ещё не указан.': [
-    'Топтың оқыту тілі әлі көрсетілмеген.',
-    'The group’s language of instruction has not been recorded.',
+  'Конечная дата должна быть не раньше начальной.': [
+    'Соңғы күн бастапқы күннен ерте болмауы керек.',
+    'The end date must be on or after the start date.',
   ],
+  'Выданных справок пока нет.': ['Әзірге берілген анықтамалар жоқ.', 'No documents have been issued yet.'],
+  'Не удалось загрузить историю справок.': ['Анықтамалар тарихын жүктеу мүмкін болмады.', 'Could not load the document history.'],
+  'Показать ещё справки': ['Қосымша анықтамаларды көрсету', 'Show more documents'],
+  'Подготовка PDF…': ['PDF дайындалуда…', 'Preparing PDF…'],
+  'Не удалось скачать PDF. Попробуйте ещё раз.': [
+    'PDF жүктеп алу мүмкін болмады. Қайталап көріңіз.',
+    'Could not download the PDF. Please try again.',
+  ],
+  'Справка для места практики': [
+    'Практика орнына арналған анықтама',
+    'Enrollment statement for a placement host',
+  ],
+  'Перечень дисциплин семестра': ['Семестр пәндерінің тізімі', 'Semester course list'],
+  'Справка об успеваемости для стипендиальной заявки': [
+    'Стипендияға өтінім беру үшін үлгерім туралы анықтама',
+    'Academic results for a scholarship application',
+  ],
+  'Сведения о курсе и направлении обучения для организации, принимающей студента на профессиональную практику.':
+    [
+      'Студенттің кәсіптік практикасын ұйымдастыратын мекемеге ұсыну үшін оның курсы мен оқу бағыты көрсетілген.',
+      'This statement lists the student’s year and field of study for the organisation hosting their professional placement.',
+    ],
+  'Дисциплины, включённые в учебный план группы на выбранный семестр.': [
+    'Таңдалған семестрде топтың оқу жоспарына енгізілген пәндер.',
+    'The following courses are included in the group’s study plan for the selected semester.',
+  ],
+  'Учебный план на этот семестр ещё не опубликован.': [
+    'Бұл семестрдің оқу жоспары әлі жарияланбаған.',
+    'The study plan for this semester has not been published yet.',
+  ],
+  'Сводка результатов сессии для подготовки стипендиальной заявки. Решение о назначении стипендии принимает университет.':
+    [
+      'Стипендияға өтінім беруге арналған сессия қорытындысы. Стипендия тағайындау туралы шешімді университет қабылдайды.',
+      'This summary lists the end-of-semester results for a scholarship application. The university decides whether to award a scholarship.',
+    ],
+  'Дисциплин с итоговой оценкой': [
+    'Қорытынды бағасы қойылған пәндер',
+    'Courses with a final grade',
+  ],
+  'За выбранный семестр пока нет итоговых оценок.': [
+    'Таңдалған семестр бойынша қорытынды бағалар әлі қойылмаған.',
+    'No final grades have been recorded for the selected semester.',
+  ],
+  'Путеводитель студента AIU': ['AIU студентінің анықтамалығы', 'AIU student guide'],
+  'Справка для академической мобильности': [
+    'Академиялық ұтқырлыққа арналған анықтама',
+    'Academic mobility statement',
+  ],
+  'Выписка из зачётно-экзаменационной ведомости': [
+    'Сынақ-емтихан ведомосынан үзінді',
+    'Examination record extract',
+  ],
+  'Справка об успеваемости для академической мобильности': [
+    'Академиялық ұтқырлыққа арналған үлгерім анықтамасы',
+    'Academic performance statement for mobility',
+  ],
+  'Сведения об обучении для подачи документов на заселение в AIU-Dorms.': [
+    'AIU-Dorms жатақханасына орналасуға құжат тапсыру үшін берілетін оқу туралы мәліметтер.',
+    'Enrollment details for an application to AIU-Dorms.',
+  ],
+  Получатель: ['Алушы', 'Recipient'],
+  'Для заявки на академическую мобильность. Приведены опубликованные рейтинги и итоговые оценки по доступным семестрам.':
+    [
+      'Академиялық ұтқырлыққа өтінім беру үшін. Мұнда қолжетімді семестрлер бойынша жарияланған рейтингтер мен қорытынды бағалар көрсетілген.',
+      'For an academic mobility application. This statement lists published period ratings and final grades across the available semesters.',
+    ],
+  'За этот семестр экзаменационные и итоговые оценки ещё не выставлены.': [
+    'Бұл семестрдің емтихан және қорытынды бағалары әлі қойылмаған.',
+    'Exam and final grades have not yet been recorded for this semester.',
+  ],
+  'В журнале пока нет опубликованных рейтингов или итоговых оценок.': [
+    'Журналда әзірге жарияланған рейтингтер немесе қорытынды бағалар жоқ.',
+    'There are no published period ratings or final grades yet.',
+  ],
+  'Документы для заселения в AIU-Dorms': [
+    'AIU-Dorms жатақханасына орналасуға қажетті құжаттар',
+    'AIU-Dorms application documents',
+  ],
+  'Академическая политика AIU': ['AIU академиялық саясаты', 'AIU academic policy'],
   Лекции: ['Дәрістер', 'Lectures'],
   Практики: ['Практикалық сабақтар', 'Practical classes'],
   Присутствие: ['Қатысты', 'Present'],
@@ -219,7 +376,7 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   ],
   'Журнал (ЖТУ)': ['Үлгерім журналы', 'Academic journal'],
   Статистика: ['Статистика', 'Statistics'],
-  'Справки и транскрипт': ['Анықтамалар мен транскрипт', 'Certificates and transcript'],
+  Справки: ['Анықтамалар', 'Certificates'],
   'Калькулятор и прогноз': ['Калькулятор және болжам', 'Calculator and forecast'],
   Обзор: ['Шолу', 'Overview'],
   Студенты: ['Студенттер', 'Students'],
@@ -358,7 +515,6 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   'Недели 1–7': ['1–7-апталар', 'Weeks 1–7'],
   'Недели 8–15': ['8–15-апталар', 'Weeks 8–15'],
   'Записи за пределами 15 недель': ['15 аптадан тыс жазбалар', 'Records outside the 15 weeks'],
-  'Список оценок': ['Бағалар тізімі', 'Grade list'],
   'Итог = ((Р1 + Р2) / 2) × 0,6 + экзамен × 0,4': [
     'Қорытынды = ((Р1 + Р2) / 2) × 0,6 + емтихан × 0,4',
     'Final grade = ((R1 + R2) / 2) × 0.6 + exam × 0.4',
@@ -533,6 +689,11 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   Назначения: ['Тағайындаулар', 'Teaching assignments'],
   Пользователь: ['Пайдаланушы', 'User'],
   'Изменить: {name}': ['Өзгерту: {name}', 'Edit: {name}'],
+  'Новые пользователи': ['Жаңа пайдаланушылар', 'New users'],
+  'Назначить группу': ['Топты тағайындау', 'Assign group'],
+  'Назначить группу: {name}': ['{name}: топты тағайындау', 'Assign group to {name}'],
+  'Все студенты распределены': ['Барлық студенттер топқа бекітілді', 'All students have a group'],
+  'Здесь появятся студенты, ожидающие назначения группы.': ['Топ күтіп тұрған студенттер осында көрсетіледі.', 'Students waiting for a group will appear here.'],
   'Пользователи и группы': ['Пайдаланушылар мен топтар', 'Users and groups'],
   'Справочники учебного пространства.': [
     'Оқу кеңістігінің анықтамалықтары.',

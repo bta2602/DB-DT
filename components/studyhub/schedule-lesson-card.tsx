@@ -47,7 +47,11 @@ export function ScheduleLessonCard({
         onClick={() => setExpanded((value) => !value)}
       >
         <span className={styles.time}>
-          <time dateTime={schedule.startsAt || undefined}>{formatTime(schedule.startsAt)}</time>
+          {schedule.startsAt ? (
+            <time dateTime={schedule.startsAt}>{formatTime(schedule.startsAt)}</time>
+          ) : (
+            <span>—</span>
+          )}
           {schedule.endsAt && (
             <small>
               <time dateTime={schedule.endsAt}>{formatTime(schedule.endsAt)}</time>
@@ -91,12 +95,15 @@ export function ScheduleLessonCard({
               <dd>{room?.name || '—'}</dd>
               {room?.buildingAddress && (
                 <dd>
-                  <CampusDirections
-                    room={room}
-                    showAddress={!room.name.includes(room.buildingAddress)}
-                  />
+                  <CampusDirections room={room} roomNameShown />
                 </dd>
               )}
+            </div>
+          )}
+          {lesson.note && (
+            <div>
+              <dt>{t('Примечание')}</dt>
+              <dd>{lesson.note}</dd>
             </div>
           )}
         </dl>

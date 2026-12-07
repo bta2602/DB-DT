@@ -1,0 +1,87 @@
+.bell {
+  position: relative;
+  flex-shrink: 0;
+}
+.dot {
+  position: absolute;
+  top: 15%;
+  right: 15%;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--campus-accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.dialog:global(.studyhub-dialog) {
+  width: min(29rem, calc(100vw - 1rem));
+}
+.toolbar,
+.meta,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+}
+.toolbar {
+  justify-content: space-between;
+  color: var(--campus-muted);
+}
+.list {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.list li {
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--campus-rule);
+  overflow-wrap: anywhere;
+}
+.list li[data-unread='true'] {
+  background: color-mix(in srgb, var(--campus-accent) 6%, var(--surface));
+}
+.meta {
+  color: var(--campus-muted);
+  font-size: 0.8rem;
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+}
+.list strong {
+  font-size: 0.96rem;
+}
+.list p {
+  margin: 0.35rem 0;
+  white-space: pre-line;
+}
+.actions {
+  margin-top: 0.4rem;
+}
+.actions:empty {
+  display: none;
+}
+.actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--campus-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.actions :is(a, button):hover {
+  text-decoration: underline;
+}
+@media (max-width: 36rem) {
+  .dialog:global(.studyhub-dialog) {
+    max-height: 85dvh;
+  }
+}

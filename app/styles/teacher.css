@@ -809,6 +809,13 @@
   width: fit-content;
   max-width: 100%;
 }
+.assignment-create-type .lesson-kind-tabs button {
+  flex: 0 1 auto;
+  min-height: var(--touch-target);
+  font-size: var(--text-xs);
+  word-break: normal;
+  overflow-wrap: normal;
+}
 .assignment-create-context {
   display: flex;
   align-items: flex-start;

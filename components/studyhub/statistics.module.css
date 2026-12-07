@@ -48,15 +48,8 @@
 }
 .control select,
 .control input {
-  display: block;
   padding-block: 8px;
   padding-inline: 39px 12px;
-}
-.control select {
-  appearance: none;
-  padding-inline-end: 34px;
-  text-overflow: ellipsis;
-  cursor: pointer;
 }
 .control svg {
   position: absolute;
@@ -69,11 +62,6 @@
 }
 .control .leading {
   inset-inline-start: 13px;
-}
-.control .chevron {
-  inset-inline-end: 12px;
-  width: 13px;
-  height: 13px;
 }
 .control input::placeholder {
   color: var(--campus-muted);
@@ -117,48 +105,6 @@
   .segmented button[aria-pressed='false']:hover {
     background: var(--campus-hover);
     color: var(--campus-ink);
-  }
-}
-/* Browsers with customizable selects can theme the open menu, too. */
-@supports (appearance: base-select) {
-  @media (pointer: fine) {
-    .control select,
-    .control select::picker(select) {
-      appearance: base-select;
-    }
-    .control select {
-      align-content: center;
-      white-space: nowrap;
-      overflow: hidden;
-    }
-    .control select::picker-icon {
-      display: none;
-    }
-    .control select::picker(select) {
-      margin-block: 4px;
-      padding: 5px;
-      max-height: min(42dvh, 19rem);
-      border: 1px solid var(--campus-rule);
-      border-radius: 15px;
-      background: var(--campus-paper);
-      color: var(--campus-ink);
-      box-shadow: var(--campus-shadow);
-      overscroll-behavior: contain;
-      backdrop-filter: blur(18px);
-    }
-    .control option {
-      padding: 8px 10px;
-      border-radius: 9px;
-      font: inherit;
-    }
-    .control option:is(:checked, :hover, :focus) {
-      background: var(--campus-hover);
-      color: var(--campus-accent);
-    }
-    .control option:focus-visible {
-      outline: 2px solid var(--focus);
-      outline-offset: -2px;
-    }
   }
 }
 @media (forced-colors: active) {

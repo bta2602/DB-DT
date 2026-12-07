@@ -1,9 +1,12 @@
 'use client';
+import { CompactFilters } from './compact-filters';
 import { DeletionInbox } from './deletion-requests';
+import { RecoveryInbox } from './recovery-inbox';
 import { IdentityCorrectionInbox } from './identity-corrections';
 import { PasswordVisibilityButton } from './password-visibility-button';
 
 import { useI18n } from './preferences';
+import { useSearchParams } from 'next/navigation';
 
 import { GroupIdentityFields, readGroupIdentity } from './group-identity-fields';
 import { SearchSelect } from './search-select';
@@ -27,7 +30,7 @@ import { ScheduleLoad } from './dashboard-insights';
 import { DeanViewSwitch, useDeanScheduleView } from './dean-schedule-view';
 import { AiScheduleGenerator } from './ai-schedule-generator';
 import registerStyles from './academic-register.module.css';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type {
   Bootstrap,
   Group,
@@ -41,6 +44,7 @@ import {
   dateKey,
   formatDate,
   formatTime,
+  formatWeekday,
   lessonStatus,
   lessonSchedule,
   lessonDay,
@@ -170,9 +174,7 @@ function LessonFilters({
               <option value="">{labels.allKinds}</option>
               {scope.kinds.map((kind) => (
                 <option key={kind} value={kind}>
-                  {kind === 'lecture' || kind === 'practice' || kind === 'srsp'
-                    ? labels[kind]
-                    : t(kind)}
+                  {kind === 'lecture' || kind === 'practice' ? labels[kind] : t(kind)}
                 </option>
               ))}
             </select>
@@ -279,7 +281,7 @@ export function LessonList({
         return (
           <article className={scheduleStyles.overviewLesson} key={lesson.id} data-status={status}>
             <div className={scheduleStyles.time}>
-              {lesson.kind === 'srsp' ? t('СРСП') : formatTime(schedule.startsAt)}
+              {formatTime(schedule.startsAt)}
               {schedule.endsAt && <small>{formatTime(schedule.endsAt)}</small>}
             </div>
             <div className={scheduleStyles.subject}>
@@ -745,12 +747,84 @@ export function AdminOverview() {
   );
 }
 
+const previewLessons = 2;
+const lessonBatch = 20;
+
+function ScheduleListDay({
+  date,
+  today,
+  lessons,
+  onEdit,
+}: {
+  date: string;
+  today: string;
+  lessons: Lesson[];
+  onEdit?: (lesson: Lesson) => void;
+}) {
+  const { t, locale } = useI18n();
+  const [limit, setLimit] = useState(previewLessons);
+  const listId = useId();
+  const expanded = limit > previewLessons;
+  const ordered = lessons
+    .map((lesson) => ({ lesson, key: lessonSortKey(lesson, lessons) }))
+    .sort((first, second) => first.key.localeCompare(second.key));
+  return (
+    <section className={scheduleStyles.day} data-current={date === today || undefined}>
+      <header className={scheduleStyles.dayHeading}>
+        <h2 className="schedule-date-title">
+          <time dateTime={date} aria-current={date === today ? 'date' : undefined}>
+            <span className={scheduleStyles.weekday}>{formatWeekday(date, locale)}</span>
+            {formatDate(date, locale)}
+          </time>
+        </h2>
+        {date === today && <span className={scheduleStyles.today}>{t('Сегодня')}</span>}
+      </header>
+      <div id={listId} className={expanded ? scheduleStyles.expandedLessons : undefined}>
+        <LessonList
+          lessons={ordered.slice(0, limit).map(({ lesson }) => lesson)}
+          onEdit={onEdit}
+          compact
+        />
+        {expanded && ordered.length > limit && (
+          <button
+            type="button"
+            className={scheduleStyles.moreLessons}
+            onClick={() => setLimit((count) => count + lessonBatch)}
+          >
+            {calendarCopy[locale].moreLessons} · {Math.min(lessonBatch, ordered.length - limit)}
+          </button>
+        )}
+      </div>
+      {ordered.length > previewLessons && (
+        <button
+          type="button"
+          className={scheduleStyles.moreLessons}
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setLimit(expanded ? previewLessons : previewLessons + lessonBatch)}
+        >
+          {expanded
+            ? t('Свернуть')
+            : calendarCopy[locale].groupCount + ' · ' + (ordered.length - previewLessons)}
+        </button>
+      )}
+    </section>
+  );
+}
+
 export function SchedulePage() {
   const { t, locale } = useI18n();
   const { data, user, now } = useStudyHub();
   const deanView = useDeanScheduleView();
   const [date, setDate] = useState(() => dateKey(new Date(now)));
   const [filterResetKey, setFilterResetKey] = useState(0);
+  const layout = useBrowserStorage<'grid' | 'list'>({
+    userId: user?.id,
+    area: 'preferences',
+    entityId: 'schedule-layout',
+    fallback: 'grid',
+    validate: (value): value is 'grid' | 'list' => value === 'grid' || value === 'list',
+  });
   const storage = useBrowserStorage({
     userId: user?.id,
     area: 'filters',
@@ -874,7 +948,7 @@ export function SchedulePage() {
               <Icon name="arrow" className="sm" />
             </button>
           </div>
-          <div className="tabs" role="group" aria-label={t('Вид расписания')}>
+          <div className="tabs" role="group" aria-label={calendarCopy[locale].period}>
             {(['day', 'week'] as const).map((value) => (
               <button
                 type="button"
@@ -885,6 +959,21 @@ export function SchedulePage() {
                 onClick={() => storage.setValue({ ...filters, mode: value })}
               >
                 {value === 'day' ? t('День') : t('Неделя')}
+              </button>
+            ))}
+          </div>
+          <div className="tabs" role="group" aria-label={t('Вид расписания')}>
+            {(['grid', 'list'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={layout.value === value ? 'active' : ''}
+                aria-pressed={layout.value === value}
+                disabled={!layout.ready}
+                onClick={() => layout.setValue(value)}
+              >
+                <Icon name={value === 'grid' ? 'grid' : 'menu'} className="sm" />
+                {calendarCopy[locale][value]}
               </button>
             ))}
           </div>
@@ -923,17 +1012,34 @@ export function SchedulePage() {
       </div>
       {admin && <SetupHint onOpen={() => setEditing('new')} />}
       {user?.role === 'dean' && <ScheduleLoad lessons={filtered} />}
-      <ScheduleCalendar
-        dates={dates}
-        lessonsByDay={lessonsByDay}
-        today={today}
-        selected={date}
-        onDay={(day) => {
-          setDate(day);
-          storage.setValue({ ...filters, mode: 'day' });
-        }}
-        onEdit={admin ? setEditing : undefined}
-      />
+      {layout.value === 'list' ? (
+        <div
+          key={dates[0] + mode}
+          className={`${scheduleStyles.days} ${mode === 'week' ? scheduleStyles.week : ''}`}
+        >
+          {dates.map((day) => (
+            <ScheduleListDay
+              key={day}
+              date={day}
+              today={today}
+              lessons={lessonsByDay.get(day) || []}
+              onEdit={admin ? setEditing : undefined}
+            />
+          ))}
+        </div>
+      ) : (
+        <ScheduleCalendar
+          dates={dates}
+          lessonsByDay={lessonsByDay}
+          today={today}
+          selected={date}
+          onDay={(day) => {
+            setDate(day);
+            storage.setValue({ ...filters, mode: 'day' });
+          }}
+          onEdit={admin ? setEditing : undefined}
+        />
+      )}
       {editing && (admin || (canCreateLesson && editing === 'new')) && (
         <LessonEditor
           lesson={editing === 'new' ? undefined : editing}
@@ -1079,10 +1185,19 @@ export function RoomsPage() {
   );
 }
 
+type PeopleTab = Exclude<DirectoryKind, 'rooms'> | 'new';
 export function PeoplePage() {
+  const requested = useSearchParams().get('tab');
+  const section = requested === 'new' || requested === 'groups' || requested === 'subjects' || requested === 'teachingAssignments' ? requested : 'users';
+  return <PeopleDirectory key={section} section={section} />;
+}
+
+function PeopleDirectory({ section }: { section: PeopleTab }) {
   const { t, locale } = useI18n();
   const { data } = useStudyHub();
-  const [tab, setTab] = useState<Exclude<DirectoryKind, 'rooms'>>('users');
+  const pending = section === 'new';
+  const tab = section === 'new' ? 'users' : section;
+  const newUsers = data.users.filter((u) => u.role === 'student' && !u.groupId);
   const [editing, setEditing] = useState<Editor | null>(null);
   const [query, setQuery] = useState('');
   const [filterResetKey, setFilterResetKey] = useState(0);
@@ -1102,7 +1217,7 @@ export function PeoplePage() {
   const matches = (...values: string[]) =>
     values.join(' ').toLocaleLowerCase(locale).includes(search);
   const filtered = {
-    users: data.users.filter(
+    users: (pending ? newUsers : data.users).filter(
       (user) =>
         (!role || user.role === role) &&
         (!group || user.groupId === group) &&
@@ -1164,6 +1279,7 @@ export function PeoplePage() {
   const start = currentPage * pageSize;
   const tabs = {
     users: t('Пользователи'),
+    new: t('Новые пользователи') + ' · ' + newUsers.length,
     groups: t('Группы'),
     subjects: t('Предметы'),
     teachingAssignments: t('Назначения'),
@@ -1179,9 +1295,9 @@ export function PeoplePage() {
       type="button"
       className="button small"
       onClick={() => setEditing({ kind, item })}
-      aria-label={t('Изменить: {name}', { name: item.name })}
+      aria-label={t(pending ? 'Назначить группу: {name}' : 'Изменить: {name}', { name: item.name })}
     >
-      {t('Изменить')}
+      {pending ? t('Назначить группу') : t('Изменить')}
     </button>
   );
   return (
@@ -1189,7 +1305,7 @@ export function PeoplePage() {
       <PageHeading
         title={t('Пользователи и группы')}
         description={t('Справочники учебного пространства.')}
-        action={
+        action={!pending && (
           <button
             type="button"
             className="button primary"
@@ -1198,7 +1314,7 @@ export function PeoplePage() {
             <Icon name="plus" className="sm" />
             {t('Добавить')}
           </button>
-        }
+        )}
       />
       <Statistics
         items={[
@@ -1208,6 +1324,7 @@ export function PeoplePage() {
         ]}
       />
       <IdentityCorrectionInbox />
+      <RecoveryInbox />
       <DeletionInbox />
       <div
         className={`tabs directory-tabs ${registerStyles.directoryTabs}`}
@@ -1218,13 +1335,13 @@ export function PeoplePage() {
           <button
             type="button"
             key={value}
-            className={tab === value ? 'active' : ''}
-            aria-pressed={tab === value}
+            className={section === value ? 'active' : ''}
+            aria-pressed={section === value}
             onClick={() => {
-              setTab(value as typeof tab);
-              setSort({ key: '0', direction: 'asc' });
-              setQuery('');
-              setPage(0);
+              const url = new URL(window.location.href);
+              if (value === 'users') url.searchParams.delete('tab');
+              else url.searchParams.set('tab', value);
+              window.history.replaceState(null, '', url);
             }}
           >
             {title}
@@ -1232,111 +1349,113 @@ export function PeoplePage() {
         ))}
       </div>
       <div className={`control-panel ${registerStyles.filters} ${registerStyles.registryFilters}`}>
-        <div className="control-grid">
-          <Field label={t('Поиск по справочнику')}>
-            <input
-              type="search"
-              value={query}
-              placeholder={tab === 'users' ? t('Имя, почта или группа') : t('Название или имя')}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(0);
-              }}
-            />
-          </Field>
-          {tab === 'users' && (
-            <>
-              <Field label={t('Роль пользователя')}>
-                <select
-                  value={role}
-                  onChange={(event) => {
-                    setRole(event.target.value);
-                    setGroup('');
+        <CompactFilters summary={`${labels.found}: ${count}`}>
+          <div className="control-grid">
+            <Field label={t('Поиск по справочнику')}>
+              <input
+                type="search"
+                value={query}
+                placeholder={tab === 'users' ? t('Имя, почта или группа') : t('Название или имя')}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(0);
+                }}
+              />
+            </Field>
+            {tab === 'users' && !pending && (
+              <>
+                <Field label={t('Роль пользователя')}>
+                  <select
+                    value={role}
+                    onChange={(event) => {
+                      setRole(event.target.value);
+                      setGroup('');
+                      setTeacherSubject('');
+                      setPage(0);
+                    }}
+                  >
+                    <option value="">{t('Все роли')}</option>
+                    {Object.entries(roles).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {t(label)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <SearchSelect
+                  resetKey={filterResetKey}
+                  label={t('Учебная группа')}
+                  options={data.groups}
+                  value={group}
+                  placeholder={t('Все группы')}
+                  onChange={(value) => {
+                    setGroup(value);
+                    setRole(value ? 'student' : role);
                     setTeacherSubject('');
                     setPage(0);
                   }}
+                />
+                {isInstructorRole(role) && (
+                  <SearchSelect
+                    resetKey={filterResetKey}
+                    label={t('Предмет')}
+                    options={data.subjects}
+                    value={teacherSubject}
+                    placeholder={labels.allSubjects}
+                    onChange={(value) => {
+                      setTeacherSubject(value);
+                      setPage(0);
+                    }}
+                  />
+                )}
+              </>
+            )}
+            {tab === 'groups' && (
+              <Field label={t('Курс')}>
+                <select
+                  value={course}
+                  onChange={(event) => {
+                    setCourse(event.target.value);
+                    setPage(0);
+                  }}
                 >
-                  <option value="">{t('Все роли')}</option>
-                  {Object.entries(roles).map(([value, label]) => (
+                  <option value="">{labels.allCourses}</option>
+                  {courses.map((value) => (
                     <option key={value} value={value}>
-                      {t(label)}
+                      {value}
                     </option>
                   ))}
                 </select>
               </Field>
-              <SearchSelect
-                resetKey={filterResetKey}
-                label={t('Учебная группа')}
-                options={data.groups}
-                value={group}
-                placeholder={t('Все группы')}
-                onChange={(value) => {
-                  setGroup(value);
-                  setRole(value ? 'student' : role);
-                  setTeacherSubject('');
-                  setPage(0);
-                }}
-              />
-              {isInstructorRole(role) && (
-                <SearchSelect
-                  resetKey={filterResetKey}
-                  label={t('Предмет')}
-                  options={data.subjects}
-                  value={teacherSubject}
-                  placeholder={labels.allSubjects}
-                  onChange={(value) => {
-                    setTeacherSubject(value);
-                    setPage(0);
-                  }}
-                />
-              )}
-            </>
-          )}
-          {tab === 'groups' && (
-            <Field label={t('Курс')}>
-              <select
-                value={course}
-                onChange={(event) => {
-                  setCourse(event.target.value);
-                  setPage(0);
-                }}
-              >
-                <option value="">{labels.allCourses}</option>
-                {courses.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-        </div>
-        <div className="control-actions">
-          <p className="control-status" role="status">
-            {labels.found}: {count}
-          </p>
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
-              setQuery('');
-              setRole('');
-              setGroup('');
-              setTeacherSubject('');
-              setCourse('');
-              setPage(0);
-              setFilterResetKey((key) => key + 1);
-            }}
-          >
-            {labels.reset}
-          </button>
-        </div>
+            )}
+          </div>
+          <div className="control-actions">
+            <p className="control-status" role="status">
+              {labels.found}: {count}
+            </p>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setQuery('');
+                setRole('');
+                setGroup('');
+                setTeacherSubject('');
+                setCourse('');
+                setPage(0);
+                setFilterResetKey((key) => key + 1);
+              }}
+            >
+              {labels.reset}
+            </button>
+          </div>
+        </CompactFilters>
       </div>
       {!count ? (
         <EmptyState
-          title={data[tab].length ? t('Ничего не найдено') : t('Пока пусто')}
+          title={pending && !newUsers.length ? t('Все студенты распределены') : data[tab].length ? t('Ничего не найдено') : t('Пока пусто')}
           description={
-            data[tab].length
+            pending && !newUsers.length ? t('Здесь появятся студенты, ожидающие назначения группы.') : data[tab].length
               ? t('Измените поисковый запрос или фильтры.')
               : t('Добавьте первую запись с помощью кнопки выше.')
           }
@@ -1347,7 +1466,7 @@ export function PeoplePage() {
           sort={sort}
           onSort={changeSort}
           actionColumn={tab !== 'teachingAssignments'}
-          label={tabs[tab]}
+          label={tabs[section]}
         >
           {tab === 'users' &&
             sorted.users.slice(start, start + pageSize).map((user) => (

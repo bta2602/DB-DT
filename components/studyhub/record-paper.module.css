@@ -1,0 +1,136 @@
+.sheet:global(.record-paper) {
+  position: relative;
+  isolation: isolate;
+  min-height: min(1120px, 141vw);
+  padding: clamp(26px, 4.4vw, 53px) clamp(22px, 4.3vw, 56px) 54px clamp(24px, 8.6vw, 113px);
+  color: #151519;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.sheet .watermark {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.watermark span {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-32deg);
+  color: #e3e5eb;
+  font:
+    700 clamp(2.7rem, 8vw, 6.2rem)/1 'Record Serif',
+    Georgia,
+    serif;
+  white-space: nowrap;
+}
+.sheet .letterhead {
+  display: grid;
+  grid-template-columns: 45% 18% 1fr;
+  align-items: start;
+  width: 100%;
+  max-width: none;
+  gap: 0;
+}
+.letterhead div {
+  display: grid;
+  padding-inline-end: 12%;
+}
+.letterhead img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sheet .letterhead strong,
+.sheet .letterhead span {
+  font-size: 0.835rem;
+  font-weight: 400;
+  color: inherit;
+  line-height: 1.32;
+}
+.sheet h2 {
+  margin: clamp(26px, 3.7vw, 47px) 0 18px;
+  font-size: 1.08rem;
+  line-height: 1.25;
+}
+.sheet .prose {
+  text-indent: 2.25em;
+  text-align: start;
+}
+.sheet .contract {
+  margin-block: 12px;
+}
+.sheet .end {
+  margin: 0;
+  padding-top: clamp(34px, 5vw, 70px);
+  font-size: 0.85rem;
+  color: #28282e;
+}
+.sheet .end time {
+  color: inherit;
+}
+.verification {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #575961;
+}
+.verification strong {
+  display: block;
+  font-weight: 400;
+}
+.verification a {
+  color: inherit;
+  text-decoration: underline;
+}
+.verification .code {
+  flex: 0 0 auto;
+  display: block;
+}
+.code svg {
+  display: block;
+  width: clamp(72px, 10vw, 104px);
+  height: auto;
+}
+.code:focus-visible {
+  outline: 2px solid var(--campus-accent);
+}
+@media screen and (max-width: 550px) {
+  .sheet:global(.record-paper) {
+    padding-inline: 16px;
+    font-size: 0.95rem;
+  }
+  .sheet .letterhead {
+    grid-template-columns: 65% minmax(48px, 20%) 1fr;
+  }
+  .sheet .letterhead span,
+  .sheet .letterhead strong {
+    font-size: 0.77rem;
+  }
+  .sheet .prose {
+    text-indent: 1.5em;
+  }
+}
+@media print {
+  .sheet .watermark,
+  .sheet .watermark span {
+    background: transparent !important;
+  }
+  .sheet .watermark span {
+    color: #d6d6d6 !important;
+    print-color-adjust: exact;
+  }
+  .sheet .end,
+  .sheet .verification,
+  .sheet .letterhead {
+    break-inside: avoid;
+  }
+  .sheet .code svg {
+    print-color-adjust: exact;
+  }
+}

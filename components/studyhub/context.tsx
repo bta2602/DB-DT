@@ -37,6 +37,7 @@ type StudyHubContextValue = {
   refresh: () => Promise<void>;
   reloadSession: () => Promise<Session>;
   switchRole: (role: AccountMode) => Promise<Session>;
+  saveProfilePhoto: (user: User, file: File | null) => Promise<void>;
   mutate: (method: string, path: string, body: unknown) => Promise<void>;
   notify: (message: string) => void;
   downloadFile: (id: string, name?: string) => Promise<void>;
@@ -107,7 +108,7 @@ export function StudyHubProvider({
           headers,
           credentials: 'same-origin',
           cache: 'no-store',
-          signal: AbortSignal.timeout(multipart || path === workspacePath ? 60000 : 20000),
+          signal: AbortSignal.timeout(multipart || path === workspacePath || path.startsWith('/api/schedule-drafts') ? 60000 : 20000),
           body:
             options.body === undefined
               ? undefined
@@ -220,7 +221,9 @@ export function StudyHubProvider({
         if (!current?.user) return current;
         const userId = current.user.id;
         const updated = next.users.find((item) => item.id === userId);
-        return updated ? { ...current, user: updated } : current;
+        return updated && updated.version >= current.user.version
+          ? { ...current, user: updated }
+          : current;
       });
       setError('');
     } catch (cause) {
@@ -266,6 +269,31 @@ export function StudyHubProvider({
       }
     },
     [request, refresh],
+  );
+
+  const saveProfilePhoto = useCallback(
+    async (user: User, file: File | null) => {
+      let body: FormData | { version: number; resetPhoto: true };
+      if (file) {
+        body = new FormData();
+        body.set('version', String(user.version));
+        body.set('file', file);
+      } else {
+        body = { version: user.version, resetPhoto: true };
+      }
+      const { photo } = await request<{
+        photo: { id: string; photoId: string | null; version: number };
+      }>('/api/profile', { method: 'PATCH', body });
+      const applyPhoto = (entry: User) =>
+        entry.id === photo.id && entry.version <= photo.version
+          ? { ...entry, version: photo.version, photoId: photo.photoId ?? undefined }
+          : entry;
+      setSession((current) =>
+        current?.user ? { ...current, user: applyPhoto(current.user) } : current,
+      );
+      setData((current) => ({ ...current, users: current.users.map(applyPhoto) }));
+    },
+    [request],
   );
 
   const notify = useCallback((message: string) => setNotice(message), []);
@@ -327,6 +355,7 @@ export function StudyHubProvider({
         refresh,
         reloadSession,
         switchRole,
+        saveProfilePhoto,
         mutate,
         notify,
         downloadFile,

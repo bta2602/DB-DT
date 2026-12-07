@@ -6,7 +6,7 @@ import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { Field, PageHeading, EmptyState } from './shared';
 import { gradeRequestLabels } from '@/lib/studyhub/grade-request-labels';
-import { formatDate, lessonKindLabel } from '@/lib/studyhub/client-utils';
+import { formatDate, formatFullDate, lessonKindLabel } from '@/lib/studyhub/client-utils';
 import { ApprovedGradeEditor, type GradeRequestRecord } from './approved-grade-editor';
 import styles from './grade-requests.module.css';
 
@@ -133,7 +133,7 @@ export function GradeRequests() {
   return (
     <div className={styles.page}>
       <PageHeading
-        title={copy.title}
+        title={t('Запросы на изменение оценок')}
         action={
           <button
             type="button"
@@ -189,11 +189,7 @@ export function GradeRequests() {
         <article className={'card card-pad ' + styles.card} key={row.id}>
           <div>
             <span className="small muted">
-              {new Intl.DateTimeFormat(locale, {
-                dateStyle: 'medium',
-                timeZone: 'Asia/Qyzylorda',
-              }).format(new Date(row.date + 'T12:00:00Z'))}{' '}
-              · {row.groupName}
+              {formatFullDate(row.date, locale)} · {row.groupName}
             </span>
             <span className={styles.state} data-status={row.status}>
               {copy[row.status]}

@@ -172,7 +172,7 @@ test('the journal keeps the student’s marks and uses the practice date for lin
   assert.deepEqual(studentJournalCalendar(data, student, subjectId, period).periods, [period]);
 });
 
-test('the calculator starts on a current course and a future-only subject opens in its own term', () => {
+test('the journal opens an assigned current course and never falls back to the global catalogue', () => {
   const spring = { academicYear: 2026, semester: 2 };
   const older = { academicYear: 2025, semester: 1 };
   const data = {
@@ -187,6 +187,7 @@ test('the calculator starts on a current course and a future-only subject opens 
     periodMarks: [marks({ ...older, subjectId: 'old' })],
   };
   assert.equal(currentPlanSubject(data, student.groupId, period).id, 'current');
+  assert.equal(currentPlanSubject(data, student.groupId, { academicYear: 2027, semester: 1 }), undefined);
   assert.deepEqual(studentJournalCalendar(data, student, 'first-future', period).defaultPeriod, spring);
   assert.deepEqual(studentJournalCalendar(data, student, 'old', period).defaultPeriod, older);
   assert.deepEqual(studentJournalCalendar(data, student, 'current', period).defaultPeriod, period);

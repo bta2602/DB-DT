@@ -8,6 +8,10 @@ import { StudentInsights } from './dashboard-insights';
 import { isTimetableLesson } from '@/lib/studyhub/schedule-filters';
 import { studentStatistics } from '@/lib/studyhub/student-statistics.mjs';
 import { campusDate, lessonPeriod } from '@/lib/studyhub/lesson-rules.mjs';
+import {
+  currentStudentSubjectAverage,
+  currentStudentSubjectIds,
+} from '@/lib/studyhub/student-subjects.mjs';
 
 import { SearchSelect } from './search-select';
 import {
@@ -28,10 +32,8 @@ import {
   type DeadlineFilter,
 } from '@/lib/studyhub/deadlines';
 import {
-  average,
   formatDate,
   formatTime,
-  numericGrade,
   lessonKindLabel,
   statusNames,
 } from '@/lib/studyhub/client-utils';
@@ -565,25 +567,6 @@ function StudentTasks({ initialId }: { initialId: string | null }) {
   );
 }
 
-function subjectAverage(data: Bootstrap, studentId: string | undefined, subjectId: string) {
-  const lessons = new Set(data.lessons.filter((l) => l.subjectId === subjectId).map((l) => l.id));
-  // Linked reviews already contribute to their lesson's grade in the journal.
-  const standalone = new Set(
-    data.assignments.filter((a) => a.subjectId === subjectId && !a.lessonId).map((a) => a.id),
-  );
-  return average([
-    ...data.grades
-      .filter((g) => g.studentId === studentId && lessons.has(g.lessonId))
-      .map(numericGrade),
-    ...data.submissions
-      .filter(
-        (s) =>
-          s.studentId === studentId && s.status === 'reviewed' && standalone.has(s.assignmentId),
-      )
-      .map((s) => s.grade),
-  ]);
-}
-
 export function SubjectsPage() {
   const tools = useSearchParams().get('tools') === 'grades';
   return <SubjectBrowser key={String(tools)} openTools={tools} />;
@@ -594,6 +577,14 @@ function SubjectBrowser({ openTools }: { openTools: boolean }) {
   const { data, user, downloadFile, notify, now } = useStudyHub();
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
   const [tab, setTab] = useState<'journal' | 'materials'>('journal');
+  const currentPeriod = journalPeriodOf(now);
+  const studentSubjectIds = currentStudentSubjectIds(
+    data,
+    user?.id,
+    user?.groupId,
+    currentPeriod,
+  );
+  const studentSubjects = data.subjects.filter((item) => studentSubjectIds.has(item.id));
   const subject =
     selectedId === undefined && openTools
       ? currentPlanSubject(data, user?.groupId, journalPeriodOf(now))
@@ -603,10 +594,16 @@ function SubjectBrowser({ openTools }: { openTools: boolean }) {
       <>
         <PageHeading title={t('Журнал (ЖТУ)')} description={t('Оценки и учебные материалы.')} />
         <StudentArchive />
-        {data.subjects.length ? (
+        {studentSubjects.length ? (
           <div className="subject-grid">
-            {data.subjects.map((item) => {
-              const score = subjectAverage(data, user?.id, item.id);
+            {studentSubjects.map((item) => {
+              const score = currentStudentSubjectAverage(
+                data,
+                user?.id,
+                user?.groupId,
+                item.id,
+                currentPeriod,
+              );
               return (
                 <button
                   type="button"

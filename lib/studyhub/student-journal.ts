@@ -148,7 +148,7 @@ export function currentPlanSubject(data: Bootstrap, groupId: string | null | und
   const active = new Set(data.groupSubjects
     .filter(plan => plan.groupId === groupId && semesterIndex(plan) === semesterIndex(current))
     .map(plan => plan.subjectId));
-  return data.subjects.find(subject => active.has(subject.id)) ?? data.subjects[0];
+  return data.subjects.find(subject => active.has(subject.id));
 }
 
 export function studentJournalCalendar(data: Bootstrap, user: Student, subjectId: string, current: Period) {

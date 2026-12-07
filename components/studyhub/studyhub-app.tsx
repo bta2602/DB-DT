@@ -28,6 +28,7 @@ import { ProfileAvatar } from './profile-avatar';
 import { RoleControl } from './role-control';
 import { Brand, EmptyState, Icon, Modal } from './shared';
 import { useI18n } from './preferences';
+import { useBrowserStorage } from './use-browser-storage';
 import { navigateSidebar, PreferenceControls } from './preference-controls';
 import { campusLabels } from '@/lib/studyhub/campus-labels';
 import { shellLabels } from '@/lib/studyhub/shell-labels';
@@ -77,6 +78,14 @@ export function StudyHubApp({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [menu, setMenu] = useState(false);
+  const [notificationSlot, setNotificationSlot] = useState<HTMLDivElement | null>(null);
+  const sidebar = useBrowserStorage({
+    userId: user?.id,
+    area: 'layout',
+    entityId: 'sidebar',
+    fallback: false,
+    validate: (value): value is boolean => typeof value === 'boolean',
+  });
   const compact = useSyncExternalStore(subscribeNavigation, isCompactNavigation, isCompactOnServer);
   const [accountOpen, setAccountOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -228,7 +237,7 @@ export function StudyHubApp({
       />
       <aside
         onKeyDown={navigateSidebar}
-        className={`sidebar hub-navigation ${menu ? 'open' : ''}`}
+        className={`sidebar hub-navigation ${menu ? 'open' : ''} ${sidebar.value ? 'hub-navigation-collapsed' : ''}`}
         ref={navigation}
         id="main-navigation"
         role={menu ? 'dialog' : undefined}
@@ -283,6 +292,7 @@ export function StudyHubApp({
             </span>
             <span className="nav-title">{t('Мой профиль')}</span>
           </button>
+          <div ref={setNotificationSlot} className="hub-notification-slot" />
         </nav>
         <div className="sidebar-spacer" />
         <Link
@@ -331,8 +341,19 @@ export function StudyHubApp({
             )}
           </div>
           <div className="top-actions">
+            <button
+              type="button"
+              className="icon-btn hub-desktop-nav-toggle"
+              aria-label={t(sidebar.value ? 'Развернуть боковую панель' : 'Свернуть боковую панель')}
+              title={t(sidebar.value ? 'Развернуть боковую панель' : 'Свернуть боковую панель')}
+              aria-controls="main-navigation"
+              aria-expanded={!sidebar.value}
+              onClick={() => sidebar.setValue(!sidebar.value)}
+            >
+              <Icon name="menu" />
+            </button>
             <PreferenceControls />
-            <NotificationCenter key={user.id} />
+            <NotificationCenter key={user.id} sidebar={notificationSlot} onNavigate={() => setMenu(false)} />
             <button
               type="button"
               className="icon-btn refresh-button"

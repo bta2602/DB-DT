@@ -8,6 +8,7 @@ import { formatDate } from '@/lib/studyhub/client-utils';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { EmptyState, Icon, PageHeading } from './shared';
+import { CompactFilters } from './compact-filters';
 import { ReportSelect } from './report-select';
 import styles from './statistics.module.css';
 
@@ -187,39 +188,41 @@ export function StatisticsPage() {
       />
       <section className={styles.filterPanel} aria-label={copy.filters}>
         <div className={styles.controls}>
-          <fieldset className={styles.field}>
-            <legend className={styles.caption}>{copy.period}</legend>
-            <div className={styles.segmented}>
-              {(['term', '28d', '7d'] as const).map((key, i) => (
-                <button
-                  type="button"
-                  key={key}
-                  aria-pressed={range === key}
-                  onClick={() => {
-                    setError('');
-                    setRange(key);
-                  }}
-                >
-                  {[copy.term, copy.month, copy.week][i]}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <ReportSelect label={t('Группа')} icon="users" value={group} onChange={setGroup}>
-            <option value="">{copy.allGroups}</option>
-            {options(groups)}
-          </ReportSelect>
-          {user?.role !== 'teacher' && (
-            <ReportSelect
-              label={t('Преподаватель')}
-              icon="user"
-              value={teacher}
-              onChange={setTeacher}
-            >
-              <option value="">{copy.allTeachers}</option>
-              {options(teachers)}
+          <CompactFilters>
+            <fieldset className={styles.field}>
+              <legend className={styles.caption}>{copy.period}</legend>
+              <div className={styles.segmented}>
+                {(['term', '28d', '7d'] as const).map((key, i) => (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-pressed={range === key}
+                    onClick={() => {
+                      setError('');
+                      setRange(key);
+                    }}
+                  >
+                    {[copy.term, copy.month, copy.week][i]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <ReportSelect label={t('Группа')} icon="users" value={group} onChange={setGroup}>
+              <option value="">{copy.allGroups}</option>
+              {options(groups)}
             </ReportSelect>
-          )}
+            {user?.role !== 'teacher' && (
+              <ReportSelect
+                label={t('Преподаватель')}
+                icon="user"
+                value={teacher}
+                onChange={setTeacher}
+              >
+                <option value="">{copy.allTeachers}</option>
+                {options(teachers)}
+              </ReportSelect>
+            )}
+          </CompactFilters>
         </div>
         {current && report && (
           <p className={styles.period}>

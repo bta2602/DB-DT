@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { OwnProfile, User } from '@/lib/studyhub/api-contract';
 import { formatFullDate, roles } from '@/lib/studyhub/client-utils';
+import { studentGpa } from '@/lib/studyhub/grade-scale.mjs';
 import { splitLegacyName } from '@/lib/studyhub/user-names.mjs';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
@@ -59,6 +60,9 @@ export function ProfileForm({ user }: { user: User }) {
   const teachingSchools = teaching?.schoolNames ?? [];
   const group = data.groups.find((item) => item.id === user.groupId);
   const subgroup = data.users.find((item) => item.id === user.id)?.subgroup;
+  const gpa = user.role === 'student'
+    ? studentGpa(user.id, data.periodMarks, data.archivedResults)
+    : null;
 
   async function restorePhoto() {
     if (busy || !resetPhoto) return;
@@ -194,6 +198,21 @@ export function ProfileForm({ user }: { user: User }) {
         </p>
       )}
       <dl className={styles.details}>
+        {user.role === 'student' && (
+          <div>
+            <dt>{t('GPA по итоговым оценкам')}</dt>
+            <dd>
+              {gpa === null
+                ? '—'
+                : new Intl.NumberFormat(locale, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  }).format(gpa) + ' / 4'}
+              <br />
+              <small>{t('Все дисциплины имеют одинаковый вес')}</small>
+            </dd>
+          </div>
+        )}
         <div>
           <dt>{t('Фамилия')}</dt>
           <dd>{names.familyName || '—'}</dd>

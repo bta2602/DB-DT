@@ -10,6 +10,7 @@ import type {
 import { recordTypes } from '@/lib/studyhub/student-record';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
+import { CompactFilters } from './compact-filters';
 import { ReportSelect } from './report-select';
 import { Icon } from './shared';
 import styles from './record-history.module.css';
@@ -52,15 +53,7 @@ function HistoryRow({ item }: { item: RecordHistoryItem }) {
   return (
     <li className={styles.row}>
       <div className={styles.description}>
-        <a
-          className={styles.title}
-          href={'/records/' + token}
-          target="_blank"
-          rel="noreferrer"
-          title={item.title}
-        >
-          {title}
-        </a>
+        <strong className={styles.title}>{title}</strong>
         <div className={styles.metadata}>
           {item.issuedAt ? (
             <time dateTime={item.issuedAt}>{date}</time>
@@ -71,6 +64,15 @@ function HistoryRow({ item }: { item: RecordHistoryItem }) {
           {item.term && <span lang={item.language}>{item.term}</span>}
         </div>
       </div>
+      <a
+        className="button small"
+        href={'/records/' + token}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t('Предпросмотр') + ' · ' + title}
+      >
+        <Icon name="eye" className="sm" /> {t('Предпросмотр')}
+      </a>
       <button
         className="button small"
         type="button"
@@ -188,50 +190,52 @@ function HistoryList({ revision }: { revision: number }) {
         </button>
       </div>
       <div className={`${reportStyles.controls} ${styles.filters}`}>
-        <ReportSelect
-          label={t('Вид документа')}
-          icon="file"
-          value={filters.type}
-          onChange={(value) => change('type', value)}
-        >
-          <option value="">{t('Все виды')}</option>
-          {Object.entries(recordTypes).map(([key, label]) => (
-            <option key={key} value={key}>
-              {t(label)}
-            </option>
+        <CompactFilters>
+          <ReportSelect
+            label={t('Вид документа')}
+            icon="file"
+            value={filters.type}
+            onChange={(value) => change('type', value)}
+          >
+            <option value="">{t('Все виды')}</option>
+            {Object.entries(recordTypes).map(([key, label]) => (
+              <option key={key} value={key}>
+                {t(label)}
+              </option>
+            ))}
+          </ReportSelect>
+          <ReportSelect
+            label={t('Язык документа')}
+            icon="language"
+            value={filters.language}
+            onChange={(value) => change('language', value)}
+          >
+            <option value="">{t('Все языки')}</option>
+            {Object.entries(languageNames).map(([key, label]) => (
+              <option key={key} value={key} lang={key}>
+                {label}
+              </option>
+            ))}
+          </ReportSelect>
+          {(['from', 'to'] as const).map((key) => (
+            <label key={key} className={reportStyles.field}>
+              <span className={reportStyles.caption}>
+                {t(key === 'from' ? 'Дата выдачи с' : 'Дата выдачи по')}
+              </span>
+              <span className={`${reportStyles.control} ${styles.date}`}>
+                <input
+                  type="date"
+                  value={filters[key]}
+                  min={key === 'to' && filters.from ? filters.from : undefined}
+                  max={key === 'from' && filters.to ? filters.to : '9999-12-31'}
+                  onChange={(event) => change(key, event.target.value)}
+                  aria-invalid={invalidRange || undefined}
+                  aria-describedby={invalidRange ? 'history-date-error' : undefined}
+                />
+              </span>
+            </label>
           ))}
-        </ReportSelect>
-        <ReportSelect
-          label={t('Язык документа')}
-          icon="language"
-          value={filters.language}
-          onChange={(value) => change('language', value)}
-        >
-          <option value="">{t('Все языки')}</option>
-          {Object.entries(languageNames).map(([key, label]) => (
-            <option key={key} value={key} lang={key}>
-              {label}
-            </option>
-          ))}
-        </ReportSelect>
-        {(['from', 'to'] as const).map((key) => (
-          <label key={key} className={reportStyles.field}>
-            <span className={reportStyles.caption}>
-              {t(key === 'from' ? 'Дата выдачи с' : 'Дата выдачи по')}
-            </span>
-            <span className={`${reportStyles.control} ${styles.date}`}>
-              <input
-                type="date"
-                value={filters[key]}
-                min={key === 'to' && filters.from ? filters.from : undefined}
-                max={key === 'from' && filters.to ? filters.to : '9999-12-31'}
-                onChange={(event) => change(key, event.target.value)}
-                aria-invalid={invalidRange || undefined}
-                aria-describedby={invalidRange ? 'history-date-error' : undefined}
-              />
-            </span>
-          </label>
-        ))}
+        </CompactFilters>
       </div>
       {invalidRange ? (
         <p className={styles.error} id="history-date-error" role="alert">

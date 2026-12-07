@@ -16,12 +16,13 @@ import {
 import { SearchSelect } from './search-select';
 import {
   AssignmentAttachment,
+  FileActions,
   AssignmentSortSelect,
   orderedAssignments,
   type AssignmentOrder,
 } from './assignment-tools';
 import { useState, type FormEvent } from 'react';
-import type { Assignment, Bootstrap, Submission } from '@/lib/studyhub/api-contract';
+import type { Assignment, Submission } from '@/lib/studyhub/api-contract';
 import { allowedSubmissionExtensions, maxSubmissionBytes } from '@/lib/studyhub/api-contract';
 import {
   deadlineFilters,
@@ -156,7 +157,7 @@ function AssignmentDialog({
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
-  const { data, user, mutate, downloadFile, notify } = useStudyHub();
+  const { data, user, mutate, notify } = useStudyHub();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fileKey, setFileKey] = useState(0);
@@ -226,18 +227,7 @@ function AssignmentDialog({
       {submission && (
         <section className="drawer-section">
           <h3>{t('Отправленная работа')}</h3>
-          <button
-            type="button"
-            className="button"
-            onClick={() =>
-              void downloadFile(submission.file.id, submission.file.name).catch((failure) =>
-                notify(t(messageOf(failure))),
-              )
-            }
-          >
-            <Icon name="file" className="sm" />
-            {submission.file.name}
-          </button>
+          <FileActions file={submission.file} />
           <p className="muted small mt">
             {formatDate(submission.submittedAt, locale)}, {formatTime(submission.submittedAt)}
             {submittedLate(submission.submittedAt, assignment.dueAt) &&
@@ -574,7 +564,7 @@ export function SubjectsPage() {
 
 function SubjectBrowser({ openTools }: { openTools: boolean }) {
   const { t, locale } = useI18n();
-  const { data, user, downloadFile, notify, now } = useStudyHub();
+  const { data, user, now } = useStudyHub();
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
   const [tab, setTab] = useState<'journal' | 'materials'>('journal');
   const currentPeriod = journalPeriodOf(now);
@@ -674,19 +664,11 @@ function SubjectBrowser({ openTools }: { openTools: boolean }) {
         (materials.length ? (
           <div className="stack">
             {materials.map((material) => (
-              <button
-                className="button"
-                type="button"
-                key={material.id}
-                onClick={() =>
-                  void downloadFile(material.fileId, material.title).catch((failure) =>
-                    notify(t(messageOf(failure))),
-                  )
-                }
-              >
-                <Icon name="file" />
-                {material.title}
-              </button>
+              <FileActions key={material.id} file={{
+                id: material.fileId,
+                name: material.fileName ?? material.title,
+                mimeType: material.mimeType,
+              }} label={material.title} />
             ))}
           </div>
         ) : (

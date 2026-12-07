@@ -1,3 +1,14 @@
+.learning-file-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.learning-file-actions > span {
+  overflow-wrap: anywhere;
+}
+
 /* Shared presentation for the workspace, controls and teaching pages. */
 :root {
   font-size: 15px;

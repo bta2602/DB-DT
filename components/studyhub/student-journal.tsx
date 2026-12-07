@@ -24,6 +24,7 @@ export function StudentJournal({
   const headingId = useId();
   const semesterId = useId();
   const [selectedKey, setSelectedKey] = useState('');
+  const [showLetters, setShowLetters] = useState(false);
   const [view, setView] = useState<JournalView>(openTools ? 'results' : 'weekly');
 
   const current = journalPeriodOf(now);
@@ -66,10 +67,21 @@ export function StudentJournal({
       ) : !journal || !row ? (
         <JournalFeedback error={error} retry={retry} />
       ) : view === 'weekly' ? (
-        <JournalMatrix
-          weeks={journal.weeks}
-          students={[{ id: row.studentId, entries: row.entries }]}
-        />
+        <>
+          <label className="mini-filter-checkbox">
+            <input
+              type="checkbox"
+              checked={showLetters}
+              onChange={(event) => setShowLetters(event.target.checked)}
+            />
+            {t('Показывать буквенные оценки')}
+          </label>
+          <JournalMatrix
+            weeks={journal.weeks}
+            students={[{ id: row.studentId, entries: row.entries }]}
+            showLetters={showLetters}
+          />
+        </>
       ) : (
         <>
           <StudentSemesterResults marks={row.marks} />

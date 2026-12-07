@@ -8,6 +8,7 @@ import type {
 } from '@/lib/studyhub/api-contract';
 import { journalDate } from '@/lib/studyhub/journal-columns';
 import { dateKey } from '@/lib/studyhub/client-utils';
+import { gradeBand } from '@/lib/studyhub/grade-scale.mjs';
 import { academicTypeLabel } from '@/lib/studyhub/teacher-filters';
 import { useI18n } from './preferences';
 import { useStudyHub } from './context';
@@ -83,11 +84,13 @@ function Entry({
   student,
   action,
   highlight,
+  showLetters = false,
 }: {
   entry: SemesterJournalEntry;
   student: MatrixStudent;
   action?: EntryAction;
   highlight?: Highlight;
+  showLetters?: boolean;
 }) {
   const { locale, t } = useI18n();
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
@@ -97,7 +100,10 @@ function Entry({
     (entry.id === highlight.assignmentId ||
       entry.assignmentIds?.includes(highlight.assignmentId)) &&
     student.id === highlight.studentId;
-  const label = typeof entry.mark === 'number' ? format.format(entry.mark) : t(entry.mark ?? '—');
+  const letter = showLetters ? gradeBand(entry.mark)?.letter : undefined;
+  const label = typeof entry.mark === 'number'
+    ? [format.format(entry.mark), letter].filter(Boolean).join(' · ')
+    : t(entry.mark ?? '—');
   const date = journalDate(entry.date);
   const category = academicTypeLabel(entry.category, locale);
   const title = entry.title || category;
@@ -143,9 +149,11 @@ function Entry({
 export function JournalMatrix({
   weeks,
   students,
+  showLetters = false,
 }: {
   weeks: SemesterJournal['weeks'];
   students: MatrixStudent[];
+  showLetters?: boolean;
 }) {
   const { locale, t } = useI18n();
   const { now } = useStudyHub();
@@ -211,6 +219,7 @@ export function JournalMatrix({
                               key={entry.kind + ':' + entry.id}
                               entry={entry}
                               student={student}
+                              showLetters={showLetters}
                             />
                           ))
                         ) : (
@@ -225,7 +234,7 @@ export function JournalMatrix({
           ))}
         </table>
       </div>
-      <JournalFootnotes students={students} />
+      <JournalFootnotes students={students} showLetters={showLetters} />
     </>
   );
 }
@@ -234,10 +243,12 @@ export function JournalFootnotes({
   students,
   actionFor,
   highlight,
+  showLetters = false,
 }: {
   students: MatrixStudent[];
   actionFor?: (student: MatrixStudent, entry: SemesterJournalEntry) => EntryAction;
   highlight?: Highlight;
+  showLetters?: boolean;
 }) {
   const { locale, t } = useI18n();
   const outside = students.flatMap((student) =>
@@ -273,6 +284,7 @@ export function JournalFootnotes({
                   student={student}
                   action={actionFor?.(student, entry)}
                   highlight={highlight}
+                  showLetters={showLetters}
                 />
               </li>
             ))}

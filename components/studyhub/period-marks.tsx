@@ -11,6 +11,7 @@ import type {
   User,
 } from '@/lib/studyhub/api-contract';
 import { lessonPeriod, campusDate } from '@/lib/studyhub/lesson-rules.mjs';
+import { gradeBand } from '@/lib/studyhub/grade-scale.mjs';
 import { downloadCsv } from '@/lib/studyhub/journal-csv';
 import { journalDate, journalResultFormatter, journalStudentName } from '@/lib/studyhub/journal-columns';
 import { nextSort, sortRows, type SortState } from '@/lib/studyhub/table-sort';
@@ -134,6 +135,12 @@ export function StudentSemesterResults({ marks }: { marks: SemesterJournalMarks 
                   <dd>{formatScore(marks[field], field)}</dd>
                 </div>
               ))}
+              {block.phase === 'examScore' && (
+                <div>
+                  <dt>{t('Буквенная оценка')}</dt>
+                  <dd>{gradeBand(marks.finalGrade)?.letter ?? '—'}</dd>
+                </div>
+              )}
             </dl>
             {status && (marks[block.phase] === null || block.phase === 'examScore') && (
               <p className={styles.resultStatus}>{status}</p>

@@ -23,7 +23,6 @@ type Table = { headers: string[]; rows: string[][] };
 export type StudentRecord = {
   institution: string;
   headerLines: string[];
-  watermark: string;
   verificationCaption: string;
   enrollment?: { contract: string; paragraphs: string[]; purpose: string };
   date: string;
@@ -48,7 +47,6 @@ function exampleContract(id: string) {
 
 const letterCopy = {
   ru: {
-    watermark: 'ОБРАЗЕЦ',
     title: 'СПРАВКА',
     source: 'Учебный портал StudyHub',
     footer: 'Учебный образец StudyHub. Не является официальной справкой университета.',
@@ -61,7 +59,6 @@ const letterCopy = {
     date: 'Дата составления',
   },
   kk: {
-    watermark: 'ҮЛГІ',
     title: 'АНЫҚТАМА',
     source: 'StudyHub оқу порталы',
     footer: 'StudyHub оқу үлгісі. Университеттің ресми анықтамасы емес.',
@@ -74,7 +71,6 @@ const letterCopy = {
     date: 'Жасалған күні',
   },
   en: {
-    watermark: 'SAMPLE',
     title: 'CERTIFICATE OF ENROLMENT',
     source: 'StudyHub student portal',
     footer: 'StudyHub educational sample. This is not an official university certificate.',
@@ -132,7 +128,6 @@ export function studentRecord(
   const record: StudentRecord = {
     institution: tr('Международный университет Астана'),
     headerLines: [copy.source, legalCopy[language].street, 'aiu.kz'],
-    watermark: copy.watermark,
     verificationCaption: copy.qr,
     date: copy.date + ' · ' + formatFullDate(today, language, 'long'),
     title: tr(recordTypes[type]),

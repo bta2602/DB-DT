@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { Icon, Modal } from './shared';
@@ -21,7 +22,13 @@ type Notice = {
 type Inbox = { items: Notice[] };
 const endpoint = '/api/notifications';
 
-export function NotificationCenter() {
+export function NotificationCenter({
+  sidebar,
+  onNavigate,
+}: {
+  sidebar: HTMLElement | null;
+  onNavigate: () => void;
+}) {
   const { request } = useStudyHub();
   const { locale } = useI18n();
   const router = useRouter();
@@ -30,7 +37,7 @@ export function NotificationCenter() {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLElement>(null);
   const version = useRef(0);
   const writing = useRef(false);
   const refresh = useCallback(async () => {
@@ -73,6 +80,7 @@ export function NotificationCenter() {
       setFailed(false);
       if (href) {
         setOpen(false);
+        onNavigate();
         router.push(href);
       }
     } catch {
@@ -93,24 +101,43 @@ export function NotificationCenter() {
     hour: '2-digit',
     minute: '2-digit',
   });
+  function openInbox(event: MouseEvent<HTMLButtonElement>) {
+    trigger.current = event.currentTarget;
+    setOpen(true);
+    void refresh();
+  }
   return (
     <>
       <button
-        ref={trigger}
         type="button"
         className={`icon-btn ${styles.bell}`}
         aria-label={bellLabel}
         title={bellLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => {
-          setOpen(true);
-          void refresh();
-        }}
+        onClick={openInbox}
       >
         <Icon name="bell" />
         {unread.length > 0 && <span className={styles.dot} />}
       </button>
+      {sidebar &&
+        createPortal(
+          <button
+            type="button"
+            className="nav-item"
+            aria-label={bellLabel}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={openInbox}
+          >
+            <span className="nav-icon">
+              <Icon name="bell" />
+            </span>
+            <span className="nav-title">{copy.title}</span>
+            {unread.length > 0 && <span className="nav-count">{unread.length}</span>}
+          </button>,
+          sidebar,
+        )}
       {open && (
         <Modal
           title={copy.title}

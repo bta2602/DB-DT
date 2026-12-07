@@ -166,6 +166,24 @@ html[data-theme='dark'] {
   text-wrap: pretty;
 }
 
+.hub-notification-slot {
+  display: contents;
+}
+.hub-desktop-nav-toggle.icon-btn {
+  display: none;
+}
+@media (width > 60rem) {
+  .hub-desktop-nav-toggle.icon-btn {
+    display: inline-flex;
+  }
+  .sidebar.hub-navigation.hub-navigation-collapsed {
+    display: none;
+  }
+  .hub-navigation-collapsed + .hub-main.main-shell {
+    margin-inline-start: 0;
+  }
+}
+
 .hub-main.main-shell {
   position: relative;
   margin-inline-start: calc(var(--campus-rail) + var(--campus-inset));

@@ -195,7 +195,8 @@ function NewRecord({
             </>
           ) : (
             <button type="button" className="button primary" onClick={issue}>
-              {t(busy === 'issue' ? 'Формируем справку…' : 'Сформировать справку')}
+              <Icon name="eye" className="sm" />
+              {t(busy === 'issue' ? 'Формируем справку…' : 'Сформировать и посмотреть')}
             </button>
           )}
         </fieldset>

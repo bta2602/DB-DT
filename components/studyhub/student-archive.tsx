@@ -1,5 +1,6 @@
 'use client';
 
+import { gradeBand } from '@/lib/studyhub/grade-scale.mjs';
 import { studentArchiveTerms } from '@/lib/studyhub/student-journal';
 import { useStudyHub } from './context';
 import { journalPeriodOf, periodKey, periodLabel } from './period-marks';
@@ -25,9 +26,13 @@ export function StudentArchive() {
               <table aria-label={label}>
                 <thead>
                   <tr>
-                    {['Предмет', 'Р1', 'Р2', 'Экзамен', 'Итоговая оценка'].map((key) => (
-                      <th key={key} scope="col">{t(key)}</th>
-                    ))}
+                    {['Предмет', 'Р1', 'Р2', 'Экзамен', 'Итоговая оценка', 'Буквенная оценка'].map(
+                      (key) => (
+                        <th key={key} scope="col">
+                          {t(key)}
+                        </th>
+                      ),
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -37,6 +42,7 @@ export function StudentArchive() {
                       {[row.r1, row.r2, row.exam, row.final].map((mark, i) => (
                         <td key={i}>{mark === null ? '—' : number.format(mark)}</td>
                       ))}
+                      <td>{gradeBand(row.final)?.letter ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>

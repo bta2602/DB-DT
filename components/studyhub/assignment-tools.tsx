@@ -47,24 +47,53 @@ export function AssignmentSortSelect({
   );
 }
 
-export function AssignmentAttachment({ assignment }: { assignment: Assignment }) {
+const previewTypes = new Set(['application/pdf', 'image/png', 'image/jpeg', 'text/plain']);
+
+export function FileActions({
+  file,
+  label = file.name,
+}: {
+  file: { id: string; name: string; mimeType?: string };
+  label?: string;
+}) {
   const { t } = useI18n();
   const { downloadFile, notify } = useStudyHub();
+  return (
+    <div className="learning-file-actions">
+      <span>{label}</span>
+      <button
+        type="button"
+        className="button small"
+        aria-label={t('Скачать файл') + ' · ' + file.name}
+        onClick={() =>
+          void downloadFile(file.id, file.name).catch((error: Error) => notify(t(error.message)))
+        }
+      >
+        <Icon name="download" className="sm" /> {t('Скачать файл')}
+      </button>
+      {file.mimeType && previewTypes.has(file.mimeType) && (
+        <a
+          className="button small"
+          href={'/api/files/' + encodeURIComponent(file.id)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t('Предпросмотр') + ' · ' + file.name}
+        >
+          <Icon name="eye" className="sm" /> {t('Предпросмотр')}
+        </a>
+      )}
+    </div>
+  );
+}
+
+export function AssignmentAttachment({ assignment }: { assignment: Assignment }) {
+  const { t } = useI18n();
   const file = assignment.attachment;
   if (!file) return null;
   return (
     <section className="drawer-section">
       <h3>{t('Файл преподавателя')}</h3>
-      <button
-        type="button"
-        className="button"
-        onClick={() =>
-          void downloadFile(file.id, file.name).catch((error: Error) => notify(t(error.message)))
-        }
-      >
-        <Icon name="download" className="sm" />
-        {file.name}
-      </button>
+      <FileActions file={file} />
     </section>
   );
 }

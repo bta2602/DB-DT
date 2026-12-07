@@ -7,26 +7,6 @@
   font-size: 1rem;
   line-height: 1.4;
 }
-.sheet .watermark {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  user-select: none;
-}
-.watermark span {
-  position: absolute;
-  top: 42%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(-32deg);
-  color: #e3e5eb;
-  font:
-    700 clamp(2.7rem, 8vw, 6.2rem)/1 'Record Serif',
-    Georgia,
-    serif;
-  white-space: nowrap;
-}
 .sheet .letterhead {
   display: grid;
   grid-template-columns: 45% 18% 1fr;
@@ -117,14 +97,6 @@
   }
 }
 @media print {
-  .sheet .watermark,
-  .sheet .watermark span {
-    background: transparent !important;
-  }
-  .sheet .watermark span {
-    color: #d6d6d6 !important;
-    print-color-adjust: exact;
-  }
   .sheet .end,
   .sheet .verification,
   .sheet .letterhead {

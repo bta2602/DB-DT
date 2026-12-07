@@ -57,11 +57,6 @@
   color: var(--campus-ink);
   font-weight: 600;
 }
-.title:hover,
-.title:focus-visible {
-  color: var(--campus-accent);
-  text-decoration: underline;
-}
 .metadata {
   display: flex;
   flex-wrap: wrap;

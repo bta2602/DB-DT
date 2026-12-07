@@ -106,15 +106,6 @@ export async function downloadStudentRecord(
     pageSize: 'A4',
     pageMargins: [85, 40, 42, 51],
     images: { university: new URL('/studyhub/aiu-letterhead.png', window.location.origin).href },
-    watermark: {
-      text: record.watermark,
-      font: 'PageSerif',
-      fontSize: 78,
-      bold: true,
-      color: '#394050',
-      opacity: 0.13,
-      angle: -32,
-    },
     defaultStyle: { font: 'PageSerif', fontSize: 11.5, lineHeight: 1.1, color: '#151519' },
     footer: (page, pages) => ({
       margin: [85, 15, 42, 0],

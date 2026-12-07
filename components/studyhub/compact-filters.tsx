@@ -5,7 +5,7 @@ import { useI18n } from './preferences';
 import { Icon } from './shared';
 import styles from './compact-filters.module.css';
 
-export function CompactFilters({ summary, children }: { summary: string; children: ReactNode }) {
+export function CompactFilters({ summary, children }: { summary?: string; children: ReactNode }) {
   const { locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
@@ -21,7 +21,7 @@ export function CompactFilters({ summary, children }: { summary: string; childre
         <Icon name="settings" className="sm" />
         <span className={styles.label}>
           <strong>{{ ru: 'Фильтры', kk: 'Сүзгілер', en: 'Filters' }[locale]}</strong>
-          <small>{summary}</small>
+          {summary && <small>{summary}</small>}
         </span>
         <Icon name="down" className="sm" />
       </button>

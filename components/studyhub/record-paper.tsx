@@ -19,9 +19,6 @@ export function RecordPaper({ record, language, type, verificationUrl }: Props) 
       lang={language}
       aria-labelledby="record-heading"
     >
-      <div className={styles.watermark} aria-hidden="true">
-        <span>{record.watermark}</span>
-      </div>
       <header className={styles.letterhead}>
         <div>
           <strong>{record.institution}</strong>

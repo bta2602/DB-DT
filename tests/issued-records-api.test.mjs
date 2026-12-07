@@ -158,12 +158,12 @@ test(
         issued.record.title,
         issued.record.introduction,
         issued.record.enrollment.contract,
-        issued.record.watermark,
         issued.record.footer,
       ]) {
         assert.ok(html.includes(text), 'The public page must include the issued certificate text.');
       }
       assert.ok(!html.includes(email));
+      assert.doesNotMatch(html, />(ОБРАЗЕЦ|ҮЛГІ|SAMPLE)</);
     }
     await checkSnapshot(original);
     await checkSnapshot(otherLanguage);

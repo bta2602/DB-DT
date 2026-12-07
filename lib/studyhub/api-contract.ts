@@ -266,6 +266,8 @@ export type Material = {
   subjectId: Id;
   title: string;
   fileId: Id;
+  fileName?: string;
+  mimeType?: string;
 };
 
 export type Announcement = {

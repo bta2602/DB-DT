@@ -103,6 +103,7 @@ try {
       'tests/teacher-filters.test.mjs',
       'tests/journal-columns.test.mjs',
       'tests/student-journal.test.mjs',
+      'tests/grade-scale.test.mjs',
       'tests/student-subjects.test.mjs',
       'tests/student-task-filters.test.mjs',
       'tests/demo-academic.test.mjs',

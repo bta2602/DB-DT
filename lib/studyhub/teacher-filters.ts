@@ -41,7 +41,12 @@ export const emptyTeacherFilters: TeacherTaskFilters = {
   status: 'all',
   deadline: 'all',
 };
-export type JournalFilters = { groupId: string; subjectId: string; query: string };
+export type JournalFilters = {
+  groupId: string;
+  subjectId: string;
+  query: string;
+  subgroup?: number;
+};
 export const emptyJournalFilters: JournalFilters = { groupId: '', subjectId: '', query: '' };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -70,7 +75,13 @@ export function isReviewDrafts(value: unknown): value is Record<string, ReviewDr
 export function isJournalFilters(value: unknown): value is JournalFilters {
   return (
     isRecord(value) &&
-    Object.keys(value).length === 3 &&
+    Object.keys(value).every((key) =>
+      ['groupId', 'subjectId', 'query', 'subgroup'].includes(key),
+    ) &&
+    (value.subgroup === undefined ||
+      (typeof value.subgroup === 'number' &&
+        Number.isInteger(value.subgroup) &&
+        value.subgroup >= 0)) &&
     ['groupId', 'subjectId', 'query'].every((key) => typeof value[key] === 'string')
   );
 }

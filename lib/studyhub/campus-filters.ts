@@ -59,16 +59,20 @@ export function groupDisplayName(
   intakeYear: number,
   language: string,
   admissionTrack = 'school',
+  sectionNo = 1,
 ) {
   if (
     !isStudyProgram(program) ||
     !Number.isInteger(intakeYear) ||
     intakeYear < 2000 ||
     intakeYear > 9998 ||
+    !Number.isInteger(sectionNo) ||
+    sectionNo < 1 ||
+    sectionNo > 99 ||
     !['kk', 'ru'].includes(language)
   )
     return '';
-  return `${studyProgramPrefixes[program]}-${String(intakeYear).slice(-2)}${language === 'kk' ? 'А' : 'Б'}${admissionTrack === 'college' ? ' ТиПО' : ''}`;
+  return `${studyProgramPrefixes[program]}-${String(intakeYear).slice(-2)}${language === 'kk' ? 'А' : 'Б'}${sectionNo > 1 ? '-' + sectionNo : ''}${admissionTrack === 'college' ? ' ТиПО' : ''}`;
 }
 
 export function assignmentOptions(

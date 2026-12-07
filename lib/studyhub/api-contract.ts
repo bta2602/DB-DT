@@ -21,12 +21,38 @@ export type GradeStatus = 'graded' | 'not_required' | 'absent' | 'unmarked';
 
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
 
+export type OwnProfile = { birthDate: string | null };
+
+export type IdentityValues = OwnProfile & {
+  familyName: string;
+  givenName: string;
+  patronymic: string;
+};
+
+export type IdentityCorrection = {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  previous: IdentityValues;
+  proposed: IdentityValues;
+  submittedAt: string;
+  reviewedAt: string | null;
+  comment: string;
+};
+
+export type IdentityInboxItem = IdentityCorrection & {
+  name: string;
+  email: string;
+  canReview: boolean;
+};
+
 export type User = {
   id: Id;
   name: string;
   familyName?: string | null;
   givenName?: string | null;
   patronymic?: string | null;
+  photoId?: string;
+  subgroup?: number;
   email: string;
   role: Role;
   groupId: Id | null;
@@ -35,12 +61,14 @@ export type User = {
 
 export type Group = {
   id: Id;
+  inDeanSchool?: boolean;
   name: string;
   course: number;
   curatorId: Id | null;
   program?: keyof typeof studyProgramPrefixes | null;
   intakeYear?: number | null;
   admissionTrack?: 'school' | 'college';
+  sectionNo?: number;
   language?: TeachingLanguage | null;
   version: number;
 };
@@ -56,6 +84,7 @@ export type Room = {
   name: string;
   buildingId?: Id | null;
   buildingName?: string | null;
+  buildingAddress?: string | null;
   inDeanBuilding?: boolean | number;
   capacity: number | null;
   number?: string | null;
@@ -122,6 +151,7 @@ export type Assignment = {
   description: string;
   steps: string[];
   dueAt: string;
+  attachment?: StoredFile | null;
   version: number;
 };
 
@@ -290,6 +320,7 @@ export type PersonalNameInput =
   { familyName: string; givenName: string; patronymic?: string | null } | { name: string };
 
 export type RegisterInput = PersonalNameInput & {
+  birthDate: string;
   email: string;
   password: string;
   passwordConfirmation: string;
@@ -339,7 +370,10 @@ export type LessonPatch = Partial<LessonInput> & {
   version: number;
 };
 
-export type AssignmentInput = Omit<Assignment, 'id' | 'version' | 'lessonId' | 'type'> & {
+export type AssignmentInput = Omit<
+  Assignment,
+  'id' | 'version' | 'lessonId' | 'type' | 'attachment'
+> & {
   lessonId: Id;
   type?: LessonKind;
 };
@@ -352,13 +386,17 @@ export type UserInput = PersonalNameInput & Pick<User, 'email' | 'role' | 'group
 
 /** Пароль задаётся администратором только при создании аккаунта. */
 export type CreateUserInput = UserInput & { password: string };
+export type UpdateUserInput = Pick<User, 'email' | 'role' | 'groupId' | 'version'>;
 
 export type GroupInput = Omit<Group, 'id' | 'version'>;
 
 export type RoomInput = Omit<Room, 'id' | 'version'>;
 
-export type ProfileInput = PersonalNameInput & {
-  version: number;
+export type ProfileInput = { file: File; version: number } | { resetPhoto: true; version: number };
+export type IdentityReviewInput = {
+  id: string;
+  status: 'approved' | 'rejected';
+  comment?: string;
 };
 
 /**
@@ -503,7 +541,7 @@ export const endpoints = {
   createAssignment: {
     method: 'POST',
     path: '/api/assignments',
-    request: 'AssignmentInput',
+    request: 'AssignmentInput (JSON) or multipart/form-data with file and JSON-encoded steps',
     response: 'MutationResult',
   },
 
@@ -551,7 +589,7 @@ export const endpoints = {
   updateUser: {
     method: 'PATCH',
     path: '/api/users/:id',
-    request: 'UserInput & {version:number}',
+    request: 'UpdateUserInput',
     response: 'MutationResult',
   },
 
@@ -604,10 +642,42 @@ export const endpoints = {
     response: 'MutationResult',
   },
 
+  ownProfile: {
+    method: 'GET',
+    path: '/api/profile',
+    response: 'OwnProfile',
+  },
+
   profile: {
     method: 'PATCH',
     path: '/api/profile',
     request: 'ProfileInput',
+    response: 'MutationResult',
+  },
+
+  ownCorrections: {
+    method: 'GET',
+    path: '/api/profile/corrections',
+    response: '{current: IdentityValues, items: IdentityCorrection[]}',
+  },
+
+  submitCorrection: {
+    method: 'POST',
+    path: '/api/profile/corrections',
+    request: 'IdentityValues',
+    response: '{item: IdentityCorrection}',
+  },
+
+  correctionInbox: {
+    method: 'GET',
+    path: '/api/profile/corrections/inbox',
+    response: '{items: IdentityInboxItem[], hasMore: boolean}',
+  },
+
+  reviewCorrection: {
+    method: 'PATCH',
+    path: '/api/profile/corrections/inbox',
+    request: 'IdentityReviewInput',
     response: 'MutationResult',
   },
 } as const;

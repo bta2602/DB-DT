@@ -1,5 +1,6 @@
 import { randomBytes, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
+import { syncStudentSubgroups } from '../student-subgroups.mjs';
 import { ACADEMIC_SLOTS, createAcademicPlan } from './academic-plan.mjs';
 import { splitLegacyName } from '../../lib/studyhub/user-names.mjs';
 import {
@@ -866,6 +867,7 @@ export async function seedAcademicData(
       )
       .run(seedId, startDate, JSON.stringify(resultCounts), Date.now());
     if (onCredentials && accounts.length) await onCredentials(accounts);
+    await syncStudentSubgroups(tx);
     return { created: true, counts: resultCounts, accounts, warnings };
   });
 }

@@ -6,5 +6,5 @@ import { homeSection } from '@/lib/studyhub/client-utils';
 export default async function HomePage() {
   const token = (await cookies()).get('studyhub_session')?.value;
   const user = token ? (await readSession(token))?.user : null;
-  redirect(user ? '/' + homeSection(user.role) : '/login');
+  redirect(user ? '/' + homeSection(user.role, user.groupId) : '/login');
 }

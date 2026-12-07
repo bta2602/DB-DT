@@ -83,7 +83,7 @@ test(
             { id: 'demo-admin' },
             'users',
             {
-              name: 'Changed by admin',
+              name: 'Concurrent test teacher',
               email,
               role: 'teacher',
               groupId: null,
@@ -91,7 +91,7 @@ test(
             },
             user.id,
           ),
-          updateOwnProfile(user.id, 'Changed in profile', user.version),
+          updateOwnProfile(user.id, {}, user.version, null),
         ]);
         assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
         const failure = results.find((result) => result.status === 'rejected');

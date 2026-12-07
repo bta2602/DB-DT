@@ -1,0 +1,106 @@
+.form {
+  display: grid;
+  gap: 16px;
+  padding: 18px 22px 24px;
+  min-width: 0;
+}
+.form h3,
+.description,
+.summary {
+  margin: 0;
+}
+.description {
+  color: var(--campus-muted);
+  line-height: 1.45;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.days legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.days label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--campus-rule);
+  border-radius: 10px;
+}
+.days input {
+  width: auto;
+  min-height: 0;
+}
+.scroll {
+  max-height: 40vh;
+  overflow: auto;
+  border: 1px solid var(--campus-rule);
+  border-radius: 12px;
+}
+.scroll table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.85rem;
+}
+.scroll th,
+.scroll td {
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+  min-width: 72px;
+  border-bottom: 1px solid var(--campus-rule);
+}
+.scroll th {
+  position: sticky;
+  top: 0;
+  background: var(--campus-paper);
+}
+.skips {
+  max-height: 20vh;
+  overflow: auto;
+}
+.skips summary {
+  cursor: pointer;
+}
+.skips ul {
+  padding-inline-start: 20px;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 500px) {
+  .form {
+    padding: 12px;
+  }
+  .fields {
+    gap: 8px;
+  }
+  .fields select {
+    min-width: 0;
+  }
+  .actions .button {
+    width: 100%;
+  }
+}
+.options {
+  display: grid;
+  gap: 14px;
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}

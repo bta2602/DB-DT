@@ -2,17 +2,20 @@
 
 import { useI18n } from './preferences';
 import Link from 'next/link';
+import { LegalLink } from './legal-dialog-context';
+import legalStyles from './legal-page.module.css';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { homeSection, teachingMenu } from '@/lib/studyhub/client-utils';
+import { campusDate } from '@/lib/studyhub/lesson-rules.mjs';
 import { ApiError, useStudyHub } from './context';
 import { Brand, Icon } from './shared';
 import { shellLabels } from '@/lib/studyhub/shell-labels';
 import { PreferenceControls } from './preference-controls';
+import { RegistrationDocuments } from './registration-documents';
+import { PasswordVisibilityButton } from './password-visibility-button';
 import { readUserName, UserNameFields } from './user-name-fields';
-
-const mainBuildingPhoto = 'https://aiu.kz/media/photos/2022/03/04/1H7A7990_1-min.jpg';
 
 function AuthField({
   name,
@@ -30,6 +33,7 @@ function AuthField({
   autoComplete?: string;
   minLength?: number;
   maxLength?: number;
+  max?: string;
   placeholder?: string;
 }) {
   const { t } = useI18n();
@@ -54,23 +58,12 @@ function AuthField({
           </span>
         )}
         {password && (
-          <button
-            type="button"
-            className="auth-password-toggle"
-            onClick={() => setVisible(!visible)}
-            aria-pressed={visible}
-            aria-label={t(
-              name === 'passwordConfirmation'
-                ? visible
-                  ? 'Скрыть повтор пароля'
-                  : 'Показать повтор пароля'
-                : visible
-                  ? 'Скрыть пароль'
-                  : 'Показать пароль',
-            )}
-          >
-            {visible ? t('Скрыть') : t('Показать')}
-          </button>
+          <PasswordVisibilityButton
+            inputId={`auth-${name}`}
+            visible={visible}
+            confirmation={name === 'passwordConfirmation'}
+            onToggle={() => setVisible((value) => !value)}
+          />
         )}
       </div>
       {hint && (
@@ -97,7 +90,7 @@ export function AuthPage({
   returnPath?: string;
 }) {
   const { t, locale } = useI18n();
-  const { request, reloadSession, ready, switchingRole, error: sessionError } = useStudyHub();
+  const { request, reloadSession, ready, now, switchingRole, error: sessionError } = useStudyHub();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -120,17 +113,25 @@ export function AuthPage({
       await request(`/api/auth/${register ? 'register' : 'login'}`, {
         method: 'POST',
         body: register
-          ? { ...readUserName(form), email, password, passwordConfirmation }
+          ? {
+              ...readUserName(form),
+              birthDate: form.get('birthDate'),
+              privacyVersion: form.get('privacyVersion'),
+              termsVersion: form.get('termsVersion'),
+              email,
+              password,
+              passwordConfirmation,
+            }
           : { email, password },
       });
       const session = await reloadSession();
-      const home = '/' + homeSection(session.user?.role);
+      const home = '/' + homeSection(session.user?.role, session.user?.groupId);
       const unavailableForDean =
         session.user?.role === 'dean' &&
         returnPath !== '/profile' &&
         !teachingMenu.some(([section]) => '/' + section === returnPath);
       router.replace(
-        returnPath === '/' || unavailableForDean ? home : returnPath + window.location.search,
+        returnPath === '/' || unavailableForDean || home === '/welcome' ? home : returnPath + window.location.search,
       );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('Не удалось войти.'));
@@ -142,6 +143,7 @@ export function AuthPage({
   return (
     <main
       id="main"
+      tabIndex={-1}
       className={`publication-login hallmark-auth campus-auth ${register ? 'registration-page' : ''}`}
     >
       <header className="hallmark-auth-header">
@@ -153,7 +155,7 @@ export function AuthPage({
       <div className="hallmark-auth-layout">
         <section className="login-form-panel" aria-labelledby="auth-title">
           <div className="login-form-inner">
-            <h1 id="auth-title">{register ? t('Создать аккаунт') : shellLabels[locale].login}</h1>
+            <h1 id="auth-title" tabIndex={-1} data-skip-target>{register ? t('Создать аккаунт') : shellLabels[locale].login}</h1>
             {sessionError && (
               <div className="publication-error" role="alert">
                 <span>{t(sessionError)}</span>
@@ -173,6 +175,10 @@ export function AuthPage({
               aria-busy={busy}
             >
               {register && <UserNameFields errors={fields} disabled={busy} />}
+              {register && (
+                <AuthField name="birthDate" label={t('Дата рождения')} type="date"
+                  autoComplete="bday" max={campusDate(now)} error={fields.birthDate} />
+              )}
               <AuthField
                 name="email"
                 label={t('Электронная почта')}
@@ -206,6 +212,7 @@ export function AuthPage({
                   error={fields.passwordConfirmation}
                 />
               )}
+              {register && <RegistrationDocuments errors={fields} disabled={busy} />}
               <p className="error-text" role="alert" hidden={!error}>
                 {t(error)}
               </p>
@@ -233,40 +240,37 @@ export function AuthPage({
             {register && (
               <p className="login-help">
                 {t(
-                  'После регистрации откроется личный кабинет студента. Группу и доступ преподавателя назначает администратор.',
+                  'После регистрации вы сможете познакомиться с AIU. Учебный кабинет откроется, когда администратор назначит вам группу.',
                 )}
               </p>
             )}
           </div>
         </section>
         <section className="login-story" aria-labelledby="auth-story-title">
-          {register && (
+          {/* AIU photography: aiu.kz/banners/banner_1.jpeg (detail) and aiu.kz/media/photos/2022/03/04/1H7A7990_1-min.jpg (wide). */}
+          <picture>
+            <source media="(max-width: 43rem)" srcSet="/studyhub/aiu-campus-wide.webp" />
             <Image
-              className="registration-campus-photo"
-              src={mainBuildingPhoto}
+              className="auth-campus-photo"
+              src="/studyhub/aiu-campus-facade.webp"
               alt={shellLabels[locale].mainBuilding}
               fill
-              sizes="(max-width: 43rem) 100vw, 1400px"
+              unoptimized
               loading="eager"
+              fetchPriority="high"
             />
-          )}
+          </picture>
           <div className="login-story-copy">
             <span className="campus-story-institution">Astana International University</span>
             <h2 id="auth-story-title">{t('Учебное пространство')}</h2>
             <p>{t('Расписание, задания и единый журнал оценок в одном учебном пространстве.')}</p>
           </div>
-          {register && (
-            <a
-              className="registration-photo-credit"
-              href={mainBuildingPhoto}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {shellLabels[locale].photoCredit}
-            </a>
-          )}
         </section>
       </div>
+      <nav aria-label={t('Документы и контакты')} className={legalStyles.authLink}>
+            <LegalLink page="privacy">{t('Правовая информация')}</LegalLink>
+            <LegalLink page="contacts">{t('Контакты')}</LegalLink>
+          </nav>
     </main>
   );
 }

@@ -1,16 +1,47 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useI18n } from './preferences';
 import { Icon } from './shared';
 import type { Locale } from '@/lib/studyhub/i18n';
 
 const languageNames: Record<Locale, string> = { ru: 'Русский', kk: 'Қазақша', en: 'English' };
 
+export function navigateSidebar(event: KeyboardEvent<HTMLElement>) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+  const items = Array.from(
+    event.currentTarget.querySelectorAll<HTMLElement>(
+      'nav a[href], nav button:not(:disabled), a[href]',
+    ),
+  ).filter((item) => item.getClientRects().length);
+  const index = items.indexOf(document.activeElement as HTMLElement);
+  if (index < 0) return;
+  event.preventDefault();
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? items.length - 1
+        : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+  items[next]?.focus();
+}
+
 export function SkipLink() {
   const { t } = useI18n();
   return (
-    <a className="skip" href="#main">
+    <a
+      className="skip"
+      href="#main"
+      onClick={(event) => {
+        const main = document.getElementById('main');
+        if (!main) return;
+        event.preventDefault();
+        const target = main.querySelector<HTMLElement>('[data-skip-target]') || main;
+        target.focus();
+        target.scrollIntoView({ block: 'start' });
+      }}
+    >
       {t('Перейти к содержимому')}
     </a>
   );
@@ -85,6 +116,7 @@ export function PreferenceControls() {
                 key={option}
                 type="button"
                 role="menuitemradio"
+                tabIndex={-1}
                 aria-checked={option === locale}
                 lang={option}
                 onClick={() => {

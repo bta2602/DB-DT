@@ -2,7 +2,11 @@ import { academicRelationsSchema, academicSeedSchema, lessonsSchema } from '../s
 import { lessonSlots } from '../../lib/studyhub/lesson-rules.mjs';
 import { studyProgramCheck } from '../../lib/studyhub/study-programs.mjs';
 import { postgresStudyProgramsUpgrade } from './study-programs.mjs';
-import { admissionTrackColumn, migrateSqliteAdmission } from './group-admission.mjs';
+import {
+  admissionTrackColumn,
+  migrateSqliteAdmission,
+  sectionNumberColumn,
+} from './group-admission.mjs';
 
 export const academicMigrationKey = 'academic_data_v1';
 
@@ -12,6 +16,7 @@ const columns = {
     intake_year: 'INTEGER CHECK(intake_year BETWEEN 1900 AND 9999)',
     language: "TEXT CHECK(language IN ('kk','ru'))",
     admission_track: admissionTrackColumn,
+    section_no: sectionNumberColumn,
   },
   school_rooms: {
     number: 'TEXT',
@@ -456,6 +461,7 @@ export function migrateSqliteAcademic(db) {
         if (!present.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition};`);
       }
     }
+    migrateSqliteAdmission(db);
     db.exec(academicRelationsSchema + academicSeedSchema + views('sqlite') + sqliteTriggers());
     if (db.prepare('PRAGMA foreign_key_check').all().length)
       throw new Error('Foreign key check failed after migration.');

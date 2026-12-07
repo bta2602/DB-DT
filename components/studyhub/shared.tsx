@@ -5,7 +5,8 @@ import { useI18n } from './preferences';
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import Image from 'next/image';
 import type { User } from '@/lib/studyhub/api-contract';
-import { initials, roles } from '@/lib/studyhub/client-utils';
+import { roles } from '@/lib/studyhub/client-utils';
+import { ProfileAvatar } from './profile-avatar';
 import { ICONS } from '@/lib/studyhub/icons';
 import { useStudyHub } from './context';
 
@@ -83,7 +84,7 @@ export function Person({ user }: { user?: User | null }) {
   const { data } = useStudyHub();
   return (
     <div className="student-cell">
-      <span className="avatar">{initials(user?.name)}</span>
+      <span className="avatar"><ProfileAvatar user={user} /></span>
       <div>
         <strong>{user?.name || t('Пользователь')}</strong>
         <small>
@@ -131,6 +132,7 @@ export function Modal({
       className={`studyhub-dialog ${className}`}
       aria-labelledby={headingId}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!closeDisabled) onClose();
       }}

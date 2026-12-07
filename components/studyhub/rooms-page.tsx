@@ -9,6 +9,7 @@ import type { Room, RoomType } from '@/lib/studyhub/api-contract';
 import { formatTime, lessonStatus } from '@/lib/studyhub/client-utils';
 import { campusLabels } from '@/lib/studyhub/campus-labels';
 import { roomBuildings, calendarCopy } from '@/lib/studyhub/buildings';
+import { CampusDirections } from './campus-directions';
 import {
   emptyRoomFilters,
   isRoomFilters,
@@ -330,6 +331,12 @@ export function RoomsPage() {
                       {room.number && room.name.trim() && room.name.trim() !== room.number && (
                         <small className={registerStyles.roomName}>{room.name}</small>
                       )}
+                      <CampusDirections
+                        room={room}
+                        showAddress={
+                          !room.buildingAddress || !room.name.includes(room.buildingAddress)
+                        }
+                      />
                     </td>
                     <td>{room.floor ?? '—'}</td>
                     <td>{room.type ? labels.roomsType[room.type] : labels.unknown}</td>

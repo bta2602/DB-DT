@@ -428,15 +428,6 @@
   border-color: var(--red);
 }
 
-.hallmark-auth .auth-password-control input {
-  padding-inline-end: 6.75rem;
-}
-
-.hallmark-auth .auth-password-toggle {
-  min-height: var(--touch-target);
-  font-size: var(--text-xs);
-}
-
 .hallmark-auth .auth-switch-help {
   margin-block: var(--space-3);
   color: var(--muted);

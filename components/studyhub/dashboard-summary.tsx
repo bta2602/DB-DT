@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { CampusDirections } from './campus-directions';
 import type { ReactNode } from 'react';
 import type { Lesson } from '@/lib/studyhub/api-contract';
 import { academicTypeLabel } from '@/lib/studyhub/teacher-filters';
@@ -295,6 +296,12 @@ export function DashboardAgenda({ lessons, filters }: { lessons: Lesson[]; filte
                       <strong>{topic}</strong>
                     )}
                     <span>{[room?.name, person?.name].filter(Boolean).join(' · ')}</span>
+                    <CampusDirections
+                      room={room}
+                      showAddress={
+                        !room?.buildingAddress || !room.name.includes(room.buildingAddress)
+                      }
+                    />
                   </div>
                   <span className={styles.kind} data-kind={current ? 'current' : lesson.kind}>
                     {t(academicTypeLabel(lesson.kind, locale))}

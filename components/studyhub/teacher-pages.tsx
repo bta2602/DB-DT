@@ -16,6 +16,7 @@ import type {
 } from '@/lib/studyhub/api-contract';
 import {
   average,
+  dateKey,
   formatDate,
   formatTime,
   lessonDay,
@@ -26,6 +27,14 @@ import {
 import { downloadCsv } from '@/lib/studyhub/journal-csv';
 import { formLessonKind, subjectsForDate, teachersForSubject } from '@/lib/studyhub/lesson-form';
 import { lessonFormLabels } from '@/lib/studyhub/lesson-form-labels';
+import { campusDate } from '@/lib/studyhub/lesson-rules.mjs';
+import { allowedSubmissionExtensions, maxSubmissionBytes } from '@/lib/studyhub/api-contract';
+import {
+  AssignmentAttachment,
+  AssignmentSortSelect,
+  orderedAssignments,
+  type AssignmentOrder,
+} from './assignment-tools';
 import { deadlineFilters, deadlineLabels, type DeadlineFilter } from '@/lib/studyhub/deadlines';
 import {
   academicTypeLabel,
@@ -56,15 +65,17 @@ import {
   PeriodJournal,
 } from './period-marks';
 import { reviewedJournalTarget, reviewJournalHref } from '@/lib/studyhub/review-journal';
+import { journalSubgroups } from '@/lib/studyhub/journal-subgroups';
 import { assessmentKind, recognizedAssessmentKind } from '@/lib/studyhub/assessment-kind.mjs';
 import { journalDate, journalStudentName } from '@/lib/studyhub/journal-columns';
 import {
   JournalFeedback,
-  JournalMatrix,
   JournalTabs,
   type JournalView,
   type MatrixStudent,
 } from './semester-journal';
+import { TeacherWeekTable } from './teacher-week-table';
+import { GradeRequestLink } from './grade-request-link';
 import { useSemesterJournal } from './use-semester-journal';
 import todayStyles from './today.module.css';
 import {
@@ -75,6 +86,9 @@ import {
   DashboardAnnouncements,
   dashboardLabels,
 } from './dashboard-summary';
+import { ScheduleLoad } from './dashboard-insights';
+import { DeanViewSwitch, useDeanScheduleView } from './dean-schedule-view';
+import { scheduleScope } from '@/lib/studyhub/schedule-filters';
 
 const workLabels = {
   submitted: 'На проверке',
@@ -340,6 +354,7 @@ function AssignmentConditions({ assignment }: { assignment: Assignment }) {
   return (
     <>
       <p style={{ whiteSpace: 'pre-wrap' }}>{assignment.description}</p>
+      <AssignmentAttachment assignment={assignment} />
       <ol>
         {assignment.steps.map((step, index) => (
           <li key={index}>{step}</li>
@@ -355,16 +370,19 @@ function AssignmentConditions({ assignment }: { assignment: Assignment }) {
 export function TeacherToday() {
   const { t, locale } = useI18n();
   const { data, user } = useStudyHub();
+  const deanView = useDeanScheduleView();
   const scope = teacherScope(data, user);
   const storage = useTeacherTaskFilters(scope, 'overview');
   const { filters } = storage;
   const labels = dashboardLabels[locale];
-  const lessons = scope.lessons.filter(
+  const personalLessons = scope.lessons.filter(
     (lesson) =>
       (!filters.groupId || lesson.groupId === filters.groupId) &&
       (!filters.subjectId || lesson.subjectId === filters.subjectId) &&
       (!filters.type || lesson.kind === filters.type),
   );
+  const schoolView = user?.role === 'dean' && deanView.value === 'school';
+  const lessons = schoolView ? scheduleScope(data, user, 'school').lessons : personalLessons;
   const awaiting = scope.records
     .filter(
       (record) =>
@@ -412,8 +430,9 @@ export function TeacherToday() {
           { label: labels.courses, value: subjects.size, icon: 'book', detail: labels.teaching },
         ]}
       />
+      {user?.role === 'dean' && <DeanViewSwitch state={deanView} />}
       <div className={todayStyles.dashboardGrid}>
-        <DashboardAgenda lessons={lessons} filters={controls} />
+        <DashboardAgenda lessons={lessons} filters={schoolView ? undefined : controls} />
         <DashboardWeek lessons={lessons} />
         <DashboardPanel
           title={labels.studentWork}
@@ -450,6 +469,7 @@ export function TeacherToday() {
           </Link>
         </DashboardPanel>
         <DashboardAnnouncements />
+        <ScheduleLoad lessons={lessons} />
       </div>
     </>
   );
@@ -472,15 +492,17 @@ export function JournalPage() {
   );
 }
 
-function GradeEditor({
+export function GradeEditor({
   lesson,
   student,
   record,
+  permissionGranted = false,
   onClose,
 }: {
   lesson: Lesson;
   student: User;
   record?: Pick<Grade, 'grade' | 'status' | 'version'>;
+  permissionGranted?: boolean;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -541,6 +563,9 @@ function GradeEditor({
         }}
         aria-busy={busy}
       >
+        {!permissionGranted && (
+          <GradeRequestLink date={lessonDay(lesson)} lessonId={lesson.id} studentId={student.id} />
+        )}
         <Field label={t('Баллы от 0 до 100')}>
           <input
             autoFocus
@@ -637,6 +662,7 @@ function JournalContent({
   const [infoEntry, setInfoEntry] = useState<SemesterJournalEntry | null>(null);
   const [periodSelection, setPeriodSelection] = useState('');
   const [reviewWorkId, setReviewWorkId] = useState<string | null>(null);
+  const [reviewChoices, setReviewChoices] = useState<Submission[]>([]);
   const [editing, setEditing] = useState<{ entry: SemesterJournalEntry; studentId: string } | null>(
     null,
   );
@@ -660,11 +686,23 @@ function JournalContent({
     ? selectedSubject
     : subjects[0]?.id || '';
   const query = fromLink ? '' : storage.value.query;
+  const roster = scope.roster(groupId);
+  const {
+    choices: subgroups,
+    selected: subgroup,
+    students,
+  } = journalSubgroups(
+    roster,
+    fromLink
+      ? linkedRecord?.student.subgroup
+      : storage.value.groupId === groupId
+        ? storage.value.subgroup
+        : 0,
+  );
   const updateFilters = (next: Partial<typeof emptyJournalFilters>) => {
     setFromLink(false);
-    storage.setValue({ groupId, subjectId, query, ...next });
+    storage.setValue({ groupId, subjectId, query, subgroup, ...next });
   };
-  const students = scope.roster(groupId);
   const currentPeriod = journalPeriodOf(now);
   const periods = journalPeriods(data, currentPeriod, groupId, subjectId);
   const linkedDate = linkedLesson ? lessonDay(linkedLesson) : linkedRecord?.assignment.dueAt;
@@ -730,6 +768,7 @@ function JournalContent({
     const columns = entriesInOrder([...entries.values()]);
     const rows: (string | number | null)[][] = [
       [t('Группа'), groupName],
+      ...(subgroup ? [[t('Подгруппа'), subgroup]] : []),
       [t('Предмет'), subjectName],
       [t('Семестр'), periodLabel(period, t('Семестр'))],
       [
@@ -751,7 +790,8 @@ function JournalContent({
         average(ownEntries.map((entry) => (typeof entry.mark === 'number' ? entry.mark : null))),
       ]);
     }
-    downloadCsv('studyhub-journal-' + periodKey(period) + '.csv', rows);
+    const suffix = subgroup ? '-subgroup-' + subgroup : '';
+    downloadCsv('studyhub-journal-' + periodKey(period) + suffix + '.csv', rows);
   }
 
   const works = new Map(
@@ -769,7 +809,12 @@ function JournalContent({
         linkedRecord?.student.id === student.id && ids.includes(linkedRecord.assignment.id)
           ? works.get(linkedRecord.assignment.id + ':' + student.id)
           : undefined;
-      const record = preferred || ids.map((id) => works.get(id + ':' + student.id)).find(Boolean);
+      const submitted = ids.flatMap((id) => {
+        const work = works.get(id + ':' + student.id);
+        return work ? [work] : [];
+      });
+      if (!preferred && submitted.length > 1) return { run: () => setReviewChoices(submitted) };
+      const record = preferred || submitted[0];
       if (record)
         return {
           run: () => setReviewWorkId(record.id),
@@ -827,7 +872,7 @@ function JournalContent({
               type="button"
               className="button"
               disabled={!storage.ready}
-              onClick={() => updateFilters({ query: '' })}
+              onClick={() => updateFilters({ query: '', subgroup: 0 })}
             >
               {ui.showAllStudents}
             </button>
@@ -860,8 +905,27 @@ function JournalContent({
               value={groupId}
               options={scope.groups}
               placeholder={t('Группа')}
-              onChange={(value) => updateFilters({ groupId: value, subjectId: '', query: '' })}
+              onChange={(value) =>
+                updateFilters({ groupId: value, subjectId: '', query: '', subgroup: 0 })
+              }
             />
+            {subgroups.length > 0 && (
+              <Field label={t('Подгруппа')}>
+                <select
+                  value={subgroup}
+                  onChange={(event) => updateFilters({ subgroup: Number(event.target.value) })}
+                >
+                  <option value={0}>
+                    {t('Вся группа')} ({roster.length})
+                  </option>
+                  {subgroups.map(([number, count]) => (
+                    <option key={number} value={number}>
+                      {t('Подгруппа')} {number} ({count})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <SearchSelect
               label={t('Предмет')}
               resetKey={resetKey}
@@ -908,6 +972,7 @@ function JournalContent({
           ) : view === 'results' ? (
             <PeriodJournal
               key={groupId + ':' + subjectId + ':' + selectedPeriod}
+              subgroup={subgroup}
               groupId={groupId}
               subjectId={subjectId}
               students={visibleStudents}
@@ -917,7 +982,11 @@ function JournalContent({
             />
           ) : (
             <section aria-label={subjectName + ' · ' + groupName}>
-              <JournalMatrix
+              <TeacherWeekTable
+                key={groupId + ':' + subjectId + ':' + selectedPeriod}
+                referenceDate={
+                  fromLink && linkedDate ? dateKey(linkedDate) : dateKey(new Date(now))
+                }
                 weeks={journal.weeks}
                 students={visibleStudents.map((student) => ({
                   id: student.id,
@@ -1011,6 +1080,27 @@ function JournalContent({
           student={reviewing.student}
           onBack={() => setReviewWorkId(null)}
         />
+      )}
+      {reviewChoices.length > 0 && (
+        <Modal title={t('Проверка работ')} onClose={() => setReviewChoices([])}>
+          <div className="drawer-section">
+            {reviewChoices.map((work) => (
+              <button
+                key={work.id}
+                type="button"
+                className="button full"
+                onClick={() => {
+                  setReviewChoices([]);
+                  setReviewWorkId(work.id);
+                }}
+              >
+                {data.assignments.find((item) => item.id === work.assignmentId)?.title}
+                {' · '}
+                {work.grade ?? t(journalWorkLabels[work.status])}
+              </button>
+            ))}
+          </div>
+        </Modal>
       )}
       {editing && editingLesson && editingStudent && (
         <GradeEditor
@@ -1134,18 +1224,20 @@ function FilePreview({ file }: { file: StoredFile }) {
   );
 }
 
-function ReviewWorkspace({
+export function ReviewWorkspace({
   work,
   assignment,
   student,
   onBack,
   onNext,
+  permissionGranted = false,
 }: {
   work: Submission;
   assignment: Assignment;
   student: User;
   onBack: () => void;
   onNext?: () => void;
+  permissionGranted?: boolean;
 }) {
   const { t, locale } = useI18n();
   const { data, mutate, notify, refresh } = useStudyHub();
@@ -1332,6 +1424,18 @@ function ReviewWorkspace({
               }
             />
           </Field>{' '}
+          {!permissionGranted && (
+            <GradeRequestLink
+              studentId={student.id}
+              date={
+                data.lessons.find((l) => l.id === assignment.lessonId)?.date ||
+                campusDate(Date.parse(assignment.dueAt))
+              }
+              {...(assignment.lessonId
+                ? { lessonId: assignment.lessonId }
+                : { assignmentId: assignment.id })}
+            />
+          )}
           <Field label={t('Комментарий студенту')}>
             <textarea
               aria-label={t('Комментарий студенту')}
@@ -1774,12 +1878,15 @@ function NewAssignment({
       ? subjects[0].id
       : '';
   const [selectedLesson, setSelectedLesson] = useState('');
+  const today = campusDate(now);
   const plannedLessons = scope.lessons.filter(
     (lesson) =>
       lesson.groupId === groupId &&
       lesson.subjectId === subjectId &&
       lesson.status === 'scheduled' &&
-      formLessonKind(lesson.kind),
+      !lesson.archivedAt &&
+      ['practice', 'srsp'].includes(formLessonKind(lesson.kind) || '') &&
+      lesson.date >= today,
   );
   const eligibleLessons = plannedLessons.filter((lesson) => {
     if (
@@ -1864,7 +1971,7 @@ function NewAssignment({
     setBusy(true);
     setError('');
     try {
-      await mutate('POST', '/api/assignments', {
+      const input = {
         title: value('title'),
         description: value('description'),
         steps,
@@ -1873,7 +1980,29 @@ function NewAssignment({
         subjectId,
         teacherId: user.id,
         dueAt: dueAt.toISOString(),
-      });
+      };
+      const attachment = form.get('attachment');
+      if (attachment instanceof File && attachment.name) {
+        if (
+          !attachment.size ||
+          attachment.size > maxSubmissionBytes ||
+          !allowedSubmissionExtensions.some(
+            (ext) => ext === attachment.name.split('.').pop()?.toLowerCase(),
+          )
+        )
+          throw new Error(
+            t(
+              'Выберите непустой PDF, DOCX, ZIP, SQL, TXT или изображение до 3 МБ. Имя — до 120 символов.',
+            ),
+          );
+        const upload = new FormData();
+        for (const [key, value] of Object.entries(input))
+          upload.append(key, typeof value === 'string' ? value : JSON.stringify(value));
+        upload.append('file', attachment);
+        await mutate('POST', '/api/assignments', upload);
+      } else {
+        await mutate('POST', '/api/assignments', input);
+      }
       notify(t('Задание создано.'));
       onCreated(groupId);
     } catch (error) {
@@ -1969,7 +2098,9 @@ function NewAssignment({
           />
           {subjectId && !lessons.length && (
             <p className="small muted" role="status">
-              {plannedLessons.length ? t(missingConfiguration) : labels.noLessons}
+              {plannedLessons.length
+                ? t(missingConfiguration)
+                : t('На сегодня и последующие даты занятий нет.')}
             </p>
           )}
           {linkedLesson && linkedSchedule && (
@@ -2022,15 +2153,27 @@ function NewAssignment({
         </fieldset>
         <fieldset disabled={busy} className="assignment-create-section">
           <legend>{t('Срок и публикация')}</legend>
+          <Field label={t('Прикрепить файл к заданию')}>
+            <input
+              name="attachment"
+              type="file"
+              accept={allowedSubmissionExtensions.map((ext) => '.' + ext).join(',')}
+              aria-describedby={`${fieldId}-file`}
+            />
+            <small id={`${fieldId}-file`}>
+              {t('PDF, DOCX, ZIP, SQL, TXT или изображение · до 3 МБ')}
+            </small>
+          </Field>
           <Field label={t('Срок сдачи (UTC+5)')}>
             <input
               type="datetime-local"
               name="dueAt"
+              min={new Date(now + 5 * 60 * 60 * 1000).toISOString().slice(0, 16)}
               required
               aria-describedby={`${fieldId}-deadline`}
             />
             <small id={`${fieldId}-deadline`}>
-              {t('Укажите будущую дату и время по часовому поясу колледжа (UTC+5).')}
+              {t('Укажите будущую дату и время по Астане (UTC+5).')}
             </small>
           </Field>
         </fieldset>
@@ -2059,6 +2202,7 @@ export function AssignmentsPage() {
   const storage = useTeacherTaskFilters(scope);
   const { filters } = storage;
   const [creating, setCreating] = useState(false);
+  const [order, setOrder] = useState<AssignmentOrder>('due-asc');
   const [info, setInfo] = useState<Assignment | null>(null);
   const overview = new Map<string, Record<WorkStatus, number>>();
   const emptyCounts: Record<WorkStatus, number> = {
@@ -2124,6 +2268,7 @@ export function AssignmentsPage() {
             </Field>
           }
         />
+        <AssignmentSortSelect value={order} onChange={setOrder} />
       </TeacherFilterPanel>
       {!assignments.length ? (
         <EmptyState
@@ -2138,7 +2283,7 @@ export function AssignmentsPage() {
         />
       ) : (
         <div className="teacher-assignments">
-          {assignments.map((assignment) => {
+          {orderedAssignments(assignments, order, locale).map((assignment) => {
             const counts = overview.get(assignment.id) || emptyCounts;
             return (
               <article className="card teacher-assignment-card" key={assignment.id}>

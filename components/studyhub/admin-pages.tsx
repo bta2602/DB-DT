@@ -1,4 +1,7 @@
 'use client';
+import { DeletionInbox } from './deletion-requests';
+import { IdentityCorrectionInbox } from './identity-corrections';
+import { PasswordVisibilityButton } from './password-visibility-button';
 
 import { useI18n } from './preferences';
 
@@ -20,6 +23,9 @@ import {
   DashboardPanel,
   dashboardLabels,
 } from './dashboard-summary';
+import { ScheduleLoad } from './dashboard-insights';
+import { DeanViewSwitch, useDeanScheduleView } from './dean-schedule-view';
+import { AiScheduleGenerator } from './ai-schedule-generator';
 import registerStyles from './academic-register.module.css';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type {
@@ -400,7 +406,7 @@ function DirectoryEditor({
             subjectId: value('subjectId'),
           }
         : kind === 'users'
-          ? readUserName(fields)
+          ? {}
           : { name: value('name') };
     if (kind === 'users') {
       Object.assign(body, {
@@ -408,7 +414,10 @@ function DirectoryEditor({
         role,
         groupId: role === 'student' ? value('groupId') || null : null,
       });
-      if (!item) body.password = String(fields.get('password') || '');
+      if (!item) {
+        Object.assign(body, readUserName(fields));
+        body.password = String(fields.get('password') || '');
+      }
     }
     if (kind === 'groups')
       Object.assign(body, {
@@ -480,7 +489,14 @@ function DirectoryEditor({
             />
           </>
         ) : kind === 'users' ? (
-          <UserNameFields user={oldUser} errors={nameErrors} disabled={busy} />
+          oldUser ? (
+            <Field label={t('ФИО')}>
+              <input readOnly value={oldUser.name} />
+              <small>{t('Пользователь может запросить исправление в своём профиле.')}</small>
+            </Field>
+          ) : (
+            <UserNameFields errors={nameErrors} disabled={busy} />
+          )
         ) : structuredGroup ? (
           <GroupIdentityFields group={oldGroup} />
         ) : (
@@ -536,15 +552,11 @@ function DirectoryEditor({
                     autoComplete="new-password"
                     aria-describedby="new-user-password-hint"
                   />
-                  <button
-                    type="button"
-                    className="auth-password-toggle"
-                    aria-pressed={showPassword}
-                    aria-controls="new-user-password"
-                    onClick={() => setShowPassword((value) => !value)}
-                  >
-                    {showPassword ? t('Скрыть') : t('Показать')}
-                  </button>
+                  <PasswordVisibilityButton
+                    inputId="new-user-password"
+                    visible={showPassword}
+                    onToggle={() => setShowPassword((value) => !value)}
+                  />
                 </div>
                 <small id="new-user-password-hint" className="auth-field-hint">
                   {t('От 12 до 128 символов. Сообщите пользователю почту и пароль для входа.')}
@@ -721,6 +733,7 @@ export function AdminOverview() {
         <div className={todayStyles.managedNotices}>
           <AnnouncementsPanel />
         </div>
+        <ScheduleLoad lessons={filtered} />
       </div>
       {editing && (
         <LessonEditor
@@ -735,6 +748,7 @@ export function AdminOverview() {
 export function SchedulePage() {
   const { t, locale } = useI18n();
   const { data, user, now } = useStudyHub();
+  const deanView = useDeanScheduleView();
   const [date, setDate] = useState(() => dateKey(new Date(now)));
   const [filterResetKey, setFilterResetKey] = useState(0);
   const storage = useBrowserStorage({
@@ -744,7 +758,7 @@ export function SchedulePage() {
     fallback: emptyScheduleFilters,
     validate: isScheduleFilters,
   });
-  const scope = scheduleScope(data, user);
+  const scope = scheduleScope(data, user, deanView.value);
   const filters = normalizeScheduleFilters(storage.value, scope, user);
   const mode = filters.mode;
   const filtered = scope.lessons.filter((lesson) =>
@@ -798,10 +812,13 @@ export function SchedulePage() {
             },
           ]}
           action={
-            <button type="button" className="button primary" onClick={() => setEditing('new')}>
-              <Icon name="plus" className="sm" />
-              {t('Добавить занятие')}
-            </button>
+            <div className="control-group">
+              <AiScheduleGenerator />
+              <button type="button" className="button primary" onClick={() => setEditing('new')}>
+                <Icon name="plus" className="sm" />
+                {t('Добавить занятие')}
+              </button>
+            </div>
           }
         />
       ) : (
@@ -810,15 +827,29 @@ export function SchedulePage() {
           description={t('Занятия, преподаватели и аудитории.')}
           action={
             canCreateLesson && (
-              <button type="button" className="button primary" onClick={() => setEditing('new')}>
-                <Icon name="plus" className="sm" />
-                {t('Добавить занятие')}
-              </button>
+              <div className="control-group">
+                <AiScheduleGenerator />
+                <button type="button" className="button primary" onClick={() => setEditing('new')}>
+                  <Icon name="plus" className="sm" />
+                  {t('Добавить занятие')}
+                </button>
+              </div>
             )
           }
         />
       )}
       <div className={`control-panel ${registerStyles.filters} ${scheduleStyles.controls}`}>
+        {user?.role === 'dean' && (
+          <div>
+            <DeanViewSwitch
+              state={deanView}
+              onChange={() => {
+                storage.setValue({ ...emptyScheduleFilters, mode });
+                setFilterResetKey((key) => key + 1);
+              }}
+            />
+          </div>
+        )}
         <div className={`control-actions schedule-controls ${scheduleStyles.calendarBar}`}>
           <Field label={t('Дата')}>
             <input
@@ -891,6 +922,7 @@ export function SchedulePage() {
         </details>
       </div>
       {admin && <SetupHint onOpen={() => setEditing('new')} />}
+      {user?.role === 'dean' && <ScheduleLoad lessons={filtered} />}
       <ScheduleCalendar
         dates={dates}
         lessonsByDay={lessonsByDay}
@@ -1175,6 +1207,8 @@ export function PeoplePage() {
           [data.groups.length, t('Учебных групп')],
         ]}
       />
+      <IdentityCorrectionInbox />
+      <DeletionInbox />
       <div
         className={`tabs directory-tabs ${registerStyles.directoryTabs}`}
         role="group"

@@ -14,6 +14,7 @@ export function readGroupIdentity(fields: FormData) {
     program: fields.get('program'),
     language: fields.get('language'),
     admissionTrack: fields.get('admissionTrack'),
+    sectionNo: Number(fields.get('sectionNo')),
     intakeYear: Number(fields.get('intakeYear')),
     course: Number(fields.get('course')),
   };
@@ -30,14 +31,16 @@ export function GroupIdentityFields({ group }: { group?: Group }) {
   );
   const [language, setLanguage] = useState(group?.language || '');
   const [admissionTrack, setAdmissionTrack] = useState(group?.admissionTrack ?? 'school');
+  const [sectionNo, setSectionNo] = useState(String(group?.sectionNo ?? 1));
   const name =
     group &&
     program === group.program &&
     Number(intakeYear) === group?.intakeYear &&
     language === group?.language &&
+    Number(sectionNo) === (group?.sectionNo ?? 1) &&
     admissionTrack === (group?.admissionTrack ?? 'school')
       ? group?.name
-      : groupDisplayName(program, Number(intakeYear), language, admissionTrack);
+      : groupDisplayName(program, Number(intakeYear), language, admissionTrack, Number(sectionNo));
   const course = academicYear - Number(intakeYear) + 1;
   return (
     <>
@@ -69,6 +72,18 @@ export function GroupIdentityFields({ group }: { group?: Group }) {
             name="intakeYear"
             value={intakeYear}
             onChange={(event) => setIntakeYear(event.target.value)}
+          />
+        </Field>
+        <Field label={labels.section}>
+          <input
+            type="number"
+            name="sectionNo"
+            min={1}
+            max={99}
+            step={1}
+            required
+            value={sectionNo}
+            onChange={(event) => setSectionNo(event.target.value)}
           />
         </Field>
         <Field label={labels.admission}>

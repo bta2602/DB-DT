@@ -13,6 +13,7 @@ import {
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { Modal } from './shared';
+import { CampusDirections } from './campus-directions';
 import styles from './schedule-calendar.module.css';
 
 export function ScheduleCalendar({
@@ -196,6 +197,7 @@ export function ScheduleCalendar({
                     .join(' · ')}
                 </p>
                 {lesson.note && <p>{lesson.note}</p>}
+                {lesson.roomId && <CampusDirections room={rooms.get(lesson.roomId)} />}
                 {onEdit && (
                   <button
                     className="button small"

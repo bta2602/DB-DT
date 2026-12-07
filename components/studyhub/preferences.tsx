@@ -1,6 +1,22 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { CookieChoiceContext } from './cookie-context';
+import {
+  CHOICE_COOKIE,
+  currentChoice,
+  setBrowserCookie,
+  type CookieChoice,
+} from '@/lib/studyhub/cookie-choice';
+import { removeStoredWorkspacePreferences } from '@/lib/studyhub/browser-storage';
 import {
   LOCALE_COOKIE,
   THEME_COOKIE,
@@ -21,31 +37,60 @@ type Preferences = {
 };
 const PreferencesContext = createContext<Preferences | null>(null);
 
-function persist(name: string, value: string) {
-  document.cookie = `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
-  try {
-    localStorage.setItem(name, value);
-  } catch {
-    // A blocked storage API should not prevent changing the interface.
-  }
-}
-
 export function PreferencesProvider({
   children,
   initialLocale = 'ru',
   initialTheme = 'light',
+  initialChoice = null,
 }: {
   children: ReactNode;
   initialLocale?: Locale;
   initialTheme?: Theme;
+  initialChoice?: CookieChoice | null;
 }) {
   const [locale, updateLocale] = useState(initialLocale);
   const [theme, updateTheme] = useState(initialTheme);
+  const [choice, updateChoice] = useState(initialChoice);
+  useEffect(() => {
+    function sync() {
+      const saved = currentChoice();
+      if (saved) updateChoice(saved);
+    }
+    window.addEventListener('focus', sync);
+    const channel =
+      typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHOICE_COOKIE) : null;
+    if (channel) channel.onmessage = sync;
+    return () => {
+      window.removeEventListener('focus', sync);
+      channel?.close();
+    };
+  }, []);
+  const choose = useCallback(
+    (next: CookieChoice) => {
+      setBrowserCookie(CHOICE_COOKIE, 'v1.' + next);
+      updateChoice(next);
+      if (next === 'preferences' && currentChoice() === 'preferences') {
+        setBrowserCookie(LOCALE_COOKIE, locale);
+        setBrowserCookie(THEME_COOKIE, theme);
+      } else if (next === 'essential') {
+        setBrowserCookie(LOCALE_COOKIE, '', 0);
+        setBrowserCookie(THEME_COOKIE, '', 0);
+        removeStoredWorkspacePreferences([LOCALE_COOKIE, THEME_COOKIE]);
+      }
+      if (typeof BroadcastChannel === 'function') {
+        const channel = new BroadcastChannel(CHOICE_COOKIE);
+        channel.postMessage('changed');
+        channel.close();
+      }
+    },
+    [locale, theme],
+  );
+  const choiceSettings = useMemo(() => ({ choice, choose }), [choice, choose]);
   const setLocale = useCallback((value: Locale) => {
     const next = normalizeLocale(value);
     updateLocale(next);
     document.documentElement.lang = next;
-    persist(LOCALE_COOKIE, next);
+    if (currentChoice() === 'preferences') setBrowserCookie(LOCALE_COOKIE, next);
   }, []);
   const setTheme = useCallback((value: Theme) => {
     const next = normalizeTheme(value);
@@ -54,7 +99,7 @@ export function PreferencesProvider({
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', next === 'dark' ? '#131726' : '#eff1f8');
-    persist(THEME_COOKIE, next);
+    if (currentChoice() === 'preferences') setBrowserCookie(THEME_COOKIE, next);
   }, []);
   const t = useCallback(
     (source: string, values?: TranslationValues) => translate(source, locale, values),
@@ -64,7 +109,11 @@ export function PreferencesProvider({
     () => ({ locale, theme, setLocale, setTheme, t }),
     [locale, theme, setLocale, setTheme, t],
   );
-  return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
+  return (
+    <CookieChoiceContext.Provider value={choiceSettings}>
+      <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>
+    </CookieChoiceContext.Provider>
+  );
 }
 
 export function useI18n() {

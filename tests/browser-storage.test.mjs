@@ -253,3 +253,27 @@ test('favorites require unique string IDs and display only currently accessible 
     ['one'],
   );
 });
+
+test('declining optional storage keeps edits in this tab and does not restore or write local data', (t) => {
+  const key = storageKey('private-test', 'filters');
+  const env = browser(t, [[key, envelope('old value')]]);
+  let consent = false;
+  const create = () => createBrowserStore(key, text, '', () => consent);
+  const first = create();
+  first.start(false);
+  assert.equal(first.getSnapshot().value, '');
+  first.setValue('this tab');
+  assert.equal(first.getSnapshot().status, 'temporary');
+  assert.equal(env.writes(), 0);
+  first.stop();
+  const revisit = create();
+  revisit.start(false);
+  assert.equal(revisit.getSnapshot().value, 'this tab');
+  consent = true;
+  revisit.start(true);
+  assert.equal(readLocal(key, text, '').value, 'this tab');
+  consent = false;
+  revisit.setValue('after revocation');
+  assert.equal(readLocal(key, text, '').value, 'this tab');
+  revisit.clear();
+});

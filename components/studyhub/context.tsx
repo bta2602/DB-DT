@@ -43,6 +43,10 @@ type StudyHubContextValue = {
 };
 
 const StudyHubContext = createContext<StudyHubContextValue | null>(null);
+const workspacePath =
+  typeof DecompressionStream === 'function'
+    ? '/api/bootstrap?view=workspace&encoding=gzip'
+    : '/api/bootstrap?view=workspace';
 
 function validateData(data: Bootstrap) {
   if (Object.keys(emptyData()).some((key) => !Array.isArray(data[key as keyof Bootstrap]))) {
@@ -103,7 +107,7 @@ export function StudyHubProvider({
           headers,
           credentials: 'same-origin',
           cache: 'no-store',
-          signal: AbortSignal.timeout(multipart ? 60000 : 20000),
+          signal: AbortSignal.timeout(multipart || path === workspacePath ? 60000 : 20000),
           body:
             options.body === undefined
               ? undefined
@@ -117,10 +121,14 @@ export function StudyHubProvider({
         );
       }
 
+      const body =
+        response.body && response.headers.get('content-type') === 'application/gzip'
+          ? new Response(response.body.pipeThrough(new DecompressionStream('gzip')))
+          : response;
       const result =
         response.status === 204
           ? {}
-          : await response.json().catch(() => {
+          : await body.json().catch(() => {
               throw new ApiError('Сервер вернул некорректный ответ.', response.status);
             });
       if (!response.ok) {
@@ -176,7 +184,7 @@ export function StudyHubProvider({
       session = await request<Session>('/api/session');
       if (epoch !== loadEpoch.current) return session;
       const next = session.user
-        ? validateData(await request<Bootstrap>('/api/bootstrap?view=workspace'))
+        ? validateData(await request<Bootstrap>(workspacePath))
         : emptyData();
       if (epoch !== loadEpoch.current) return session;
       // Replace the account and its records together after login or role switching.
@@ -205,7 +213,7 @@ export function StudyHubProvider({
     }
     const epoch = ++loadEpoch.current;
     try {
-      const next = validateData(await request<Bootstrap>('/api/bootstrap?view=workspace'));
+      const next = validateData(await request<Bootstrap>(workspacePath));
       if (epoch !== loadEpoch.current) return;
       setData(next);
       setSession((current) => {

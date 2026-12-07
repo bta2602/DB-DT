@@ -494,7 +494,7 @@
       rgb(234 239 251 / 0.35) 72%,
       transparent
     ),
-    url('/studyhub/campus.webp') center right / cover;
+    url('/studyhub/aiu-campus-wide.webp') 68% 46% / cover;
 }
 .announcement h2 {
   display: flex;
@@ -551,7 +551,7 @@
       rgb(29 40 64 / 0.55) 76%,
       rgb(29 40 64 / 0.15)
     ),
-    url('/studyhub/campus.webp');
+    url('/studyhub/aiu-campus-wide.webp');
 }
 @supports (backdrop-filter: blur(10px)) {
   .metric,

@@ -176,7 +176,10 @@ export function LessonEditor({
   );
   const roomsById = new Map(data.rooms.map((room) => [room.id, room]));
   const roomState = availabilityByRoom.get(roomId);
-  const groups = data.groups.filter(
+  const selectableGroups = firstSemesterOnly
+    ? data.groups.filter((group) => group.inDeanSchool)
+    : data.groups;
+  const groups = selectableGroups.filter(
     (group) =>
       (!program || group.program === program) &&
       (!intakeYear || String(group.intakeYear) === intakeYear) &&
@@ -392,7 +395,9 @@ export function LessonEditor({
                 <select value={program} onChange={(event) => setProgram(event.target.value)}>
                   <option value="">{ui.all}</option>
                   {[
-                    ...new Set(data.groups.map((group) => group.program).filter(isStudyProgram)),
+                    ...new Set(
+                      selectableGroups.map((group) => group.program).filter(isStudyProgram),
+                    ),
                   ].map((value) => (
                     <option key={value} value={value}>
                       {campusLabels[locale].programs[value]}
@@ -404,7 +409,7 @@ export function LessonEditor({
                 {ui.year}
                 <select value={intakeYear} onChange={(event) => setIntakeYear(event.target.value)}>
                   <option value="">{ui.all}</option>
-                  {[...new Set(data.groups.map((group) => group.intakeYear).filter(Boolean))]
+                  {[...new Set(selectableGroups.map((group) => group.intakeYear).filter(Boolean))]
                     .sort()
                     .map((year) => (
                       <option key={year!} value={year!}>

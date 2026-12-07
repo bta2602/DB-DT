@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { postgresStudyProgramsUpgrade } from '../database/migrations/study-programs.mjs';
+import { studentSubgroupsSchema, syncStudentSubgroups } from '../database/student-subgroups.mjs';
 import test from 'node:test';
 import {
   accountModesSchema,
+  registrationConsentsSchema,
   authSchema,
   schoolSchema,
   learningSchema,
@@ -235,6 +237,50 @@ test('Importer copies academic rows before installing their rules, and repeats w
   );
 });
 
+test('new snapshots preserve stored subgroups and legacy snapshots build balanced groups on import', async (t) => {
+  const filename = await sourceFixture(t, false);
+  const source = new DatabaseSync(filename);
+  try {
+    const insert = source.prepare(
+      "INSERT INTO auth_users(id,email,name,password_hash,role,created_at,group_id) VALUES (?,?,?,'placeholder','student',1,'group')",
+    );
+    for (let i = 0; i < 26; i++) insert.run('id' + i, i + '@example.test', 'Student ' + i);
+    const legacy = await readSqliteSnapshot(filename);
+    const first = recordingTarget(t);
+    await importSqliteSnapshot(first.adapter, legacy);
+    assert.deepEqual(
+      first.sqlite
+        .prepare(
+          'SELECT count(*) AS n FROM school_student_subgroups GROUP BY subgroup ORDER BY subgroup',
+        )
+        .all()
+        .map((r) => r.n),
+      [14, 13],
+    );
+    assert.equal((await importSqliteSnapshot(first.adapter, legacy)).imported, false);
+    await first.sqlite
+      .prepare("UPDATE school_student_subgroups SET seat=25 WHERE student_id='id1'")
+      .run();
+    await assert.rejects(importSqliteSnapshot(first.adapter, legacy), /подгрупп/);
+
+    source.exec(studentSubgroupsSchema);
+    await syncStudentSubgroups(source);
+    source.prepare("UPDATE school_student_subgroups SET seat=25 WHERE student_id='id1'").run();
+    const current = await readSqliteSnapshot(filename);
+    const second = recordingTarget(t);
+    await importSqliteSnapshot(second.adapter, current);
+    assert.equal(
+      second.sqlite
+        .prepare("SELECT seat FROM school_student_subgroups WHERE student_id='id1'")
+        .get().seat,
+      25,
+    );
+    assert.equal((await importSqliteSnapshot(second.adapter, current)).imported, false);
+  } finally {
+    source.close();
+  }
+});
+
 test('Supabase import rejects unrelated public relations before DDL or privilege changes', async (t) => {
   const snapshot = await readSqliteSnapshot(await sourceFixture(t, false));
   const target = recordingTarget(t, { unrelatedRelations: ['another_application'] });
@@ -254,11 +300,13 @@ test('Supabase import preserves personal profile links and discards active sessi
   const filename = await sourceFixture(t, false);
   const source = new DatabaseSync(filename);
   try {
-    source.exec(accountModesSchema);
+    source.exec(accountModesSchema + registrationConsentsSchema);
     source.exec(`
       INSERT INTO auth_users(id,email,name,password_hash,role,created_at)
         VALUES ('owner','owner@example.test','Owner','retained-hash','admin',1);
       INSERT INTO auth_account_modes(account_id,student_id,teacher_id) VALUES ('owner','student','teacher');
+      INSERT INTO auth_registration_consents(user_id,privacy_version,terms_version,accepted_at)
+        VALUES ('student','privacy-v1','terms-v2','2026-12-05T12:00:00.000Z');
       INSERT INTO auth_sessions(token_hash,user_id,csrf_token,expires_at) VALUES ('session','owner','csrf',1);
       INSERT INTO auth_session_modes(token_hash,profile_id) VALUES ('session','teacher');
     `);
@@ -269,6 +317,11 @@ test('Supabase import preserves personal profile links and discards active sessi
   const target = recordingTarget(t);
   const result = await importSqliteSnapshot(target.adapter, snapshot, { supabase: true });
   assert.equal(result.counts.auth_account_modes, 1);
+  assert.equal(result.counts.auth_registration_consents, 1);
+  assert.deepEqual(
+    { ...target.sqlite.prepare('SELECT * FROM auth_registration_consents').get() },
+    { user_id: 'student', privacy_version: 'privacy-v1', terms_version: 'terms-v2', accepted_at: '2026-12-05T12:00:00.000Z' },
+  );
   assert.equal(result.skipped.auth_session_modes, 1);
   assert.equal(result.counts.auth_session_modes, 0);
   assert.equal(result.counts.auth_sessions, 0);

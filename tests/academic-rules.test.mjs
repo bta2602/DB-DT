@@ -387,7 +387,6 @@ test('Academic rules protect real storage and retain historical records', async 
           admin,
           'users',
           {
-            name: 'Alex Outsider',
             email: 'outsider@test.example',
             role: 'student',
             groupId: 'current-group',
@@ -401,7 +400,6 @@ test('Academic rules protect real storage and retain historical records', async 
               admin,
               'users',
               {
-                name: 'Taylor Student',
                 email: 'student@test.example',
                 role: 'student',
                 groupId: 'current-group',
@@ -455,12 +453,26 @@ test('Academic rules protect real storage and retain historical records', async 
         await db.exec(`
           INSERT INTO school_buildings VALUES ('home','Home campus','Home address'),('other','Other campus','Other address');
           INSERT INTO school_faculties VALUES ('faculty','Faculty','F','dean');
+          INSERT INTO school_programs VALUES ('IS','test-is','Information systems','faculty');
+          UPDATE school_groups SET program='IS' WHERE id='g';
           INSERT INTO school_faculty_buildings VALUES ('faculty','home');
           INSERT INTO school_room_buildings VALUES ('r','home'),('r2','other');
         `);
         await assert.rejects(() => saveLesson(dean, { ...first, roomId: 'r2' }), {
           code: 'DEAN_BUILDING_ONLY',
         });
+        await assert.rejects(() => saveLesson(dean, { ...first, groupId: 'g2' }), {
+          code: 'DEAN_SCHOOL_ONLY',
+        });
+        await assert.rejects(
+          () =>
+            getRoomAvailability(dean, {
+              date: practice.date,
+              slotId: practice.slotId,
+              groupId: 'g2',
+            }),
+          { code: 'FORBIDDEN' },
+        );
         await assert.rejects(() => saveLesson(admin, { ...first, buildingId: 'other' }), {
           code: 'ROOM_BUILDING_MISMATCH',
         });
@@ -536,7 +548,8 @@ test('Academic rules protect real storage and retain historical records', async 
       },
     );
 
-    await t.test('A teaching dean sees and grades only their own coursework', async () => {
+    await t.test('A teaching dean sees and grades only their own coursework', async (ctx) => {
+      ctx.mock.timers.enable({ apis: ['Date'], now: Date.parse('2024-12-02T23:59:00+05:00') });
       const dean = { id: 'dean' };
       await saveAcademicConfig(admin, 'teacher-subjects', {
         teacherId: dean.id,
@@ -568,7 +581,7 @@ test('Academic rules protect real storage and retain historical records', async 
         (item) => item.note === 'dean-teaching',
       );
       await saveGrade(dean, lesson.id, 'student', { grade: 97, version: null });
-      await saveAssignment(dean, {
+      const input = {
         teacherId: dean.id,
         groupId: 'g',
         subjectId: 's',
@@ -577,7 +590,23 @@ test('Academic rules protect real storage and retain historical records', async 
         description: 'Условия задания',
         steps: [],
         dueAt: new Date(Date.now() + 86400000).toISOString(),
+      };
+      await saveAssignment(dean, input);
+      await saveLesson(dean, {
+        groupId: 'g',
+        subjectId: 's',
+        teacherId: dean.id,
+        kind: 'srsp',
+        practiceId: lesson.id,
       });
+      const linked = await db
+        .prepare('SELECT id FROM school_lessons WHERE practice_id=?')
+        .get(lesson.id);
+      ctx.mock.timers.setTime(Date.parse('2024-12-03T00:01:00+05:00'));
+      for (const lessonId of [lesson.id, linked.id])
+        await assert.rejects(() => saveAssignment(dean, { ...input, lessonId }), {
+          code: 'PAST_LESSON',
+        });
       await assert.rejects(
         () => saveGrade(dean, 'historical', 'student', { grade: 90, version: null }),
         {
@@ -603,6 +632,36 @@ test('Academic rules protect real storage and retain historical records', async 
       const student = await bootstrapFor({ id: 'student' });
       assert.ok(student.users.some((user) => user.id === dean.id));
       assert.ok(student.assignments.some((assignment) => assignment.teacherId === dean.id));
+      for (const teacherId of [ordinary.teacherId, dean.id])
+        await saveDirectory(admin, 'teaching-assignments', {
+          groupId: 'g2',
+          subjectId: 's',
+          teacherId,
+          date: '2090-12-08',
+        });
+      await saveLesson(admin, {
+        ...ordinary,
+        groupId: 'g2',
+        kind: 'practice',
+        date: '2090-12-08',
+        slotId: 'p9',
+        note: 'foreign-in-home-building',
+      });
+      await saveLesson(admin, {
+        ...ordinary,
+        groupId: 'g2',
+        teacherId: dean.id,
+        kind: 'practice',
+        date: '2090-12-08',
+        slotId: 'p10',
+        roomId: 'r2',
+        note: 'personal-outside-school',
+      });
+      const calendar = await bootstrapFor(dean);
+      assert.ok(calendar.lessons.some((item) => item.note === 'personal-outside-school'));
+      assert.ok(calendar.lessons.every((item) => item.note !== 'foreign-in-home-building'));
+      assert.equal(calendar.groups.find((group) => group.id === 'g').inDeanSchool, true);
+      assert.equal(calendar.groups.find((group) => group.id === 'g2').inDeanSchool, false);
     });
   } finally {
     await closeDatabase();

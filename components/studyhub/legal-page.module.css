@@ -1,0 +1,249 @@
+.shell {
+  min-height: 100dvh;
+  color: var(--ink);
+  background: var(--campus-wash);
+  padding: clamp(16px, 4vw, 52px) var(--gutter);
+}
+.header,
+.layout {
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: clamp(22px, 5vw, 64px);
+}
+.brandLink {
+  text-decoration: none;
+  color: inherit;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 255px) minmax(0, 1fr);
+  gap: clamp(18px, 3vw, 40px);
+  align-items: start;
+}
+.nav,
+.paper {
+  border-radius: var(--radius-card);
+  background: var(--campus-glass-raised);
+  border: 1px solid var(--campus-glass-edge);
+  box-shadow: var(--elevation);
+}
+.nav {
+  display: grid;
+  padding: 8px;
+  gap: 3px;
+  position: sticky;
+  top: 24px;
+}
+.nav a {
+  font-size: 0.94rem;
+  padding: 11px 14px;
+  border-radius: var(--radius-input);
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 550;
+}
+.nav a:hover,
+.nav a[aria-current='page'] {
+  background: var(--soft);
+  color: var(--green);
+}
+.paper {
+  padding: clamp(20px, 4.5vw, 56px);
+  overflow-wrap: anywhere;
+}
+.paper h1 {
+  font-size: clamp(1.85rem, 3.6vw, 2.8rem);
+  line-height: 1.13;
+  letter-spacing: var(--tracking-display);
+  margin: 0;
+}
+.version {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0.75rem 0 0;
+}
+:is(.paper, .reader) section {
+  margin-block: 1.8rem;
+}
+:is(.paper, .reader) h2 {
+  font-size: clamp(1.1rem, 1.8vw, 1.3rem);
+  letter-spacing: -0.018em;
+  line-height: 1.3;
+  margin: 0 0 0.45rem;
+}
+:is(.paper, .reader) section p,
+.details {
+  margin: 0.45rem 0;
+  line-height: 1.65;
+}
+:is(.paper, .reader) a,
+.authLink a,
+.sidebarLink a {
+  color: var(--green);
+  text-underline-offset: 0.18em;
+}
+.details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+}
+.details dt {
+  color: var(--muted);
+}
+.details dd {
+  margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem 1.4rem;
+  align-items: center;
+  margin: 1.5rem 0 0.8rem;
+}
+.law {
+  font-size: 0.88rem;
+}
+.end {
+  border-top: 1px solid var(--line);
+  margin-top: 2rem;
+  padding-top: 1rem;
+}
+.end a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+}
+.end svg {
+  transform: rotate(180deg);
+}
+.sidebarLink,
+.authLink {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.sidebarLink {
+  align-self: flex-start;
+  margin: 4px clamp(12px, 1.05vw, 19px) 0;
+}
+.authLink {
+  justify-content: center;
+  width: fit-content;
+  justify-self: center;
+  margin: 10px auto 0;
+}
+@media (max-width: 700px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nav {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nav a {
+    padding: 8px 10px;
+    font-size: 0.86rem;
+  }
+  .details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
+  .details dd {
+    margin-bottom: 0.5rem;
+  }
+  .header {
+    gap: 6px;
+  }
+}
+
+dialog:global(.studyhub-dialog).dialog {
+  width: min(44rem, calc(100% - 2rem));
+  max-height: min(48rem, 86dvh);
+}
+dialog:global(.studyhub-dialog).dialog > :global(.publication-dialog-head) {
+  padding: 1rem clamp(1rem, 4vw, 2rem);
+}
+dialog:global(.studyhub-dialog).dialog > :global(.publication-dialog-head) h2 {
+  font-size: clamp(1.15rem, 3vw, 1.55rem);
+  letter-spacing: -0.03em;
+}
+dialog:global(.studyhub-dialog).dialog > :global(.publication-dialog-body) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0;
+  scrollbar-gutter: auto;
+  padding: 0;
+}
+.switcher {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  margin: 0.85rem clamp(0.75rem, 3vw, 1.75rem) 0.15rem;
+}
+.switcher a {
+  flex: 0 1 auto;
+  padding: 0.5rem 0.75rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 560;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.switcher a:hover,
+.switcher a[aria-current='page'] {
+  color: var(--ink);
+  background: var(--control-surface);
+}
+.switcher a[aria-current='page'] {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.reader {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 0.45rem clamp(1rem, 4vw, 2rem) 1.65rem;
+  outline-offset: -4px;
+}
+.reader section:first-child {
+  margin-top: 0.85rem;
+}
+.reader section:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 480px) {
+  dialog:global(.studyhub-dialog).dialog {
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 2rem);
+  }
+  .switcher {
+    gap: 0.1rem;
+  }
+  .switcher a {
+    padding: 0.48rem 0.55rem;
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .switcher {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .switcher a {
+    text-align: center;
+  }
+}

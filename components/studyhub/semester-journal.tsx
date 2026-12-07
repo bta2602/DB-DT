@@ -8,10 +8,8 @@ import type {
 } from '@/lib/studyhub/api-contract';
 import { journalDate } from '@/lib/studyhub/journal-columns';
 import { dateKey } from '@/lib/studyhub/client-utils';
-import { nextSort, type SortState } from '@/lib/studyhub/table-sort';
 import { academicTypeLabel } from '@/lib/studyhub/teacher-filters';
 import { useI18n } from './preferences';
-import { SortHeading } from './sort-heading';
 import { useStudyHub } from './context';
 import styles from './student-journal.module.css';
 
@@ -67,11 +65,11 @@ export type MatrixStudent = {
   entries: SemesterJournalEntry[];
 };
 
-type EntryAction = {
+export type EntryAction = {
   run: () => void;
   detail?: string;
 };
-type Highlight = {
+export type Highlight = {
   assignmentId: string;
   studentId: string;
   active: boolean;
@@ -145,38 +143,24 @@ function Entry({
 export function JournalMatrix({
   weeks,
   students,
-  sort,
-  onSort,
-  actionFor,
-  highlight,
 }: {
   weeks: SemesterJournal['weeks'];
   students: MatrixStudent[];
-  sort?: SortState;
-  onSort?: (sort: SortState) => void;
-  actionFor?: (student: MatrixStudent, entry: SemesterJournalEntry) => EntryAction;
-  highlight?: Highlight;
 }) {
   const { locale, t } = useI18n();
-  const showNames = Boolean(sort);
   const { now } = useStudyHub();
   const today = dateKey(new Date(now));
   const currentWeek = weeks.find((week) => week.start <= today && today <= week.end)?.number;
-  const outside = students.flatMap((student) =>
-    student.entries.filter((entry) => entry.week === null).map((entry) => ({ student, entry })),
-  );
   return (
     <>
       <div
         className={styles.matrixScroll}
-        data-teacher={showNames || undefined}
         role="region"
         aria-label={t('Журнал занятий')}
         tabIndex={0}
       >
         <table className={styles.matrix}>
           <colgroup>
-            {showNames && <col className={styles.nameColumn} />}
             <col className={styles.kindColumn} />
             {weeks.map((week) => (
               <col key={week.number} className={styles.weekColumn} />
@@ -184,97 +168,79 @@ export function JournalMatrix({
           </colgroup>
           <thead>
             <tr>
-              {sort && onSort && (
-                <SortHeading
-                  label={t('Студент')}
-                  column="name"
-                  sort={sort}
-                  onSort={(key) => onSort(nextSort(sort, key))}
-                />
-              )}
               <th scope="col">{t('Тип занятия')}</th>
-              {weeks.map((week) => {
-                const label = t('Неделя {number}', { number: week.number });
-                const heading = (
+              {weeks.map((week) => (
+                <th key={week.number} scope="col">
                   <span
                     className={styles.weekLabel}
                     aria-current={week.number === currentWeek ? 'date' : undefined}
                   >
-                    <strong>{label}</strong>
+                    <strong>{t('Неделя {number}', { number: week.number })}</strong>
                     <span className={styles.date}>
                       {journalDate(week.start)}–{journalDate(week.end)}
                     </span>
                   </span>
-                );
-                return sort && onSort ? (
-                  <SortHeading
-                    key={week.number}
-                    label={week.number === currentWeek ? `${label} · ${t('Сегодня')}` : label}
-                    column={String(week.number)}
-                    sort={sort}
-                    onSort={(key) => onSort(nextSort(sort, key))}
-                  >
-                    {heading}
-                  </SortHeading>
-                ) : (
-                  <th scope="col" key={week.number}>
-                    {heading}
-                  </th>
-                );
-              })}
+                </th>
+              ))}
             </tr>
           </thead>
-          {students.map((student) => {
-            const byCell = new Map<string, SemesterJournalEntry[]>();
-            for (const entry of student.entries) {
-              const key = entry.category + ':' + entry.week;
-              const list = byCell.get(key);
-              if (list) list.push(entry);
-              else byCell.set(key, [entry]);
-            }
-            return (
-              <tbody key={student.id}>
-                {categories.map((category, index) => (
-                  <tr key={category}>
-                    {showNames && index === 0 && (
-                      <th className={styles.studentName} scope="rowgroup" rowSpan={3}>
-                        {student.name}
-                      </th>
-                    )}
-                    <th className={styles.kind} scope="row">
-                      {academicTypeLabel(category, locale)}
-                    </th>
-                    {weeks.map((week) => {
-                      const entries = byCell.get(category + ':' + week.number) ?? [];
-                      return (
-                        <td
-                          key={week.number}
-                          data-current={week.number === currentWeek || undefined}
-                          className={week.number === 8 ? styles.sectionBreak : undefined}
-                        >
-                          {entries.length ? (
-                            entries.map((entry) => (
-                              <Entry
-                                key={entry.kind + ':' + entry.id}
-                                entry={entry}
-                                student={student}
-                                action={actionFor?.(student, entry)}
-                                highlight={highlight}
-                              />
-                            ))
-                          ) : (
-                            <span className={styles.empty}>—</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            );
-          })}
+          {students.map((student) => (
+            <tbody key={student.id}>
+              {categories.map((category) => (
+                <tr key={category}>
+                  <th className={styles.kind} scope="row">
+                    {academicTypeLabel(category, locale)}
+                  </th>
+                  {weeks.map((week) => {
+                    const entries = student.entries.filter(
+                      (entry) => entry.category === category && entry.week === week.number,
+                    );
+                    return (
+                      <td
+                        key={week.number}
+                        data-current={week.number === currentWeek || undefined}
+                        className={week.number === 8 ? styles.sectionBreak : undefined}
+                      >
+                        {entries.length ? (
+                          entries.map((entry) => (
+                            <Entry
+                              key={entry.kind + ':' + entry.id}
+                              entry={entry}
+                              student={student}
+                            />
+                          ))
+                        ) : (
+                          <span className={styles.empty}>—</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
+      <JournalFootnotes students={students} />
+    </>
+  );
+}
+
+export function JournalFootnotes({
+  students,
+  actionFor,
+  highlight,
+}: {
+  students: MatrixStudent[];
+  actionFor?: (student: MatrixStudent, entry: SemesterJournalEntry) => EntryAction;
+  highlight?: Highlight;
+}) {
+  const { locale, t } = useI18n();
+  const outside = students.flatMap((student) =>
+    student.entries.filter((entry) => entry.week === null).map((entry) => ({ student, entry })),
+  );
+  return (
+    <>
       {!!outside.length && (
         <details
           className={styles.outside}

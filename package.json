@@ -28,6 +28,7 @@
   "dependencies": {
     "next": "16.4.6",
     "pg": "^8.23.1",
+    "pngjs": "7.0.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

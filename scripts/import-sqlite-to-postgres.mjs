@@ -7,6 +7,7 @@ import { closeDatabase, getDatabase, postgresSchema } from '../database/connecti
 import { postgresDeanRoleUpgrade } from '../database/migrations/dean-role.mjs';
 import { postgresStudyProgramsUpgrade } from '../database/migrations/study-programs.mjs';
 import { academicSeedMapSchema } from '../database/schema.mjs';
+import { planSubgroupAssignments, syncStudentSubgroups } from '../database/student-subgroups.mjs';
 import { universityTables } from '../database/university-directory.mjs';
 import { periodExamScoreUpgrade } from '../database/migrations/period-marks.mjs';
 import {
@@ -42,9 +43,20 @@ const importedTables = [
   'studyhub_settings',
 ];
 const requiredTemporaryTables = ['auth_sessions', 'auth_limits'];
-const temporaryTables = [...requiredTemporaryTables, 'auth_session_modes'];
+const temporaryTables = [
+  ...requiredTemporaryTables,
+  'auth_session_modes',
+  'school_schedule_drafts',
+];
 // Earlier backups predate these features. Personal profile links survive a transfer.
 const optionalTables = [
+  'auth_registration_consents',
+  'school_student_subgroups',
+  'auth_profile_photos',
+  'auth_deletion_requests',
+  'auth_profile_corrections',
+  'school_assignment_files',
+  'school_grade_permissions',
   'school_academic_seed_map',
   'school_period_marks',
   'auth_account_modes',
@@ -273,6 +285,36 @@ async function verifyTarget(db, snapshot) {
     throw new ImportError('Число или содержимое целевых записей отличается от исходного снимка.');
   }
   for (const name of optionalTables.filter((name) => !snapshot.tables[name])) {
+    // Old snapshots did not record subgroups. Only the exact derived assignments may appear.
+    if (name === 'school_student_subgroups') {
+      const assignments = await db
+        .prepare('SELECT student_id,group_id,subgroup,seat FROM school_student_subgroups')
+        .all();
+      if (!assignments.length) continue;
+      const expected = new Set(
+        planSubgroupAssignments(
+          snapshot.tables.auth_users.rows.filter((row) => row.role === 'student' && row.group_id),
+        ).map((row) => JSON.stringify(row)),
+      );
+      if (
+        expected.size !== assignments.length ||
+        assignments.some(
+          (row) =>
+            !expected.has(
+              JSON.stringify([
+                row.student_id,
+                row.group_id,
+                Number(row.subgroup),
+                Number(row.seat),
+              ]),
+            ),
+        )
+      )
+        throw new ImportError(
+          'Состав подгрупп отличается от состава, рассчитанного по исходному снимку.',
+        );
+      continue;
+    }
     if (
       Number((await db.prepare(`SELECT count(*) AS count FROM ${identifier(name)}`).get()).count)
     ) {
@@ -348,6 +390,7 @@ export async function importSqliteSnapshot(db, snapshot, { supabase = false } = 
         throw new ImportError('Эта база уже получила другой снимок; повторный импорт отклонён.');
       }
       await verifyTarget(tx, snapshot);
+      if (!snapshot.tables.school_student_subgroups) await syncStudentSubgroups(tx);
       return { imported: false, counts: await rowCounts(tx), skipped: snapshot.skipped };
     }
 
@@ -374,6 +417,7 @@ export async function importSqliteSnapshot(db, snapshot, { supabase = false } = 
       await insertTable(tx, name, snapshot.tables[name]);
       if (name === 'school_groups') await restoreUserGroups(tx, snapshot.tables.auth_users.rows);
     }
+    if (!snapshot.tables.school_student_subgroups) await syncStudentSubgroups(tx);
     await verifyTarget(tx, snapshot);
     // Copy historical rows before enabling write-time rules; a copied migration marker
     // must never stand in for the views and triggers it describes on the source database.

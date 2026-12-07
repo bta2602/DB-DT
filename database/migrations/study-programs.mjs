@@ -1,4 +1,4 @@
-import { studyProgramCheck } from '../../lib/studyhub/study-programs.mjs';
+import { studyProgramCheck, studyProgramPrefixes } from '../../lib/studyhub/study-programs.mjs';
 import { postgresAdmissionUpgrade } from './group-admission.mjs';
 
 // Runs in the caller's transaction, on the same search_path as the other migrations.
@@ -9,9 +9,9 @@ export const postgresStudyProgramsUpgrade = `
       SELECT 1 FROM pg_catalog.pg_constraint
       WHERE conrelid='school_groups'::regclass AND conname='school_groups_program_check'
         AND contype='c' AND convalidated
-        AND pg_get_constraintdef(oid) LIKE '%''FIN''%'
-        AND pg_get_constraintdef(oid) LIKE '%''GEO''%'
-        AND pg_get_constraintdef(oid) LIKE '%''GD''%'
+        ${Object.keys(studyProgramPrefixes)
+          .map((code) => `AND pg_get_constraintdef(oid) LIKE '%''${code}''%'`)
+          .join('\n        ')}
     ) THEN
       ALTER TABLE school_groups DROP CONSTRAINT IF EXISTS school_groups_program_check,
         ADD CONSTRAINT school_groups_program_check ${studyProgramCheck};
@@ -21,7 +21,17 @@ export const postgresStudyProgramsUpgrade = `
   ${postgresAdmissionUpgrade}
 `;
 
-const oldCheck = /CHECK\s*\(\s*program\s+IN\s*\(\s*'IS'\s*,\s*'VTIPO'\s*,\s*'DS'\s*\)\s*\)/i;
+const oldCheck = /CHECK\s*\(\s*program\s+IN\s*\(\s*'[A-Z]+'(?:\s*,\s*'[A-Z]+')*\s*\)\s*\)/i;
+const requiresUpgrade = (sql) => {
+  const check = sql?.match(oldCheck)?.[0];
+  if (!check) return false;
+  const codes = Array.from(check.matchAll(/'([A-Z]+)'/gi), ([, code]) => code);
+  // An unfamiliar code could belong to a custom installation. Preserve that constraint.
+  return (
+    codes.every((code) => Object.hasOwn(studyProgramPrefixes, code)) &&
+    Object.keys(studyProgramPrefixes).some((code) => !codes.includes(code))
+  );
+};
 const tableStart =
   /^CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(?:"school_groups"|school_groups)(?=\s*\()/i;
 const definition = (db) =>
@@ -30,13 +40,13 @@ const definition = (db) =>
 
 export function migrateSqliteStudyPrograms(db) {
   if (db.isTransaction) throw new Error('Study program migration requires its own transaction.');
-  if (!oldCheck.test(definition(db))) return { migrated: false };
+  if (!requiresUpgrade(definition(db))) return { migrated: false };
   const { foreign_keys: foreignKeys } = db.prepare('PRAGMA foreign_keys').get();
   const { legacy_alter_table: legacyAlter } = db.prepare('PRAGMA legacy_alter_table').get();
   try {
     db.exec('PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON; BEGIN IMMEDIATE;');
     const sql = definition(db);
-    if (!oldCheck.test(sql)) {
+    if (!requiresUpgrade(sql)) {
       db.exec('COMMIT');
       return { migrated: false };
     }

@@ -1,0 +1,45 @@
+.documents {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.65rem;
+  align-items: start;
+  padding-block: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.row input[type='checkbox'] {
+  appearance: auto;
+  width: 1.125rem;
+  height: 1.125rem;
+  min-height: 0;
+  padding: 0;
+  margin: 0.13rem 0 0;
+  accent-color: var(--green);
+}
+
+.row input,
+.row label {
+  cursor: pointer;
+}
+
+.row a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.row input:focus-visible,
+.row a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.row [role='status'] {
+  display: block;
+}

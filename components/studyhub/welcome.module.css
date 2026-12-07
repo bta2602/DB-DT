@@ -1,0 +1,132 @@
+.welcome {
+  display: grid;
+  gap: 16px;
+  margin-inline: auto;
+  max-width: 930px;
+  color: var(--campus-ink);
+}
+.hero,
+.status,
+.resources {
+  background: var(--campus-paper);
+  border: 1px solid var(--campus-edge);
+  border-radius: 22px;
+  box-shadow: var(--campus-shadow);
+  overflow: hidden;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+}
+.hero > div:first-child {
+  padding: clamp(22px, 4vw, 44px);
+  align-self: center;
+}
+.hero span {
+  color: var(--campus-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.hero h1 {
+  font-size: clamp(28px, 4vw, 49px);
+  line-height: 1.05;
+  letter-spacing: -0.055em;
+  margin: 10px 0;
+}
+.hero p,
+.status p {
+  color: var(--campus-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+.hero a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 15px;
+  font-weight: 600;
+  color: var(--campus-accent);
+}
+.photo {
+  min-height: 215px;
+  background: center / cover no-repeat url('/studyhub/aiu-campus-wide.webp');
+}
+.status {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px 15px;
+  align-items: center;
+  padding: 20px 24px;
+  background: var(--campus-frost);
+}
+.status > svg,
+.resources svg {
+  color: var(--campus-accent);
+}
+.status h2,
+.resources h2 {
+  font-size: clamp(17px, 2vw, 21px);
+  line-height: 1.25;
+  margin: 0 0 4px;
+}
+.status p,
+.status small {
+  font-size: 14px;
+}
+.status small {
+  grid-column: 2/-1;
+  color: var(--campus-muted);
+}
+.resources {
+  padding: 20px 24px 7px;
+}
+.resources h2 {
+  margin-bottom: 9px;
+}
+.resources a {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 0;
+  border-top: 1px solid var(--campus-rule);
+  text-decoration: none;
+  color: inherit;
+}
+.resources a:hover strong {
+  color: var(--campus-accent);
+  text-decoration: underline;
+}
+.resources strong,
+.resources small {
+  display: block;
+}
+.resources small {
+  margin-top: 3px;
+  color: var(--campus-muted);
+  line-height: 1.35;
+}
+.resources b {
+  margin-inline-start: auto;
+  color: var(--campus-accent);
+}
+@media (max-width: 650px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+  .photo {
+    min-height: 130px;
+    order: -1;
+    background-position: center 43%;
+  }
+  .status {
+    grid-template-columns: auto 1fr;
+  }
+  .status button {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .status,
+  .resources {
+    padding-inline: 16px;
+  }
+}

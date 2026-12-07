@@ -38,3 +38,7 @@ export const universityDirectorySchema = `
 
 export const deanBuildingSql = `SELECT fb.building_id FROM school_faculty_buildings fb
   JOIN school_faculties f ON f.id=fb.faculty_id WHERE f.dean_id=?`;
+
+export const deanGroupSql = `SELECT g.id FROM school_groups g
+  JOIN school_programs p ON p.code=g.program
+  JOIN school_faculties f ON f.id=p.faculty_id WHERE f.dean_id=?`;

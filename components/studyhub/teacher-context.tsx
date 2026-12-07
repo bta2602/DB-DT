@@ -30,7 +30,7 @@ function DraftProvider({ children }: { children: ReactNode }) {
   });
   const dirty = Object.keys(storage.value).length > 0;
   useEffect(() => {
-    if (!dirty || (storage.status !== 'error' && storage.status !== 'unavailable')) return;
+    if (!dirty || !['error', 'unavailable', 'temporary'].includes(storage.status)) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';

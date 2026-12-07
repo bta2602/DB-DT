@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync, chmodSync } from 'node:fs';
 import { resolve, relative, isAbsolute, sep } from 'node:path';
 import { authSchema, schoolSchema, learningSchema } from './schema.mjs';
+import { syncStudentSubgroups } from './student-subgroups.mjs';
 import { migrateSqliteGrading } from './migrations/grading-100.mjs';
 import { migrateSqliteAcademic as migrateSqliteAcademicRules } from './migrations/academic-rules.mjs';
 import { migrateSqliteEveningSlots } from './migrations/evening-slots.mjs';
@@ -64,6 +65,7 @@ export const postgresSchema = [
     .replace(/resets_at INTEGER/g, 'resets_at BIGINT'),
   schoolSchema,
   'ALTER TABLE auth_users ADD COLUMN IF NOT EXISTS group_id TEXT REFERENCES school_groups(id);',
+  'ALTER TABLE auth_users ADD COLUMN IF NOT EXISTS birth_date TEXT;',
   learningSchema.replace(/\bBLOB\b/g, 'BYTEA').replace(/created_at INTEGER/g, 'created_at BIGINT'),
 ].join('\n');
 
@@ -202,6 +204,8 @@ async function connect(key) {
   const sqlite = new DatabaseSync(filename);
   sqlite.exec(authSchema + schoolSchema);
   const columns = sqlite.prepare('PRAGMA table_info(auth_users)').all();
+  if (!columns.some((row) => row.name === 'birth_date'))
+    sqlite.exec('ALTER TABLE auth_users ADD COLUMN birth_date TEXT');
   if (!columns.some((row) => row.name === 'group_id'))
     sqlite.exec('ALTER TABLE auth_users ADD COLUMN group_id TEXT REFERENCES school_groups(id)');
   if (!columns.some((row) => row.name === 'is_demo'))
@@ -256,6 +260,7 @@ async function connect(key) {
   db.close = async () => {
     sqlite.close();
   };
+  await db.transaction(syncStudentSubgroups);
   return db;
 }
 

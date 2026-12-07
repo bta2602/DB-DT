@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import test, { after } from 'node:test';
-import { closeDatabase } from '../database/connection.mjs';
+import { closeDatabase, getDatabase } from '../database/connection.mjs';
 import {
   createGuestSession,
   bootstrapFor,
@@ -13,6 +13,7 @@ import {
   signIn,
   signInDemo,
 } from '../lib/studyhub/auth-store.mjs';
+import { legalVersions } from '../lib/studyhub/legal-versions.mjs';
 import { createDemoData } from '../database/seeds/demo-data.mjs';
 
 const directory = process.env.STUDYHUB_TEST_STORAGE_DIR;
@@ -37,12 +38,17 @@ test(
       {
         name: 'Пользователь отдельной рабочей базы',
         email: 'isolated-real-account@example.test',
+        privacyVersion: legalVersions.privacy,
+        termsVersion: legalVersions.terms,
+        birthDate: '2003-10-20',
         password: 'storage-test-password-2026',
         passwordConfirmation: 'storage-test-password-2026',
       },
       guest.token,
     );
     assert.equal(await isDemoEnabled(), false);
+    const row = await (await getDatabase()).prepare('SELECT birth_date FROM auth_users WHERE email=?').get('isolated-real-account@example.test');
+    assert.equal(row.birth_date, '2003-10-20');
     await assert.rejects(
       () => signInDemo('admin', session.token),
       (error) => error.code === 'DEMO_DISABLED',
@@ -114,7 +120,6 @@ test(
         'users',
         {
           ...input,
-          name: `Изменённый профиль: ${role}`,
           email: `edited-${role}@example.test`,
           role,
           groupId: profile.groupId,
@@ -123,7 +128,7 @@ test(
       );
       const switched = (await signInDemo(role, '')).user;
       assert.equal(switched.role, role);
-      assert.equal(switched.name, `Изменённый профиль: ${role}`);
+      assert.equal(switched.name, profile.name);
       assert.equal(switched.email, `edited-${role}@example.test`);
     }
 

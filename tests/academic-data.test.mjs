@@ -472,7 +472,8 @@ test('Academic expansion retains old identities, access, lessons, files, works, 
             : 'id';
       const current = expanded.find((row) => row[key] === old[key]);
       if (table === 'auth_users') {
-        const { family_name, given_name, patronymic, ...legacyFields } = current;
+        const { family_name, given_name, patronymic, birth_date, ...legacyFields } = current;
+        assert.equal(birth_date, null, `Keep unknown birth date for ${old.id}`);
         assert.deepEqual(legacyFields, { ...old }, `Preserve original user fields for ${old.id}`);
         assert.ok(family_name && given_name, `Backfill name parts for ${old.id}`);
         assert.equal(patronymic, null);

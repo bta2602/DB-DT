@@ -3,7 +3,25 @@ export type StorageRead<T> = {
   status: 'loaded' | 'empty' | 'invalid' | 'unavailable';
 };
 
-export type BrowserStorageStatus = StorageRead<unknown>['status'] | 'loading' | 'saved' | 'error';
+export type BrowserStorageStatus =
+  StorageRead<unknown>['status'] | 'loading' | 'saved' | 'temporary' | 'error';
+
+// Private to this page/tab and partitioned by the same account keys as persistent storage.
+const workingValues = new Map<string, unknown>();
+
+export function removeStoredWorkspacePreferences(legacyKeys: string[]) {
+  try {
+    const storage = window.localStorage;
+    for (let i = storage.length - 1; i >= 0; i--) {
+      const key = storage.key(i);
+      if (key && (key.startsWith('studyhub:v1:user:') || legacyKeys.includes(key))) {
+        storage.removeItem(key);
+      }
+    }
+  } catch {
+    // Storage may already be blocked by the browser.
+  }
+}
 
 export function storageKey(userId: string, area: string, entityId?: string) {
   if (!userId) throw new Error('Для личных данных нужен пользователь.');
@@ -80,10 +98,12 @@ export function createBrowserStore<T>(
   key: string | null,
   validate: (value: unknown) => value is T,
   fallback: T,
+  allowed: () => boolean = () => true,
 ) {
   const initial: BrowserStorageSnapshot<T> = { value: fallback, status: 'loading', ready: false };
   let snapshot = initial;
   let active = false;
+  let persistent = false;
   const listeners = new Set<() => void>();
   const publish = (next: BrowserStorageSnapshot<T>) => {
     snapshot = next;
@@ -96,8 +116,35 @@ export function createBrowserStore<T>(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    start() {
+    start(remember = true) {
       active = true;
+      const wasPersistent = persistent;
+      persistent = remember && allowed();
+      if (key && !persistent) {
+        if (
+          wasPersistent &&
+          snapshot.ready &&
+          ['loaded', 'saved', 'error'].includes(snapshot.status)
+        ) {
+          workingValues.set(key, snapshot.value);
+        }
+        const current = workingValues.get(key);
+        publish(
+          validate(current)
+            ? { value: current, status: 'temporary', ready: true }
+            : { value: fallback, status: 'empty', ready: true },
+        );
+        return;
+      }
+      if (key && persistent && workingValues.has(key)) {
+        const current = workingValues.get(key);
+        if (validate(current)) {
+          const saved = writeLocal(key, current);
+          if (saved) workingValues.delete(key);
+          publish({ value: current, status: saved ? 'saved' : 'error', ready: true });
+          return;
+        }
+      }
       const restored: StorageRead<T> = key
         ? readLocal(key, validate, fallback)
         : { value: fallback, status: 'unavailable' };
@@ -115,11 +162,21 @@ export function createBrowserStore<T>(
         return;
       }
       // Write immediately, before a dialog closes, navigation or account change.
+      if (key && (!persistent || !allowed())) {
+        workingValues.set(key, value);
+        publish({ value, status: 'temporary', ready: true });
+        return;
+      }
       const saved = key !== null && writeLocal(key, value);
       publish({ value, status: saved ? 'saved' : 'error', ready: true });
     },
     clear() {
       if (!active || !snapshot.ready) return;
+      if (key && (!persistent || !allowed())) {
+        workingValues.delete(key);
+        publish({ value: fallback, status: 'empty', ready: true });
+        return;
+      }
       if (key !== null && removeLocal(key)) {
         publish({ value: fallback, status: 'empty', ready: true });
       } else {
@@ -129,6 +186,11 @@ export function createBrowserStore<T>(
     },
     reset() {
       if (!active || !snapshot.ready) return;
+      if (key && (!persistent || !allowed())) {
+        workingValues.delete(key);
+        publish({ value: fallback, status: 'empty', ready: true });
+        return;
+      }
       const removed = key !== null && removeLocal(key);
       // Filters must still reset in memory when storage is blocked. Drafts use
       // clear() instead, retaining their text if durable removal fails.

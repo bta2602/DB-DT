@@ -1,0 +1,46 @@
+.page,
+.form,
+.card {
+  display: grid;
+  gap: 12px;
+}
+.page {
+  max-width: 900px;
+}
+.form h2,
+.card h3,
+.card p {
+  margin: 0;
+}
+.form button {
+  justify-self: start;
+}
+.form textarea {
+  resize: vertical;
+}
+.card > div,
+.card footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.card > div {
+  justify-content: space-between;
+}
+.state {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--campus-accent);
+}
+.card blockquote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-inline-start: 2px solid var(--campus-rule);
+  padding-inline-start: 12px;
+  margin: 4px 0;
+}
+.card small,
+.form span {
+  color: var(--campus-muted);
+}

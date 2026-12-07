@@ -6,6 +6,9 @@ import { StudyHubProvider } from '@/components/studyhub/context';
 import { TeacherWorkspaceProvider } from '@/components/studyhub/teacher-context';
 import { PreferencesProvider } from '@/components/studyhub/preferences';
 import { SkipLink } from '@/components/studyhub/preference-controls';
+import { LegalDialogProvider } from '@/components/studyhub/legal-dialog';
+import { CookieNotice } from '@/components/studyhub/cookie-notice';
+import { CHOICE_COOKIE, decodeChoice, preferenceValue } from '@/lib/studyhub/cookie-choice';
 import {
   LOCALE_COOKIE,
   THEME_COOKIE,
@@ -44,7 +47,7 @@ export async function generateMetadata() {
   return pageMetadata('Учебное пространство');
 }
 export async function generateViewport(): Promise<Viewport> {
-  const theme = normalizeTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const theme = normalizeTheme(preferenceValue(await cookies(), THEME_COOKIE));
   return { themeColor: theme === 'dark' ? '#131726' : '#eff1f8' };
 }
 export const runtime = 'nodejs';
@@ -52,8 +55,9 @@ export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
-  const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE)?.value);
-  const theme = normalizeTheme(cookieStore.get(THEME_COOKIE)?.value);
+  const locale = normalizeLocale(preferenceValue(cookieStore, LOCALE_COOKIE));
+  const theme = normalizeTheme(preferenceValue(cookieStore, THEME_COOKIE));
+  const choice = decodeChoice(cookieStore.get(CHOICE_COOKIE)?.value);
   const token = cookieStore.get('studyhub_session')?.value;
   const stored = token ? await readSession(token) : null;
   const initialSession = stored
@@ -77,16 +81,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale} data-theme={theme} className={inter.variable}>
       <body>
-        <PreferencesProvider initialLocale={locale} initialTheme={theme}>
-          <SkipLink />
-          <StudyHubProvider
-            initialSession={initialSession}
-            deferWorkspace={deferWorkspace}
-            initialData={initialData}
-            initialNow={initialNow}
-          >
-            <TeacherWorkspaceProvider>{children}</TeacherWorkspaceProvider>
-          </StudyHubProvider>
+        <PreferencesProvider initialLocale={locale} initialTheme={theme} initialChoice={choice}>
+          <LegalDialogProvider>
+            <SkipLink />
+            <CookieNotice />
+            <StudyHubProvider
+              initialSession={initialSession}
+              deferWorkspace={deferWorkspace}
+              initialData={initialData}
+              initialNow={initialNow}
+            >
+              <TeacherWorkspaceProvider>{children}</TeacherWorkspaceProvider>
+            </StudyHubProvider>
+          </LegalDialogProvider>
         </PreferencesProvider>
         <noscript>
           {translate('Для работы StudyHUB включите JavaScript в браузере.', locale)}

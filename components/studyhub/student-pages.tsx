@@ -1,8 +1,17 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
+import { StudentInsights } from './dashboard-insights';
+import { studentStatistics } from '@/lib/studyhub/student-statistics.mjs';
+import { campusDate, lessonPeriod } from '@/lib/studyhub/lesson-rules.mjs';
 
 import { SearchSelect } from './search-select';
+import {
+  AssignmentAttachment,
+  AssignmentSortSelect,
+  orderedAssignments,
+  type AssignmentOrder,
+} from './assignment-tools';
 import { SortHeading } from './sort-heading';
 import { sortRows, nextSort, type SortState } from '@/lib/studyhub/table-sort';
 import { useState, type FormEvent } from 'react';
@@ -17,7 +26,6 @@ import {
 } from '@/lib/studyhub/deadlines';
 import {
   average,
-  dateKey,
   formatDate,
   formatTime,
   gradeLabel,
@@ -204,6 +212,7 @@ function AssignmentDialog({
           </ol>
         )}
       </section>
+      <AssignmentAttachment assignment={assignment} />
       {submission && (
         <section className="drawer-section">
           <h3>{t('Отправленная работа')}</h3>
@@ -286,18 +295,15 @@ export function StudentToday() {
       (item) => !['submitted', 'reviewed'].includes(submissions.get(item.id)?.status || 'missing'),
     )
     .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
-  const marks = data.grades.filter((item) => item.studentId === user?.id).map(numericGrade);
-  const mark = average(marks);
-  const handedIn = assignments.length - tasks.length;
-  const academicDate = dateKey(new Date(now));
-  const autumn = Number(academicDate.slice(5, 7)) >= 9;
-  const currentYear = Number(academicDate.slice(0, 4)) - (autumn ? 0 : 1);
-  const curriculum = data.groupSubjects.filter(
-    (item) =>
-      item.groupId === user?.groupId &&
-      item.semester === (autumn ? 1 : 2) &&
-      item.academicYear === currentYear,
-  );
+  const insights = studentStatistics(data, user, now);
+  const mark = insights.count ? insights.points / insights.count : null;
+  const termTasks = assignments.filter((item) => {
+    const due = lessonPeriod(campusDate(Date.parse(item.dueAt)));
+    return due.academicYear === insights.academicYear && due.semester === insights.semester;
+  });
+  const handedIn = termTasks.filter((item) =>
+    ['submitted', 'reviewed'].includes(submissions.get(item.id)?.status || ''),
+  ).length;
   const selected = assignments.find((item) => item.id === selectedId);
   return (
     <>
@@ -317,20 +323,16 @@ export function StudentToday() {
           {
             label: labels.submitted,
             value: handedIn,
-            unit: '/ ' + assignments.length,
+            unit: '/ ' + termTasks.length,
             icon: 'tasks',
-            percent: assignments.length
-              ? Math.round((100 * handedIn) / assignments.length)
-              : undefined,
-            detail: labels.remaining + ' ' + tasks.length,
+            percent: termTasks.length ? Math.round((100 * handedIn) / termTasks.length) : undefined,
+            detail: labels.remaining + ' ' + (termTasks.length - handedIn),
           },
           {
             label: labels.courses,
-            value: curriculum.length
-              ? new Set(curriculum.map((item) => item.subjectId)).size
-              : data.subjects.length,
+            value: insights.subjects.length,
             icon: 'book',
-            detail: curriculum.length ? labels.coursePlan : undefined,
+            detail: insights.academicYear + '–' + (insights.academicYear + 1),
           },
         ]}
       />
@@ -373,6 +375,7 @@ export function StudentToday() {
           )}
         </DashboardPanel>
         <DashboardAnnouncements />
+        <StudentInsights result={insights} />
       </div>
       {selected && (
         <AssignmentDialog
@@ -389,6 +392,7 @@ export function TasksPage() {
   const { t, locale } = useI18n();
   const { data, user, now } = useStudyHub();
   const [filterResetKey, setFilterResetKey] = useState(0);
+  const [order, setOrder] = useState<AssignmentOrder>('due-asc');
   const stored = useBrowserStorage({
     userId: user?.id,
     area: 'filters',
@@ -417,18 +421,16 @@ export function TasksPage() {
   const overdueCount = ownAssignments.filter((item) =>
     matchesDeadline(item.dueAt, assignmentStatus(submissions.get(item.id)), 'overdue', now),
   ).length;
-  const assignments = ownAssignments
-    .filter((item) => {
-      const workStatus = assignmentStatus(submissions.get(item.id));
-      return (
-        (status === 'all' || workStatus === status) &&
-        (!subjectId || item.subjectId === subjectId) &&
-        (!type || item.type === type) &&
-        item.title.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale)) &&
-        matchesDeadline(item.dueAt, workStatus, deadline, now)
-      );
-    })
-    .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  const assignments = ownAssignments.filter((item) => {
+    const workStatus = assignmentStatus(submissions.get(item.id));
+    return (
+      (status === 'all' || workStatus === status) &&
+      (!subjectId || item.subjectId === subjectId) &&
+      (!type || item.type === type) &&
+      item.title.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale)) &&
+      matchesDeadline(item.dueAt, workStatus, deadline, now)
+    );
+  });
   const selected = ownAssignments.find((item) => item.id === selectedId);
   const filtering = Boolean(
     query.trim() || status !== 'all' || deadline !== 'all' || subjectId || type,
@@ -488,6 +490,7 @@ export function TasksPage() {
               ))}
             </select>
           </Field>
+          <AssignmentSortSelect value={order} onChange={setOrder} />
           <Field label={deadlineText.title}>
             <select
               value={deadline}
@@ -523,7 +526,10 @@ export function TasksPage() {
         <StorageFeedback status={stored.status} />
       </div>
       {assignments.length ? (
-        <AssignmentCards assignments={assignments} onOpen={setSelectedId} />
+        <AssignmentCards
+          assignments={orderedAssignments(assignments, order, locale)}
+          onOpen={setSelectedId}
+        />
       ) : (
         <EmptyState
           title={filtering ? t('Задания не найдены') : t('Заданий пока нет')}

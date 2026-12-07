@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { finalGradeFor, isPeriodScore } from '@/lib/studyhub/final-grade.mjs';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
+import { ForecastAbout } from './forecast-about';
 import styles from './grade-forecast.module.css';
 
 type ForecastStatus = 'waiting' | 'exam_recorded' | 'no_admission' | 'unavailable';
@@ -206,7 +207,10 @@ function ForecastCard({ subjectId, academicYear, semester, examScore }: Props) {
     <section className={styles.card} aria-label={copy.title}>
       <div className={styles.heading}>
         <div>
-          <h3>{copy.title}</h3>
+          <div className={styles.forecastTitle}>
+            <h3>{copy.title}</h3>
+            <ForecastAbout />
+          </div>
           {!notice && <p>{copy.note}</p>}
         </div>
         {!notice && (

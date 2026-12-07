@@ -1,5 +1,13 @@
 import { universityDirectorySchema } from './university-directory.mjs';
-import { admissionIdentityIndex, admissionTrackColumn } from './migrations/group-admission.mjs';
+import { deletionRequestsSchema } from './deletion-requests.mjs';
+import { profileCorrectionsSchema } from './profile-corrections.mjs';
+import { studentSubgroupsSchema } from './student-subgroups.mjs';
+import { gradePermissionSchema } from './migrations/grade-permissions.mjs';
+import {
+  admissionIdentityIndex,
+  admissionTrackColumn,
+  sectionNumberColumn,
+} from './migrations/group-admission.mjs';
 
 // Рабочая схема SQLite. CREATE IF NOT EXISTS сохраняет существующие записи.
 // Пароли, сессии и учебные данные находятся в одной серверной базе.
@@ -7,6 +15,15 @@ import { admissionIdentityIndex, admissionTrackColumn } from './migrations/group
 import { studyProgramCheck } from '../lib/studyhub/study-programs.mjs';
 
 export const authUserRoleCheck = "CHECK (role IN ('student','teacher','admin','dean'))";
+
+export const registrationConsentsSchema = `
+  CREATE TABLE IF NOT EXISTS auth_registration_consents (
+    user_id TEXT PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
+    privacy_version TEXT NOT NULL,
+    terms_version TEXT NOT NULL,
+    accepted_at TEXT NOT NULL
+  );
+`;
 
 export const accountModesSchema = `
   CREATE TABLE IF NOT EXISTS auth_account_modes (
@@ -32,6 +49,7 @@ export const authSchema = `
       family_name TEXT,
       given_name TEXT,
       patronymic TEXT,
+      birth_date TEXT,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL ${authUserRoleCheck},
       version INTEGER NOT NULL DEFAULT 1,
@@ -46,6 +64,9 @@ export const authSchema = `
     );
     CREATE INDEX IF NOT EXISTS auth_sessions_expiry ON auth_sessions(expires_at);
     ${accountModesSchema}
+    ${deletionRequestsSchema}
+    ${profileCorrectionsSchema}
+    ${registrationConsentsSchema}
     CREATE TABLE IF NOT EXISTS auth_limits (
       bucket TEXT PRIMARY KEY,
       attempts INTEGER NOT NULL,
@@ -108,7 +129,8 @@ export const schoolSchema = `
         program TEXT ${studyProgramCheck},
         intake_year INTEGER CHECK(intake_year BETWEEN 1900 AND 9999),
         language TEXT CHECK(language IN ('kk','ru')),
-        admission_track ${admissionTrackColumn}
+        admission_track ${admissionTrackColumn},
+        section_no ${sectionNumberColumn}
       );
       CREATE TABLE IF NOT EXISTS school_subjects (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
@@ -182,7 +204,34 @@ export const periodMarksSchema = `
     ON school_period_marks(student_id,academic_year,semester);
 `;
 
+export const assignmentFilesSchema = `
+  CREATE TABLE IF NOT EXISTS school_assignment_files (
+    assignment_id TEXT PRIMARY KEY REFERENCES school_assignments(id) ON DELETE CASCADE,
+    file_id TEXT NOT NULL UNIQUE REFERENCES school_files(id)
+  );
+`;
+
+export const profilePhotosSchema = `
+  CREATE TABLE IF NOT EXISTS auth_profile_photos (
+    user_id TEXT PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
+    photo_id TEXT NOT NULL UNIQUE,
+    contents BLOB NOT NULL CHECK(length(contents) BETWEEN 1 AND 524288)
+  );
+`;
+
+export const scheduleDraftsSchema = `
+  CREATE TABLE IF NOT EXISTS school_schedule_drafts (
+    id TEXT PRIMARY KEY, actor_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+    options_json TEXT NOT NULL, strategy TEXT NOT NULL, plan_hash TEXT NOT NULL,
+    expires_at BIGINT NOT NULL, committed_count INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS school_schedule_drafts_expiry ON school_schedule_drafts(expires_at);
+`;
+
 export const learningSchema = `
+  ${studentSubgroupsSchema}
+  ${profilePhotosSchema}
+  ${scheduleDraftsSchema}
   CREATE TABLE IF NOT EXISTS school_files (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, mime_type TEXT NOT NULL,
     contents BLOB NOT NULL, bytes INTEGER NOT NULL CHECK(bytes > 0 AND bytes <= 20971520)
@@ -194,9 +243,11 @@ export const learningSchema = `
     due_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1,
     lesson_id TEXT REFERENCES school_lessons(id) ON DELETE RESTRICT
   );
+  ${assignmentFilesSchema}
   ${submissionsSchema}
   ${gradesSchema}
   ${periodMarksSchema}
+  ${gradePermissionSchema}
   CREATE TABLE IF NOT EXISTS school_attendance (
     lesson_id TEXT NOT NULL REFERENCES school_lessons(id), student_id TEXT NOT NULL REFERENCES auth_users(id),
     status TEXT NOT NULL CHECK(status IN ('present','absent','late','excused')),

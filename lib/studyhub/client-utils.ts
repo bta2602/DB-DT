@@ -16,7 +16,8 @@ export const teachingMenu: [section: string, icon: string][] = [
   ['schedule', 'calendar'],
 ];
 
-export function homeSection(role?: Role) {
+export function homeSection(role?: Role, groupId?: string | null) {
+  if (role === 'student' && groupId === null) return 'welcome';
   if (role === 'admin') return 'overview';
   if (role === 'dean') return 'schedule';
   return 'today';

@@ -1,5 +1,7 @@
 'use client';
 
+import { CampusDirections } from './campus-directions';
+
 import { useId, useState } from 'react';
 import type { Lesson } from '@/lib/studyhub/api-contract';
 import {
@@ -87,6 +89,14 @@ export function ScheduleLessonCard({
             <div>
               <dt>{t('Аудитория')}</dt>
               <dd>{room?.name || '—'}</dd>
+              {room?.buildingAddress && (
+                <dd>
+                  <CampusDirections
+                    room={room}
+                    showAddress={!room.name.includes(room.buildingAddress)}
+                  />
+                </dd>
+              )}
             </div>
           )}
         </dl>

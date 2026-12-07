@@ -97,3 +97,48 @@
     justify-items: start;
   }
 }
+.forecastTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.aboutButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 3px 9px;
+  border: 1px solid var(--campus-rule);
+  border-radius: 12px;
+  background: var(--campus-paper);
+  color: var(--campus-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.aboutProject {
+  display: grid;
+  gap: 16px;
+  line-height: 1.5;
+}
+.aboutProject p,
+.aboutProject h3,
+.aboutProject ul {
+  margin: 0;
+}
+.aboutProject section p,
+.aboutProject ul {
+  margin-block-start: 6px;
+}
+.aboutProject h3 {
+  font-size: 1rem;
+  color: var(--ink);
+}
+.aboutProject ul {
+  padding-inline-start: 20px;
+}
+.aboutProject a {
+  color: var(--campus-accent);
+}

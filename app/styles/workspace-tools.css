@@ -1,6 +1,24 @@
 .language-picker {
   position: relative;
 }
+.campus-directions {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+}
+.campus-directions a {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 4px;
+  padding-block: 3px;
+  color: var(--campus-accent);
+}
+.campus-directions a:hover {
+  text-decoration: underline;
+}
 .preference-controls .language-picker button.language-trigger {
   display: inline-flex;
   align-items: center;
@@ -72,7 +90,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.hub-navigation .nav-list,
+.sidebar.hub-navigation .nav-list {
+  flex: 0 1 auto;
+  min-height: 44px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .hub-navigation-header,
 .campus-team-credit {
   flex-shrink: 0;
@@ -91,7 +114,7 @@ dialog.studyhub-dialog.profile-sheet {
   border-radius: 24px 0 0 24px;
   background: var(--campus-paper);
   color: var(--campus-ink);
-  overflow: auto;
+  overflow: hidden;
   backdrop-filter: blur(22px);
   box-shadow: -10px 0 40px rgb(25 28 62 / 13%);
 }
@@ -121,8 +144,12 @@ dialog.studyhub-dialog.profile-sheet {
 .profile-sheet .publication-dialog-body {
   display: flex;
   flex-direction: column;
-  min-height: calc(100% - 78px);
+  min-height: 0;
+  margin: 0;
   gap: 22px;
+}
+.profile-sheet .publication-dialog-body > * {
+  flex: none;
 }
 .profile-sheet .profile-form {
   margin: 0;
@@ -151,6 +178,15 @@ dialog.studyhub-dialog.profile-sheet {
 }
 .profile-sheet .account-actions {
   margin-top: auto;
+}
+.profile-sheet .sheet-preferences + .account-actions {
+  border-top: 0;
+  padding-top: 0;
+}
+.account-actions {
+  display: grid;
+  gap: 4px;
+  max-width: 550px;
 }
 .campus-reports {
   display: grid;

@@ -17,9 +17,13 @@ import {
   saveSubmission,
   seedDemoDataset,
   signInDemo,
-  updateOwnProfile,
 } from '../lib/studyhub/auth-store.mjs';
 import { createDemoData } from '../database/seeds/demo-data.mjs';
+import {
+  ownCorrections,
+  submitCorrection,
+  reviewCorrection,
+} from '../lib/studyhub/profile-corrections.mjs';
 import { checkCampusData } from './campus-checks.mjs';
 import { campusDate, lessonInterval, lessonPeriod } from '../lib/studyhub/lesson-rules.mjs';
 
@@ -51,7 +55,14 @@ test(
     const admin = (await signInDemo('admin', (await createGuestSession()).token)).user;
     const teacher = (await signInDemo('teacher', '')).user;
     const student = (await signInDemo('student', '')).user;
-    await updateOwnProfile(student.id, 'Айдана Серикова — учебный проект', student.version);
+    const { current } = await ownCorrections(student.id);
+    const change = await submitCorrection(student.id, {
+      ...current,
+      givenName: 'Айдана',
+      familyName: 'Серикова-Тестовая',
+      patronymic: '',
+    });
+    await reviewCorrection(admin, { id: change.id, status: 'approved' });
 
     const small = await bootstrapFor(admin);
     const oldLesson = small.lessons.find(
@@ -194,7 +205,7 @@ test(
     checkCampusData(expanded);
     assert.equal(
       expanded.users.find((item) => item.id === student.id).name,
-      'Айдана Серикова — учебный проект',
+      'Серикова-Тестовая Айдана',
     );
     assert.deepEqual(
       expanded.assignments.find((item) => item.id === task.id),

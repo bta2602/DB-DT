@@ -33,16 +33,29 @@ export function isScheduleFilters(value: unknown): value is ScheduleFilters {
 }
 
 /** Scope records before applying any optional user-selected filter. */
-export function scheduleScope(data: Bootstrap, user: User | null) {
-  const schoolWide = user?.role === 'admin' || user?.role === 'dean';
+export type DeanScheduleView = 'mine' | 'school';
+
+export function scheduleScope(
+  data: Bootstrap,
+  user: User | null,
+  view: DeanScheduleView = 'school',
+) {
+  const schoolWide = user?.role === 'admin';
+  const schoolGroups = new Set(
+    data.groups.filter((group) => group.inDeanSchool).map((group) => group.id),
+  );
+  const deanSees = (record: { teacherId: string; groupId: string }) =>
+    view === 'mine' ? record.teacherId === user?.id : schoolGroups.has(record.groupId);
   const lessons = data.lessons.filter((lesson) => {
     if (lesson.archivedAt) return false;
     if (schoolWide) return true;
+    if (user?.role === 'dean') return deanSees(lesson);
     if (user?.role === 'teacher') return lesson.teacherId === user.id;
     return Boolean(user?.groupId && lesson.groupId === user.groupId);
   });
   const assignments = data.teachingAssignments.filter((item) => {
     if (schoolWide) return true;
+    if (user?.role === 'dean') return deanSees(item);
     if (user?.role === 'teacher') return item.teacherId === user.id;
     return Boolean(user?.groupId && item.groupId === user.groupId);
   });
@@ -53,7 +66,12 @@ export function scheduleScope(data: Bootstrap, user: User | null) {
   const rooms = data.rooms.filter((item) => schoolWide || roomIds.has(item.id));
   return {
     lessons,
-    groups: data.groups.filter((item) => schoolWide || groupIds.has(item.id)),
+    groups: data.groups.filter(
+      (item) =>
+        schoolWide ||
+        groupIds.has(item.id) ||
+        (user?.role === 'dean' && view === 'school' && schoolGroups.has(item.id)),
+    ),
     subjects: data.subjects.filter((item) => schoolWide || subjectIds.has(item.id)),
     teachers: data.users.filter(
       (item) => isInstructorRole(item.role) && (schoolWide || teacherIds.has(item.id)),

@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { LegalLink } from './legal-dialog-context';
+import legalStyles from './legal-page.module.css';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Fragment,
@@ -12,23 +14,19 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import {
-  formatDate,
-  dateKey,
-  homeSection,
-  initials,
-  roles,
-  teachingMenu,
-} from '@/lib/studyhub/client-utils';
+import { formatDate, dateKey, homeSection, roles, teachingMenu } from '@/lib/studyhub/client-utils';
 import type { Role } from '@/lib/studyhub/api-contract';
 import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { useStudyHub } from './context';
 import { AuthPage } from './auth-page';
+import { AinaMark } from './aina-mark';
 import { ProfileForm } from './profile-form';
+import { DataDeletionPanel } from './deletion-requests';
+import { ProfileAvatar } from './profile-avatar';
 import { RoleControl } from './role-control';
 import { Brand, EmptyState, Icon, Modal } from './shared';
 import { useI18n } from './preferences';
-import { PreferenceControls } from './preference-controls';
+import { navigateSidebar, PreferenceControls } from './preference-controls';
 import { campusLabels } from '@/lib/studyhub/campus-labels';
 import { shellLabels } from '@/lib/studyhub/shell-labels';
 
@@ -56,6 +54,9 @@ const titles: Record<string, string> = {
   gradeTools: 'Калькулятор и прогноз',
   documents: 'Справки и транскрипт',
   statistics: 'Статистика',
+  support: 'Айна',
+  welcome: 'Знакомство с университетом',
+  'grade-requests': 'Запросы на изменение оценок',
   tasks: 'Задания',
   profile: 'Профиль',
   academic: 'Учебные настройки',
@@ -104,7 +105,14 @@ export function StudyHubApp({
   const mobileCloseButton = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const accountReturnFocus = useRef<HTMLElement | null>(null);
-  const page = section || homeSection(user?.role);
+  const home = homeSection(user?.role, user?.groupId);
+  const pendingGroup = home === 'welcome';
+  const page = section || home;
+  const mustOpenHome = Boolean(user && !['register', 'login', 'profile', 'support'].includes(page) &&
+    (pendingGroup ? page !== 'welcome' : page === 'welcome'));
+  useEffect(() => {
+    if (mustOpenHome) router.replace('/' + home);
+  }, [mustOpenHome, home, router]);
   const activeNav =
     page === 'subjects' && searchParams.get('tools') === 'grades' ? 'gradeTools' : page;
   const refreshLabel = t('Обновить данные');
@@ -126,6 +134,7 @@ export function StudyHubApp({
       if (!event.matches) setMenu(false);
     };
     const navigate = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
       if (event.key === 'Escape' && !accountOpen) {
         event.preventDefault();
         closeMenu();
@@ -198,20 +207,37 @@ export function StudyHubApp({
       />
     );
   }
-  if (!ready || ['login', 'register'].includes(section)) {
+  if (!ready || mustOpenHome || ['login', 'register'].includes(section)) {
     return (
-      <main id="main" className="boot-state" role="status">
+      <main id="main" tabIndex={-1} className="boot-state" role="status">
         {t('Открываем StudyHUB…')}
       </main>
     );
   }
 
-  const nav = menus[user.role];
-  const allowed = nav.some(([item]) => item === page) || page === 'profile';
+  const nav = pendingGroup ? [['welcome', 'building']] : [
+    ...menus[user.role],
+    ...(user.role === 'student' ? [] : [['grade-requests', 'edit']]),
+  ];
+  const allowed = nav.some(([item]) => item === page) || page === 'profile' || page === 'support';
   const waiting = data.submissions.filter((submission) => submission.status === 'submitted').length;
-  const home = homeSection(user.role);
   const pageHasDate =
     page === 'today' || page === 'overview' || (user.role === 'dean' && page === 'schedule');
+
+  const profileActions = (anchor: boolean) => (
+    <div className="account-actions">
+      <button
+        type="button"
+        className="button danger full"
+        disabled={busy || switchingRole}
+        onClick={() => void logout()}
+      >
+        <Icon name="logout" className="sm" />
+        {t(loggingOut ? 'Выходим…' : 'Выйти из аккаунта')}
+      </button>
+      <DataDeletionPanel key={user.id} anchor={anchor} />
+    </div>
+  );
 
   return (
     <>
@@ -223,6 +249,7 @@ export function StudyHubApp({
         tabIndex={-1}
       />
       <aside
+        onKeyDown={navigateSidebar}
         className={`sidebar hub-navigation ${menu ? 'open' : ''}`}
         ref={navigation}
         id="main-navigation"
@@ -258,7 +285,7 @@ export function StudyHubApp({
               <span className="nav-title">
                 {item === 'overview'
                   ? t('Обзор')
-                  : item === home && item !== 'schedule'
+                  : item === home && item !== 'schedule' && item !== 'welcome'
                     ? shellLabels[locale].home
                     : item === 'academic'
                       ? campusLabels[locale].academic
@@ -280,9 +307,26 @@ export function StudyHubApp({
           </button>
         </nav>
         <div className="sidebar-spacer" />
+        <Link
+          href="/support"
+          className="campus-assistant-link"
+          aria-current={activeNav === 'support' ? 'page' : undefined}
+          onClick={() => setMenu(false)}
+        >
+          <AinaMark size={32} />
+          <span>
+            <strong>{t('Айна')}</strong>
+            <small>{t('ИИ-помощник')}</small>
+          </span>
+          <Icon name="chevron" className="sm" />
+        </Link>
         <small className="campus-team-credit" lang="en">
           Developed by the DB-DT team for Astana International University
         </small>
+        <nav aria-label={t('Документы и контакты')} className={legalStyles.sidebarLink}>
+            <LegalLink page="privacy">{t('Правовая информация')}</LegalLink>
+            <LegalLink page="contacts">{t('Контакты')}</LegalLink>
+          </nav>
       </aside>
       <div
         className={`main-shell hub-main ${pageHasDate ? 'campus-landing' : ''}`}
@@ -330,7 +374,7 @@ export function StudyHubApp({
               title={`${user.name} · ${t(roles[user.role])}`}
               onClick={(event) => openAccount(event.currentTarget)}
             >
-              {initials(user.name)}
+              <ProfileAvatar user={user} size={44} />
             </button>
           </div>
         </header>
@@ -354,6 +398,7 @@ export function StudyHubApp({
               />
             )}
           </Suspense>
+          {page === 'profile' && profileActions(true)}
         </main>
       </div>
       {accountOpen && (
@@ -370,17 +415,7 @@ export function StudyHubApp({
             <PreferenceControls />
           </section>
           <RoleControl disabled={busy} onSelected={() => setAccountOpen(false)} />
-          <div className="account-actions">
-            <button
-              type="button"
-              className="button danger full"
-              disabled={busy || switchingRole}
-              onClick={() => void logout()}
-            >
-              <Icon name="logout" className="sm" />
-              {t(loggingOut ? 'Выходим…' : 'Выйти из аккаунта')}
-            </button>
-          </div>
+          {profileActions(false)}
         </Modal>
       )}
     </>

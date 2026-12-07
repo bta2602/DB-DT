@@ -297,12 +297,20 @@ test(
           .prepare('INSERT INTO school_faculty_buildings VALUES (?,?)')
           .run(facultyId, buildingId);
         await tx
+          .prepare(
+            "INSERT INTO school_programs(code,official_code,name,faculty_id) VALUES ('IS',?,?,?)",
+          )
+          .run('program-' + tag, 'IS ' + tag, facultyId);
+        await tx.prepare("UPDATE school_groups SET program='IS' WHERE id=?").run(common.groupId);
+        await tx
           .prepare('INSERT INTO school_room_buildings VALUES (?,?)')
           .run(common.roomId, buildingId);
       });
       t.after(() =>
         db.transaction(async (tx) => {
           await tx.prepare('DELETE FROM school_room_buildings WHERE room_id=?').run(common.roomId);
+          await tx.prepare('UPDATE school_groups SET program=NULL WHERE id=?').run(common.groupId);
+          await tx.prepare('DELETE FROM school_programs WHERE faculty_id=?').run(facultyId);
           await tx.prepare('DELETE FROM school_faculties WHERE id=?').run(facultyId);
           await tx.prepare('DELETE FROM school_buildings WHERE id=?').run(buildingId);
         }),

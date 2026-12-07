@@ -28,7 +28,7 @@ export function RoleControl({
     try {
       const session = await switchRole(role);
       onSelected?.();
-      router.replace('/' + homeSection(session.user?.role));
+      router.replace('/' + homeSection(session.user?.role, session.user?.groupId));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('Не удалось переключить роль.'));
     }

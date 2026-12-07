@@ -18,6 +18,7 @@ import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { Field, Modal } from './shared';
 import { SortHeading } from './sort-heading';
+import { GradeRequestLink } from './grade-request-link';
 import styles from './student-journal.module.css';
 
 type Period = Pick<PeriodMarks, 'academicYear' | 'semester'>;
@@ -58,7 +59,7 @@ export function journalPeriods(
   return periods;
 }
 
-const resultBlocks = [
+export const resultBlocks = [
   {
     phase: 'rk1',
     title: 'Первый рубеж',
@@ -149,18 +150,20 @@ export function StudentSemesterResults({ marks }: { marks: SemesterJournalMarks 
   );
 }
 
-function PeriodEditor({
+export function PeriodEditor({
   result,
   block,
   subjectName,
   onClose,
   onReload,
+  permissionGranted = false,
 }: {
   result: StudentResult;
   block: Block;
   subjectName: string;
   onClose: () => void;
-  onReload: () => void;
+  onReload?: () => void;
+  permissionGranted?: boolean;
 }) {
   const { t } = useI18n();
   const { mutate, notify } = useStudyHub();
@@ -188,7 +191,7 @@ function PeriodEditor({
     };
     try {
       await mutate('PUT', '/api/period-marks', next);
-      onReload();
+      onReload?.();
       notify(t('Отметка сохранена.'));
       onClose();
     } catch (cause) {
@@ -205,6 +208,17 @@ function PeriodEditor({
         {subjectName} · {periodLabel(marks, t('Семестр'))}
       </p>
       <form onSubmit={save} aria-busy={busy}>
+        {!permissionGranted && (
+          <GradeRequestLink
+            date={marks.stages[block.phase].opensOn}
+            studentId={student.id}
+            group={marks.groupId}
+            subject={marks.subjectId}
+            year={marks.academicYear}
+            semester={marks.semester}
+            phase={block.phase}
+          />
+        )}
         <Field label={t(block.editor)}>
           <input
             autoFocus
@@ -244,6 +258,7 @@ function PeriodEditor({
 
 export function PeriodJournal({
   groupId,
+  subgroup,
   subjectId,
   students,
   journal,
@@ -251,6 +266,7 @@ export function PeriodJournal({
   retry,
 }: {
   groupId: string;
+  subgroup: number;
   subjectId: string;
   students: User[];
   journal: SemesterJournal;
@@ -282,8 +298,10 @@ export function PeriodJournal({
   );
   function exportMarks() {
     const fields = resultBlocks.flatMap((block) => [...block.fields]);
-    downloadCsv('studyhub-period-' + periodKey(period) + '.csv', [
+    const suffix = subgroup ? '-subgroup-' + subgroup : '';
+    downloadCsv('studyhub-period-' + periodKey(period) + suffix + '.csv', [
       [t('Группа'), groupName],
+      ...(subgroup ? [[t('Подгруппа'), subgroup]] : []),
       [t('Предмет'), subjectName],
       [t('Семестр'), periodLabel(period, t('Семестр'))],
       [t('Студент'), ...fields.map(([, label]) => t(label))],
@@ -298,7 +316,10 @@ export function PeriodJournal({
       <div className={styles.header}>
         <div className={styles.resultTitle}>
           <h2>{subjectName}</h2>
-          <p>{groupName}</p>
+          <p>
+            {groupName}
+            {subgroup > 0 && ' · ' + t('Подгруппа') + ' ' + subgroup}
+          </p>
         </div>
         <button type="button" className="button" disabled={!results.length} onClick={exportMarks}>
           {t('Скачать CSV')}

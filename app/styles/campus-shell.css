@@ -123,6 +123,37 @@ html[data-theme='dark'] {
   text-align: center;
 }
 
+.campus-assistant-link {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 14px 2px 0;
+  padding: 9px 12px;
+  border-radius: 14px;
+  color: var(--campus-ink);
+  line-height: 1.25;
+}
+.campus-assistant-link:hover,
+.campus-assistant-link[aria-current='page'] {
+  background: var(--campus-hover);
+}
+.campus-assistant-link > span {
+  display: grid;
+  gap: 2px;
+}
+.campus-assistant-link strong {
+  font-size: 14px;
+  font-weight: 640;
+}
+.campus-assistant-link small {
+  font-size: 12px;
+  color: var(--campus-muted);
+}
+.campus-assistant-link > .icon {
+  margin-inline-start: auto;
+  color: var(--campus-muted);
+}
 .campus-team-credit {
   display: block;
   margin: 12px clamp(12px, 1.05vw, 19px) 0;
@@ -342,15 +373,8 @@ html[data-theme='dark'] {
   width: 17px;
   height: 17px;
 }
-.campus-auth .auth-password-control input {
-  padding-inline-end: 6.15rem;
-}
-.campus-auth .auth-password-toggle {
-  min-height: 40px;
-  padding: 0 9px;
-  color: var(--campus-accent);
-  font-size: 12px;
-  font-weight: 600;
+.field .auth-password-control input {
+  padding-inline-end: calc(var(--touch-target) + 8px);
 }
 .campus-auth .login-form-inner .button.primary {
   display: flex;
@@ -398,32 +422,41 @@ html[data-theme='dark'] {
   isolation: isolate;
   overflow: hidden;
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-start;
+  justify-content: flex-end;
   min-height: clamp(475px, 61vh, 650px);
   padding: clamp(28px, 3.7vw, 59px);
   border-radius: 0 28px 28px 0;
-  background: #dae2f3;
-  color: #151d39;
+  background: #0c192c;
+  color: #fff;
 }
-.campus-auth .login-story::before,
+.campus-auth .login-story::before {
+  content: none;
+}
+.campus-auth .login-story picture,
 .campus-auth .login-story::after {
   position: absolute;
   inset: 0;
-  content: '';
   pointer-events: none;
-  z-index: -1;
 }
-.campus-auth .login-story::before {
-  background: url('/studyhub/campus.webp') center bottom / cover no-repeat;
+.campus-auth .login-story picture {
+  inset-block-end: 14%;
+  z-index: -2;
+}
+.auth-campus-photo {
+  object-fit: cover;
+  object-position: 51% 38%;
 }
 .campus-auth .login-story::after {
+  content: '';
+  z-index: -1;
   background: linear-gradient(
-    164deg,
-    rgb(241 244 254 / 97%) 3%,
-    rgb(237 241 253 / 90%) 19%,
-    rgb(237 241 253 / 66%) 36%,
-    transparent 62%
+    0deg,
+    #0c192c 14%,
+    rgb(12 25 44 / 90%) 27%,
+    rgb(12 25 44 / 46%) 43%,
+    transparent 68%
   );
 }
 .campus-auth .login-story-copy {
@@ -432,7 +465,7 @@ html[data-theme='dark'] {
 }
 .campus-story-institution {
   display: inline-block;
-  color: #434f71;
+  color: #e9f1ff;
   font-size: 12px;
   line-height: 1.4;
   font-weight: 600;
@@ -440,7 +473,7 @@ html[data-theme='dark'] {
 .campus-auth .login-story h2 {
   max-width: 15ch;
   margin: 12px 0;
-  color: #1c2541;
+  color: #fff;
   font-family: var(--font-inter), Arial, sans-serif;
   font-size: clamp(34px, 3.7vw, 58px);
   font-weight: 615;
@@ -450,29 +483,12 @@ html[data-theme='dark'] {
 .campus-auth .login-story-copy > p {
   max-width: 31ch;
   margin: 0;
-  color: #424e68;
+  color: #f1f4fb;
   font-size: 15px;
   line-height: 1.5;
 }
-html[data-theme='dark'] .campus-auth .login-story {
-  background: #2a324c;
-}
-html[data-theme='dark'] .campus-auth .login-story::before {
-  filter: brightness(0.66) saturate(0.85);
-}
-html[data-theme='dark'] .campus-auth .login-story::after {
-  background: linear-gradient(
-    158deg,
-    rgb(29 36 60 / 98%) 4%,
-    rgb(30 39 64 / 84%) 29%,
-    transparent 73%
-  );
-}
-html[data-theme='dark'] .campus-auth .login-story h2 {
-  color: #f5f5ff;
-}
-html[data-theme='dark'] .campus-auth :is(.campus-story-institution, .login-story-copy > p) {
-  color: #d3daf2;
+html[data-theme='dark'] .auth-campus-photo {
+  filter: brightness(0.88);
 }
 
 @media (max-width: 60rem) {
@@ -554,19 +570,22 @@ html[data-theme='dark'] .campus-auth :is(.campus-story-institution, .login-story
   }
   .campus-auth .login-story {
     grid-row: 1;
-    min-height: 120px;
+    min-height: clamp(182px, 45vw, 228px);
     padding: 18px 21px;
     border-radius: 24px 24px 0 0;
   }
-  .campus-auth .login-story::before {
-    background-position: center 59%;
+  .auth-campus-photo {
+    object-position: 52% 34%;
+  }
+  .campus-auth .login-story picture {
+    inset-block-end: 0;
   }
   .campus-auth .login-story::after {
     background: linear-gradient(
-      97deg,
-      rgb(238 242 252 / 95%) 18%,
-      rgb(239 242 253 / 78%) 43%,
-      transparent 93%
+      12deg,
+      rgb(12 25 44 / 95%) 0%,
+      rgb(12 25 44 / 70%) 24%,
+      transparent 69%
     );
   }
   .campus-auth .login-story h2 {
@@ -617,51 +636,5 @@ html[data-theme='dark'] .campus-auth :is(.campus-story-institution, .login-story
     --campus-frost: var(--surface);
     --campus-paper: var(--surface);
     --campus-edge: var(--line);
-  }
-}
-
-.campus-auth.registration-page .login-story {
-  justify-content: flex-end;
-  flex-direction: column;
-  background: #243e55;
-}
-.campus-auth.registration-page .login-story::before {
-  content: none;
-}
-.registration-campus-photo {
-  object-fit: cover;
-  object-position: 51% 40%;
-  z-index: -2;
-}
-html .campus-auth.registration-page .login-story::after {
-  background: linear-gradient(0deg, rgb(9 22 40 / 94%), rgb(9 22 40 / 71%) 25%, transparent 59%);
-}
-html .campus-auth.registration-page .login-story :is(h2, p, .campus-story-institution) {
-  color: #fff;
-}
-.registration-photo-credit {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  padding: 5px 11px;
-  border-radius: 99px;
-  color: #fff;
-  background: rgb(15 31 51 / 78%);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.registration-photo-credit:hover,
-.registration-photo-credit:focus-visible {
-  text-decoration: underline;
-}
-@media (max-width: 43rem) {
-  .campus-auth.registration-page .login-story {
-    min-height: 180px;
-  }
-  .registration-campus-photo {
-    object-position: center 39%;
-  }
-  html .campus-auth.registration-page .login-story::after {
-    background: linear-gradient(0deg, rgb(9 22 40 / 90%), rgb(9 22 40 / 60%) 30%, transparent 62%);
   }
 }

@@ -83,6 +83,49 @@ test('restoring filters drops removed or inaccessible values while keeping valid
   );
 });
 
+test('dean personal and faculty calendars are distinct even in a shared building', () => {
+  const dean = { id: 'd', role: 'dean' };
+  const data = {
+    ...records,
+    groups: [
+      { id: 'g1', inDeanSchool: true },
+      { id: 'g2', inDeanSchool: false },
+      { id: 'unassigned' },
+    ],
+    lessons: [...records.lessons, { ...records.lessons[1], id: 'own-external', teacherId: 'd' }],
+    teachingAssignments: [
+      ...records.teachingAssignments,
+      { groupId: 'g2', teacherId: 'd', subjectId: 's2' },
+    ],
+  };
+  const own = scheduleScope(data, dean, 'mine'),
+    school = scheduleScope(data, dean, 'school');
+  assert.deepEqual(
+    own.lessons.map((l) => l.id),
+    ['own-external'],
+  );
+  assert.deepEqual(
+    own.groups.map((g) => g.id),
+    ['g2'],
+  );
+  assert.deepEqual(
+    school.lessons.map((l) => l.id),
+    ['l1', 'l3'],
+  );
+  assert.deepEqual(
+    school.groups.map((g) => g.id),
+    ['g1'],
+  );
+  assert.deepEqual(own.teachers, []); // The supplied teacher directory has no row for this dean.
+  assert.ok(school.teachers.every((t) => t.id !== 'd'));
+  const noSchool = scheduleScope(
+    { ...data, groups: data.groups.map((g) => ({ ...g, inDeanSchool: false })) },
+    dean,
+    'school',
+  );
+  assert.deepEqual(noSchool.lessons, []);
+});
+
 test('combined lesson filters narrow records and runtime validation rejects malformed storage', () => {
   const filters = {
     ...emptyScheduleFilters,

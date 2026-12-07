@@ -22,10 +22,16 @@ test('the same program, language and intake can enroll school and college cohort
     db.prepare('SELECT admission_track FROM school_groups').get().admission_track,
     'school',
   );
-  const insert = db.prepare("INSERT INTO school_groups VALUES (?,'DS',2026,'kk',?)");
-  insert.run('new', 'college');
-  assert.throws(() => insert.run('duplicate', 'college'), /UNIQUE/);
-  assert.throws(() => insert.run('invalid', 'unknown'), /CHECK/);
+  const insert = db.prepare("INSERT INTO school_groups VALUES (?,'DS',2026,'kk',?,?)");
+  assert.equal(
+    db.prepare("SELECT section_no FROM school_groups WHERE id='old'").get().section_no,
+    1,
+  );
+  insert.run('new', 'college', 1);
+  insert.run('parallel', 'college', 2);
+  assert.throws(() => insert.run('duplicate', 'college', 2), /UNIQUE/);
+  assert.throws(() => insert.run('invalid', 'unknown', 1), /CHECK/);
+  assert.throws(() => insert.run('invalid-section', 'college', 0), /CHECK/);
 });
 
 test('program upgrade preserves group links, indexes, views and triggers and permits the new codes', (t) => {
@@ -44,7 +50,7 @@ test('program upgrade preserves group links, indexes, views and triggers and per
   `);
   assert.equal(migrateSqliteStudyPrograms(db).migrated, true);
   assert.equal(migrateSqliteStudyPrograms(db).migrated, false);
-  for (const program of ['FIN', 'GEO', 'GD']) {
+  for (const program of ['FIN', 'GEO', 'GD', 'ECO', 'DM', 'AD']) {
     db.prepare('UPDATE school_groups SET program=?').run(program);
     assert.equal(db.prepare('SELECT program FROM group_list').get().program, program);
     assert.throws(
@@ -52,7 +58,7 @@ test('program upgrade preserves group links, indexes, views and triggers and per
       /UNIQUE/,
     );
   }
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM audit').get().n, 3);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM audit').get().n, 6);
   assert.equal(db.prepare('SELECT group_id FROM students').get().group_id, 'existing');
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);

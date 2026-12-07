@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import {
   AuthError,
   bootstrapFor,
+  consumeRateLimit,
   createGuestSession,
   matchesCsrf,
   readSession,
@@ -15,11 +18,16 @@ import {
   signOut,
   updateOwnProfile,
   readLearningFile,
+  readProfilePhoto,
+  readOwnProfile,
   reviewSubmission,
   saveAssignment,
   saveAttendance,
   saveGrade,
   getSemesterJournal,
+  createGradePermission,
+  decideGradePermission,
+  listGradePermissions,
   savePeriodMarks,
   saveSubmission,
   switchAccountMode,
@@ -35,9 +43,21 @@ import { databaseErrorInfo } from '../../database/connection.mjs';
 import { periodMarksFields } from './period-marks.mjs';
 import { isInstructorRole } from './roles.mjs';
 import { workspaceStatistics } from './workspace-statistics.mjs';
+import { validChat, answerSupport } from './support-service';
+import { localAcademic, localWellbeing } from './support-advice';
+import { normalizeLocale } from './i18n';
+import { previewScheduleDraft, confirmScheduleDraft } from './schedule-drafts.mjs';
+import { ownDeletionRequest, submitDeletionRequest, deletionInbox, processDeletionRequest } from './deletion-requests.mjs';
+import {
+  ownCorrections,
+  submitCorrection,
+  correctionInbox,
+  reviewCorrection,
+} from './profile-corrections.mjs';
 import { getDatabase } from '../../database/connection.mjs';
 
 const COOKIE = 'studyhub_session';
+const gzipWorkspace = promisify(gzip);
 const BODY_LIMIT = 16 * 1024;
 const loopbackAuthority = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?$/i;
 type StoredSession = NonNullable<Awaited<ReturnType<typeof readSession>>>;
@@ -272,6 +292,9 @@ export function register(request: NextRequest) {
     const input = await body(request, [
       'name',
       ...userNameFields,
+      'birthDate',
+      'privacyVersion',
+      'termsVersion',
       'email',
       'password',
       'passwordConfirmation',
@@ -299,7 +322,18 @@ export function bootstrap(request: NextRequest) {
   return execute(request, async () => {
     const session = await currentSession(request, true);
     const workspace = request.nextUrl.searchParams.get('view') === 'workspace';
-    return json(await bootstrapFor(session.user!, { workspace }));
+    const data = await bootstrapFor(session.user!, { workspace });
+    if (!workspace || request.nextUrl.searchParams.get('encoding') !== 'gzip') return json(data);
+    // Compress inside the function: a complete staff timetable can exceed its buffered response limit.
+    const compressed = await gzipWorkspace(JSON.stringify(data), { level: 4 });
+    return new NextResponse(new Uint8Array(compressed), {
+      headers: {
+        // The Next.js adapter manages transport encodings. Expose the gzip file as a representation.
+        'Content-Type': 'application/gzip',
+        'Cache-Control': 'no-store, max-age=0',
+        Vary: 'Cookie',
+      },
+    });
   });
 }
 
@@ -308,23 +342,206 @@ export function statisticsRead(request: NextRequest) {
     const { user } = await currentSession(request, true);
     if (!user || !['admin', 'teacher', 'dean'].includes(user.role))
       throw new AuthError(403, 'FORBIDDEN', 'Недостаточно прав.');
-    return json(await workspaceStatistics(await getDatabase(), user));
+    const range = request.nextUrl.searchParams.get('range') ?? 'term';
+    if (!['term', '28d', '7d'].includes(range))
+      throw new AuthError(422, 'INVALID_PERIOD', 'Выберите период отчёта.');
+    return json(await workspaceStatistics(await getDatabase(), user, range));
+  });
+}
+
+export function gradePermissionList(request: NextRequest) {
+  return execute(request, async () => {
+    const session = await currentSession(request, true);
+    return json(await listGradePermissions(session.user!));
+  });
+}
+
+export function gradePermissionMutation(request: NextRequest, id?: string) {
+  return execute(request, async () => {
+    const session = await mutationSession(request, true);
+    if (id) {
+      const { decision } = await body(request, ['decision']);
+      return json(await decideGradePermission(session.user!, id, decision));
+    }
+    const input = await body(request, [
+      'student',
+      'lesson',
+      'assignment',
+      'group',
+      'subject',
+      'year',
+      'semester',
+      'phase',
+      'reason',
+    ]);
+    return json(await createGradePermission(session.user!, input));
+  });
+}
+
+export function supportChat(request: NextRequest) {
+  return execute(request, async () => {
+    const { user } = await mutationSession(request, true);
+    const input = await body(request, ['messages', 'locale', 'mode']);
+    if (!validChat(input.messages))
+      throw new AuthError(422, 'INVALID_CHAT', 'Введите короткий вопрос о сайте.');
+    const mode = input.mode ?? 'portal';
+    if (mode !== 'portal' && mode !== 'academic' && mode !== 'wellbeing')
+      throw new AuthError(422, 'INVALID_MODE', 'Выберите тему обращения.');
+    const locale = normalizeLocale(typeof input.locale === 'string' ? input.locale : null);
+    const wellbeing = localWellbeing(input.messages, locale, mode);
+    if (wellbeing) return json(wellbeing);
+    await consumeRateLimit('support:' + user!.id, 20, 10 * 60_000);
+    const academic = await localAcademic(user!, locale, input.messages, mode);
+    if (academic) return json(academic);
+    const key = process.env.GEMINI_API_KEY?.trim();
+    if (key) await consumeRateLimit('support:project', 300, 60 * 60_000);
+    return json(await answerSupport(user!.role, locale, input.messages, key));
+  });
+}
+
+export function ownProfile(request: NextRequest) {
+  return execute(request, async () => {
+    const session = await currentSession(request, true);
+    return json(await readOwnProfile(session.user!.id));
+  });
+}
+
+export function dataDeletionRequest(request: NextRequest) {
+  return execute(request, async () => {
+    if (request.method === 'GET') {
+      const session = await currentSession(request, true);
+      return json({ item: await ownDeletionRequest(session.ownerId!) });
+    }
+    const session = await mutationSession(request, true);
+    return json({ item: await submitDeletionRequest(session.ownerId!, await body(request, ['previousId'])) });
+  });
+}
+
+export function dataDeletionInbox(request: NextRequest) {
+  return execute(request, async () => {
+    if (request.method === 'GET') {
+      const session = await currentSession(request, true);
+      const params = request.nextUrl.searchParams;
+      return json(await deletionInbox(session.user!, params.get('status') ?? 'open', Number(params.get('page') ?? 0)));
+    }
+    const session = await mutationSession(request, true);
+    return json(await processDeletionRequest(session.user!, await body(request, ['id','status','version','response'])));
+  });
+}
+
+export function profileCorrections(request: NextRequest) {
+  return execute(request, async () => {
+    if (request.method === 'GET') {
+      const session = await currentSession(request, true);
+      return json(await ownCorrections(session.ownerId!));
+    }
+    const session = await mutationSession(request, true);
+    const input = await body(request, [...userNameFields, 'birthDate']);
+    return json({ item: await submitCorrection(session.ownerId!, input) });
+  });
+}
+
+export function profileCorrectionInbox(request: NextRequest) {
+  return execute(request, async () => {
+    if (request.method === 'GET') {
+      const session = await currentSession(request, true);
+      const params = request.nextUrl.searchParams;
+      return json(
+        await correctionInbox(
+          session.user!,
+          params.get('status') ?? 'pending',
+          Number(params.get('page') ?? 0),
+        ),
+      );
+    }
+    const session = await mutationSession(request, true);
+    return json(
+      await reviewCorrection(session.user!, await body(request, ['id', 'status', 'comment'])),
+    );
   });
 }
 
 export function updateProfile(request: NextRequest) {
   return execute(request, async () => {
     const session = await mutationSession(request, true);
-    const input = await body(request, ['name', ...userNameFields, 'version']);
-    await updateOwnProfile(session.user!.id, input, input.version);
+    const fields = ['name', ...userNameFields, 'birthDate', 'version'];
+    if (request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data;')) {
+      const { form, file } = await uploadedForm(request, [...fields, 'file']);
+      const input: Record<string, string> = {};
+      for (const key of fields) {
+        const value = form.get(key);
+        if (value === null) continue;
+        if (typeof value !== 'string')
+          throw new AuthError(422, 'INVALID_BODY', 'Не удалось прочитать поля формы.');
+        input[key] = value;
+      }
+      await updateOwnProfile(session.user!.id, input, Number(input.version), file.bytes);
+    } else {
+      const input = await body(request, [...fields, 'resetPhoto']);
+      if (input.resetPhoto !== undefined && typeof input.resetPhoto !== 'boolean')
+        throw new AuthError(422, 'INVALID_BODY', 'Не удалось прочитать поля формы.');
+      await updateOwnProfile(
+        session.user!.id,
+        input,
+        input.version,
+        input.resetPhoto ? null : undefined,
+      );
+    }
     return json({ ok: true });
   });
 }
 
+export function profilePhoto(request: NextRequest, id: string) {
+  return execute(request, async () => {
+    const session = await currentSession(request, true);
+    const image = await readProfilePhoto(session.user!, id);
+    return new NextResponse(new Uint8Array(image), {
+      headers: {
+        'Content-Type': 'image/png',
+        'Content-Length': String(image.byteLength),
+        'Cache-Control': 'private, no-store',
+        Vary: 'Cookie',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  });
+}
+
 type DirectoryKind = 'users' | 'groups' | 'subjects' | 'rooms' | 'teaching-assignments';
+
+export function scheduleDraftRequest(request: NextRequest, id?: string) {
+  return execute(request, async () => {
+    const session = await sessionForRoles(request, 'admin', 'dean');
+    if (id) {
+      await body(request, []);
+      return json(await confirmScheduleDraft(session.user!, id));
+    }
+    const input = await body(request, [
+      'groupId',
+      'buildingId',
+      'start',
+      'end',
+      'weekdays',
+      'firstSlot',
+      'lastSlot',
+      'goal',
+    ]);
+    await consumeRateLimit('schedule-drafts:' + session.user!.id, 12, 10 * 60_000);
+    return json(await previewScheduleDraft(session.user!, input));
+  });
+}
 const directoryFields: Record<DirectoryKind, string[]> = {
   users: ['name', ...userNameFields, 'email', 'role', 'groupId'],
-  groups: ['name', 'course', 'curatorId', 'program', 'intakeYear', 'language', 'admissionTrack'],
+  groups: [
+    'name',
+    'course',
+    'curatorId',
+    'program',
+    'intakeYear',
+    'language',
+    'admissionTrack',
+    'sectionNo',
+  ],
   subjects: ['name'],
   rooms: ['name', 'capacity', 'number', 'floor', 'type', 'buildingId'],
   'teaching-assignments': ['teacherId', 'groupId', 'subjectId', 'date'],
@@ -355,6 +572,7 @@ export function directoryMutation(request: NextRequest, kind: DirectoryKind, id 
     const fields = [...directoryFields[kind]];
     if (id) fields.push('version');
     else if (kind === 'users') fields.push('password');
+    if (id && kind === 'users') fields.push('birthDate');
     const input = await body(request, fields);
     return json(await saveDirectory(session.user!, kind, input, id));
   });
@@ -447,7 +665,7 @@ export function reviewMutation(request: NextRequest, id: string) {
 export function assignmentMutation(request: NextRequest) {
   return execute(request, async () => {
     const session = await mutationSession(request, true);
-    const input = await body(request, [
+    const fields = [
       'title',
       'description',
       'steps',
@@ -457,8 +675,26 @@ export function assignmentMutation(request: NextRequest) {
       'teacherId',
       'dueAt',
       'lessonId',
-    ]);
-    return json(await saveAssignment(session.user!, input));
+    ];
+    if (!isInstructorRole(session.user!.role))
+      throw new AuthError(403, 'TEACHER_REQUIRED', 'Недостаточно прав.');
+    if (request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data;')) {
+      const upload = await uploadedForm(request, ['file', ...fields]);
+      const input: Record<string, unknown> = {};
+      for (const [key, value] of upload.form) {
+        if (key === 'file') continue;
+        if (typeof value !== 'string')
+          throw new AuthError(422, 'INVALID_BODY', 'Не удалось прочитать поля формы.');
+        input[key] = value;
+      }
+      try {
+        input.steps = JSON.parse(String(input.steps));
+      } catch {
+        throw new AuthError(422, 'INVALID_STEPS', 'Не удалось прочитать поля формы.');
+      }
+      return json(await saveAssignment(session.user!, input, upload.file));
+    }
+    return json(await saveAssignment(session.user!, await body(request, fields)));
   });
 }
 

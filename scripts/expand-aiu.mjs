@@ -1,15 +1,12 @@
 // Expand the 2026 AIU experimental journal in place. The four original demo accounts stay valid.
 // node --env-file=.env.local scripts/expand-aiu.mjs --accounts-out <private-file-outside-repo>
 // node --env-file=.env.local scripts/expand-aiu.mjs --check
-import { randomBytes } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { target, accountHashes } from './aiu-experiment-access.mjs';
+import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { academicStudentName } from '../database/seeds/academic-data.mjs';
 import { makeCase, zip } from '../database/seeds/aiu-coursework.mjs';
 import { postgresAdmissionUpgrade } from '../database/migrations/group-admission.mjs';
-import { hashPassword } from '../lib/studyhub/auth-store.mjs';
 import { joinUserName, splitLegacyName } from '../lib/studyhub/user-names.mjs';
 import { studyProgramPrefixes } from '../lib/studyhub/study-programs.mjs';
 
@@ -25,21 +22,6 @@ function groupName(program, year, language, college) {
     (language === 'kk' ? 'А' : 'Б') +
     (college ? ' ТиПО' : '')
   );
-}
-
-async function target(db) {
-  const {
-    rows: [row],
-  } = await db.query(`SELECT current_database() db,
-    current_setting('neon.project_id',true) project,current_setting('neon.branch_id',true) branch,
-    EXISTS (SELECT 1 FROM studyhub_settings WHERE key='aiu_journal_2026') aiu`);
-  if (
-    row.db !== 'studyhub_experiment' ||
-    row.project !== 'spring-lab-59208673' ||
-    row.branch !== 'br-gentle-bread-bh2t27bb' ||
-    !row.aiu
-  )
-    throw Error('Expected the isolated AIU 2026 experiment database.');
 }
 
 function roster() {
@@ -99,46 +81,6 @@ function roster() {
     }
   }
   return { people, groups };
-}
-
-async function accountHashes(people, filename) {
-  const repo = fileURLToPath(new URL('../', import.meta.url));
-  const location = relative(repo, resolve(filename));
-  if (
-    !location.startsWith('..' + (process.platform === 'win32' ? '\\' : '/')) &&
-    !isAbsolute(location)
-  )
-    throw Error('Keep the private credential file outside the repository.');
-  let records;
-  try {
-    records = JSON.parse(await readFile(filename, 'utf8'));
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    records = people.map(({ email, role, name }) => ({
-      email,
-      role,
-      name,
-      password: randomBytes(20).toString('base64url'),
-    }));
-    await writeFile(filename, JSON.stringify(records, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-  }
-  const byEmail = new Map(records.map((record) => [record.email, record]));
-  if (byEmail.size !== people.length) throw Error('Unexpected credential manifest.');
-  for (let i = 0; i < people.length; i += 2) {
-    await Promise.all(
-      people.slice(i, i + 2).map(async (person) => {
-        const record = byEmail.get(person.email);
-        if (
-          !record ||
-          record.role !== person.role ||
-          typeof record.password !== 'string' ||
-          record.password.length < 20
-        )
-          throw Error('Credential manifest does not match the expected cohorts.');
-        person.password_hash = await hashPassword(record.password);
-      }),
-    );
-  }
 }
 
 async function coursework(db) {

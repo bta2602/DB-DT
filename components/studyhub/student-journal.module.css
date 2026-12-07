@@ -80,7 +80,6 @@ button.mark:active,
 }
 
 .matrixScroll {
-  --name-width: clamp(7.25rem, 13vw, 11rem);
   --kind-width: clamp(5.5rem, 10vw, 7rem);
   --week-width: 7.5rem;
   max-block-size: min(70dvh, 43rem);
@@ -95,10 +94,6 @@ button.mark:active,
   scrollbar-color: color-mix(in srgb, var(--muted) 65%, var(--surface)) var(--surface-alt);
   scrollbar-gutter: stable;
   isolation: isolate;
-}
-
-.matrixScroll[data-teacher='true'] {
-  scroll-padding-inline-start: calc(var(--kind-width) + var(--name-width));
 }
 
 .matrixScroll:focus-visible {
@@ -131,14 +126,6 @@ button.mark:active,
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-}
-
-.matrixScroll[data-teacher='true'] .matrix {
-  inline-size: max(100%, calc(var(--name-width) + var(--kind-width) + (15 * var(--week-width))));
-}
-
-.nameColumn {
-  inline-size: var(--name-width);
 }
 
 .kindColumn {
@@ -178,12 +165,12 @@ button.mark:active,
   border-inline-end: 0;
 }
 
-.matrix tbody:last-child tr:last-child > *,
-.matrix tbody:last-child .studentName {
+.matrix tbody:last-child tr:last-child > * {
   border-block-end: 0;
 }
 
 .matrix thead th {
+  padding-block: var(--space-3);
   position: sticky;
   inset-block-start: 0;
   z-index: 3;
@@ -196,34 +183,7 @@ button.mark:active,
   letter-spacing: 0;
 }
 
-.matrix thead th > button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
-  min-block-size: var(--touch-target);
-  min-inline-size: 0;
-  inline-size: 100%;
-  color: inherit;
-  line-height: 1.25;
-  text-align: start;
-}
-
-.matrix thead th > button:has(.weekLabel) {
-  position: relative;
-}
-
-.matrix thead th > button:has(.weekLabel) > svg {
-  position: absolute;
-  inset-block-start: var(--space-2);
-  inset-inline-end: 0;
-}
-
-.matrix thead th:not(:has(> button)) {
-  padding-block: var(--space-3);
-}
-
-.matrix :is(.kind, .studentName) {
+.matrix .kind {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
@@ -233,10 +193,6 @@ button.mark:active,
   font-weight: 650;
   text-align: start;
   vertical-align: top;
-}
-
-.matrix .studentName {
-  border-block-end-color: var(--line-strong, var(--control-border));
 }
 
 .matrix .kind {
@@ -249,21 +205,12 @@ button.mark:active,
   z-index: 5;
 }
 
-.matrixScroll[data-teacher='true'] :is(.kind, thead th:nth-child(2)) {
-  inset-inline-start: var(--name-width);
-}
-
-.matrixScroll[data-teacher='true'] thead th:nth-child(2) {
-  z-index: 4;
-}
-
 .matrix tbody + tbody tr:first-child > * {
   border-block-start: 1px solid var(--line-strong, var(--control-border));
 }
 
 .matrix .sectionBreak,
-.matrixScroll:not([data-teacher]) thead th:nth-child(9),
-.matrixScroll[data-teacher='true'] thead th:nth-child(10) {
+.matrix thead th:nth-child(9) {
   border-inline-start: 2px solid var(--line-strong, var(--control-border));
 }
 
@@ -551,7 +498,6 @@ button.mark:hover {
 
 @media (max-width: 38rem) {
   .matrixScroll {
-    --name-width: clamp(5.15rem, 20vw, 6.5rem);
     --kind-width: 4.55rem;
     --week-width: 6.6rem;
     max-block-size: 65dvh;
@@ -574,7 +520,6 @@ button.mark:hover {
     padding-inline-end: 0.6rem;
   }
 
-  .matrix th.studentName,
   .matrix th.kind {
     font-size: 0.75rem;
   }

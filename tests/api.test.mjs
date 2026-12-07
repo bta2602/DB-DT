@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { legalVersions } from '../lib/studyhub/legal-versions.mjs';
 import { TestClient, upload } from './http-client.mjs';
 import { checkCampusData } from './campus-checks.mjs';
 import { campusDate, lessonInterval, lessonPeriod } from '../lib/studyhub/lesson-rules.mjs';
@@ -32,6 +33,7 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     assert.match(cookie, /SameSite=Lax/i);
     assert.match(response.headers.get('cache-control'), /no-store/);
     await admin.call('/api/bootstrap', {}, 401);
+    await admin.call('/api/profile', {}, 401);
   });
 
   await t.test(
@@ -120,6 +122,13 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
   await t.test('Workspace bootstrap keeps the admin register and student records', async () => {
     const full = await admin.bootstrap();
     const { data: workspace } = await admin.call('/api/bootstrap?view=workspace');
+    const compressed = await fetch(baseUrl + '/api/bootstrap?view=workspace&encoding=gzip', {
+      headers: { Cookie: admin.cookie },
+    });
+    assert.equal(compressed.status, 200);
+    assert.equal(compressed.headers.get('content-type'), 'application/gzip');
+    const unpacked = new Response(compressed.body.pipeThrough(new DecompressionStream('gzip')));
+    assert.deepEqual(await unpacked.json(), workspace);
     for (const key of Object.keys(full)) {
       const skipped = [
         'assignments',
@@ -255,6 +264,24 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       };
       const put = (client, body, status = 200) =>
         client.call('/api/period-marks', { method: 'PUT', body }, status);
+      const permit = async (target) => {
+        const { data: request } = await teacher.call('/api/grade-requests', {
+          method: 'POST',
+          body: { ...target, student: studentUser.id, reason: 'Correction of historical fixture' },
+        });
+        await admin.call('/api/grade-requests/' + request.id, {
+          method: 'PATCH',
+          body: { decision: 'approved' },
+        });
+      };
+      const permitStage = (phase) =>
+        permit({
+          group: group.id,
+          subject: subject.id,
+          year: period.academicYear,
+          semester: 1,
+          phase,
+        });
       const get = (client, status = 200) =>
         client.call('/api/period-marks?' + new URLSearchParams(journalQuery), {}, status);
       await put(student, value, 403);
@@ -302,6 +329,7 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
         );
         const locked = await put(teacher, { ...value, phase: week === 1 ? 'rk1' : 'rk2' }, 422);
         assert.equal(locked.data.error.code, 'JOURNAL_STAGE_LOCKED');
+        await permit({ lesson: journalLesson.id });
         await teacher.call(`/api/lessons/${journalLesson.id}/grades/${studentUser.id}`, {
           method: 'PUT',
           body: { grade: mark, status: 'graded', version: null },
@@ -312,6 +340,8 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       const future = await put(teacher, { ...value, academicYear: period.academicYear + 3 }, 422);
       assert.equal(future.data.error.code, 'JOURNAL_STAGE_LOCKED');
 
+      assert.equal((await put(teacher, value, 403)).data.error.code, 'GRADE_PERMISSION_REQUIRED');
+      await permitStage('rk1');
       await put(teacher, value);
       await put(teacher, value, 409);
       const first = (await get(student)).data.students[0].marks;
@@ -319,6 +349,7 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       assert.equal(first.r2, null);
       assert.equal(first.stages.examScore.reason, 'needs-ratings');
 
+      await permitStage('rk2');
       const race = await Promise.all([
         put(teacher, { ...value, phase: 'rk2', score: 88, version: 1 }, [200, 409]),
         put(teacher, { ...value, phase: 'rk2', score: 92, version: 1 }, [200, 409]),
@@ -329,8 +360,10 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       assert.equal(second.r1, 80);
       assert.equal(second.r2, (second.rk2 + 90) / 2);
       assert.equal(second.admissionRating, (80 + 90 + 80 + second.rk2) / 4);
+      await permitStage('examScore');
       await put(teacher, { ...value, phase: 'examScore', score: 49, version: 2 });
       assert.equal((await get(student)).data.students[0].marks.finalGrade, null);
+      await permitStage('examScore');
       await put(teacher, { ...value, phase: 'examScore', score: 70, version: 3 });
       const final = (await get(student)).data.students[0].marks;
       assert.equal(final.examScore, 70);
@@ -665,6 +698,21 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
   });
 
   await t.test('Teacher publishes an assignment and student sees it', async () => {
+    const pastLesson = lesson;
+    await admin.call('/api/lessons', {
+      method: 'POST',
+      body: {
+        groupId: group.id,
+        subjectId: subject.id,
+        teacherId: teacherUser.id,
+        roomId: room.id,
+        kind: 'practice',
+        date: campusDate(),
+        slotId: 'p1',
+        note: 'publish-' + suffix,
+      },
+    });
+    lesson = (await teacher.bootstrap()).lessons.find((row) => row.note === 'publish-' + suffix);
     const input = {
       title: `Лабораторная ${suffix}`,
       lessonId: lesson.id,
@@ -675,6 +723,12 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       teacherId: teacherUser.id,
       dueAt: new Date(Date.now() + 3 * 86400000).toISOString(),
     };
+    const rejected = await teacher.call(
+      '/api/assignments',
+      { method: 'POST', body: { ...input, lessonId: pastLesson.id } },
+      422,
+    );
+    assert.equal(rejected.data.error.code, 'PAST_LESSON');
     await teacher.call('/api/assignments', { method: 'POST', body: input });
     await student.call('/api/assignments', { method: 'POST', body: input }, 403);
     await teacher.call(
@@ -692,6 +746,32 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     assert.equal(assignment.teacherId, teacherUser.id);
     assert.equal(assignment.lessonId, lesson.id);
     assert.equal(assignment.type, 'practice');
+    assert.equal(assignment.attachment, null);
+    const fields = { ...input, title: 'Вложение ' + suffix, steps: JSON.stringify(input.steps) };
+    await teacher.call(
+      '/api/assignments',
+      { method: 'POST', body: upload('bad.pdf', 'invalid', fields) },
+      422,
+    );
+    assert.ok(!(await teacher.bootstrap()).assignments.some((row) => row.title === fields.title));
+    const content = 'Материал для группы';
+    await teacher.call('/api/assignments', {
+      method: 'POST',
+      body: upload('conditions.txt', content, fields),
+    });
+    const handout = (await student.bootstrap()).assignments.find(
+      (row) => row.title === fields.title,
+    );
+    assert.equal(handout.attachment.name, 'conditions.txt');
+    assert.equal(handout.attachment.bytes, Buffer.byteLength(content));
+    const filePath = '/api/files/' + handout.attachment.id;
+    assert.equal((await teacher.call(filePath)).data, content);
+    assert.equal((await student.call(filePath)).data, content);
+    assert.equal((await peer.call(filePath)).data, content);
+    const otherTeacher = new TestClient(baseUrl);
+    await otherTeacher.signInFixture('teacher');
+    await otherTeacher.call(filePath, {}, 403);
+    await new TestClient(baseUrl).call(filePath, {}, 401);
     assert.ok(
       !(await teacher.bootstrap()).submissions.some(
         (row) => row.assignmentId === assignment.id && row.studentId === studentUser.id,
@@ -785,7 +865,7 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     await teacher.call(
       `/api/lessons/${lesson.id}/grades/${studentUser.id}`,
       { method: 'PUT', body: { status: 'graded', grade: 78, version: reviewedLesson.version } },
-      409,
+      Date.parse(lesson.startsAt) <= Date.now() ? 409 : 422,
     );
     for (const grade of [-1, 101, 50.5]) {
       await teacher.call(
@@ -853,13 +933,70 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     assert.ok(!(await student.bootstrap()).announcements.some((row) => row.id === announcement.id));
   });
 
-  await t.test('Profile editing survives reload and rejects stale writes', async () => {
+  await t.test('Only admin review changes protected profile details', async () => {
     const session = await student.session();
-    const input = { name: `Обновлённый студент ${suffix}`, version: session.user.version };
-    await student.call('/api/profile', { method: 'PATCH', body: input });
-    await student.call('/api/profile', { method: 'PATCH', body: input }, 409);
-    assert.equal((await student.session()).user.name, input.name);
-    await student.call('/api/profile', { method: 'PATCH', body: { name: '', version: 2 } }, 422);
+    const endpoint = '/api/profile/corrections',
+      inbox = endpoint + '/inbox';
+    const post = (body) => ({ method: 'POST', body }),
+      patch = (body) => ({ method: 'PATCH', body });
+    const guest = new TestClient(baseUrl);
+    await guest.call(endpoint, {}, 401);
+    await teacher.call(inbox, {}, 403);
+    await student.call(
+      '/api/profile',
+      patch({ name: 'Новая Фамилия', version: session.user.version }),
+      403,
+    );
+    await student.call(
+      '/api/profile',
+      patch({ birthDate: '2001-11-30', version: session.user.version }),
+      403,
+    );
+    const { current } = (await student.call(endpoint)).data;
+    const desired = {
+      ...current,
+      familyName: 'Новая',
+      givenName: 'Айгерим',
+      birthDate: '2001-11-30',
+    };
+    await admin.call(
+      '/api/users/' + session.user.id,
+      patch({
+        familyName: desired.familyName,
+        role: 'student',
+        version: session.user.version,
+        email: session.user.email,
+        groupId: session.user.groupId,
+      }),
+      403,
+    );
+    await student.call(endpoint, post(current), 422);
+    await student.call(endpoint, post({ ...desired, birthDate: '2000-02-30' }), 422);
+    await student.call(endpoint, post({ ...desired, ownerId: session.user.id }), 422);
+    await student.call(endpoint, { ...post(desired), headers: { 'X-CSRF-Token': 'stale' } }, 403);
+    const { item } = (await student.call(endpoint, post(desired))).data;
+    assert.deepEqual(item.previous, current);
+    assert.equal((await student.call(endpoint, post(desired))).data.item.id, item.id);
+    await student.call(endpoint, post({ ...desired, givenName: 'Анна' }), 409);
+    assert.deepEqual((await student.call(endpoint)).data.current, current);
+    assert.ok(!(await teacher.call(endpoint)).data.items.some((row) => row.id === item.id));
+    await student.call(inbox, patch({ id: item.id, status: 'approved' }), 403);
+    await admin.call(
+      inbox,
+      patch({ id: item.id, status: 'rejected', comment: 'Уточните написание' }),
+    );
+    assert.deepEqual((await student.call(endpoint)).data.current, current);
+    assert.equal((await student.call(endpoint)).data.items[0].comment, 'Уточните написание');
+    await admin.call(inbox, patch({ id: item.id, status: 'approved' }), 409);
+    const next = (await student.call(endpoint, post(desired))).data.item;
+    assert.ok(
+      (await admin.call(inbox)).data.items.some((row) => row.id === next.id && row.canReview),
+    );
+    await admin.call(inbox, patch({ id: next.id, status: 'approved' }));
+    await admin.call(inbox, patch({ id: next.id, status: 'rejected' }), 409);
+    assert.deepEqual((await student.call(endpoint)).data.current, desired);
+    assert.equal((await student.session()).user.familyName, desired.familyName);
+    assert.equal((await student.call('/api/profile')).data.birthDate, desired.birthDate);
   });
 
   await t.test('Registration, login and logout keep role assignment on the server', async () => {
@@ -868,6 +1005,9 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     const input = {
       name: `Регистрация ${suffix}`,
       email: `registered-${suffix}@example.test`,
+      birthDate: '2004-02-29',
+      privacyVersion: legalVersions.privacy,
+      termsVersion: legalVersions.terms,
       password,
       passwordConfirmation: password,
     };
@@ -881,10 +1021,45 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       { method: 'POST', body: { ...input, passwordConfirmation: 'wrong' } },
       422,
     );
+    for (const birthDate of [undefined, '2025-02-29', '9999-12-31']) {
+      const invalid = await account.call(
+        '/api/auth/register',
+        { method: 'POST', body: { ...input, birthDate } },
+        422,
+      );
+      assert.ok(invalid.data.error.fields.birthDate);
+    }
+    for (const [key, value] of [
+      ['privacyVersion', undefined], ['termsVersion', undefined],
+      ['privacyVersion', true], ['termsVersion', '2020-01-01'],
+    ]) {
+      const invalid = await account.call(
+        '/api/auth/register',
+        { method: 'POST', body: { ...input, [key]: value } },
+        422,
+      );
+      assert.equal(invalid.data.error.code, 'REGISTRATION_DOCUMENTS_REQUIRED');
+      assert.ok(invalid.data.error.fields[key]);
+      assert.equal((await account.session()).user, null);
+    }
     await account.call('/api/auth/register', { method: 'POST', body: input });
     let session = await account.session();
     assert.equal(session.user.role, 'student');
     assert.equal(session.user.groupId, null);
+    assert.equal(Object.hasOwn(session.user, 'birthDate'), false);
+    assert.equal(Object.hasOwn(session.user, 'birth_date'), false);
+    const ownProfile = await account.call('/api/profile');
+    assert.deepEqual(ownProfile.data, { birthDate: input.birthDate });
+    assert.match(ownProfile.response.headers.get('cache-control'), /no-store/);
+    assert.deepEqual((await admin.call('/api/profile?userId=' + session.user.id)).data, {
+      birthDate: null,
+    });
+    const registered = (await admin.bootstrap()).users.find(
+      (person) => person.id === session.user.id,
+    );
+    assert.ok(registered);
+    assert.equal(Object.hasOwn(registered, 'birthDate'), false);
+    assert.equal(Object.hasOwn(registered, 'birth_date'), false);
     assert.equal((await account.bootstrap()).assignments.length, 0);
     const previous = new TestClient(baseUrl);
     previous.cookie = account.cookie;

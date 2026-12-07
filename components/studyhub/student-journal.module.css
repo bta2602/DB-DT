@@ -527,3 +527,52 @@ button.mark:hover {
     display: grid;
   }
 }
+
+.archive {
+  min-inline-size: 0;
+  margin-block-end: var(--space-4);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.archive summary {
+  cursor: pointer;
+  padding-block: var(--space-3);
+  font-weight: 600;
+}
+
+.archive summary::marker {
+  color: var(--muted);
+}
+
+.archiveTerm {
+  border-block-start: 1px solid var(--line);
+}
+
+.archiveScroll {
+  overflow-x: auto;
+  margin-block-end: var(--space-3);
+}
+
+.archive table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.archive td, .archive th {
+  padding: var(--space-2);
+  text-align: end;
+  border-block-end: 1px solid var(--line);
+}
+
+.archive th:first-child {
+  text-align: start;
+}
+
+.archive th[scope="row"] {
+  font-weight: 500;
+}

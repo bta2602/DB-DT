@@ -1,0 +1,90 @@
+.control {
+  position: relative;
+}
+.control input {
+  padding-inline-end: 48px !important;
+}
+.trigger,
+.step,
+.grid button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  color: var(--campus-ink);
+  background: transparent;
+  cursor: pointer;
+}
+.trigger {
+  position: absolute;
+  inset: 3px 3px 3px auto;
+  width: 42px;
+  color: var(--campus-muted);
+}
+.trigger:hover,
+.step:hover,
+.grid button:not(:disabled):hover {
+  background: var(--campus-frost);
+}
+.calendar {
+  width: min(22rem, calc(100vw - 24px));
+}
+.calendar :global(.publication-dialog-body) {
+  padding: 16px;
+}
+.bar {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(72px, auto) 34px;
+  gap: 6px;
+  align-items: center;
+}
+.bar select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding-inline: 8px;
+  text-transform: capitalize;
+}
+.step {
+  height: 38px;
+  font-size: 24px;
+}
+.grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-block-start: 14px;
+  text-align: center;
+}
+.grid th {
+  height: 28px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--campus-muted);
+}
+.grid td {
+  padding: 2px;
+}
+.grid button {
+  width: 100%;
+  min-height: 34px;
+  font: inherit;
+}
+.grid [data-selected] {
+  background: var(--campus-accent);
+  color: #fff;
+}
+.grid [aria-current] {
+  font-weight: 700;
+}
+.grid button:focus-visible,
+.step:focus-visible,
+.trigger:focus-visible {
+  outline: 2px solid var(--campus-accent);
+  outline-offset: 1px;
+}
+.step:disabled,
+.grid button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}

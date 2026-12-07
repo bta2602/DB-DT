@@ -29,47 +29,37 @@ export function DocumentsPage() {
   const [revision, setRevision] = useState(0);
   if (!user || user.role !== 'student') return null;
   const group = data.groups.find((g) => g.id === user.groupId);
+  if (!group) return null;
   return (
     <div className="campus-reports documents-workspace">
       <PageHeading title={t('Справки')} />
-      {group && (
-        <div role="group" aria-label={t('Справки')} className="tabs document-sections">
-          <button
-            type="button"
-            className={section === 'new' ? 'active' : ''}
-            aria-pressed={section === 'new'}
-            onClick={() => setSection('new')}
-          >
-            {t('Новая справка')}
-          </button>
-          <button
-            type="button"
-            className={section === 'history' ? 'active' : ''}
-            aria-pressed={section === 'history'}
-            onClick={() => setSection('history')}
-          >
-            {t('История выдачи')}
-          </button>
-        </div>
-      )}
-      {group && (
-        <NewRecord
-          key={user.id}
-          user={user}
-          group={group}
-          locale={locale}
-          visible={section === 'new'}
-          onIssue={() => setRevision((n) => n + 1)}
-        />
-      )}
-      {(!group || section === 'history') && (
-        <>
-          {!group && (
-            <p className="muted">{t('Новые справки будут доступны после назначения группы.')}</p>
-          )}
-          <RecordHistory key={user.id} revision={revision} />
-        </>
-      )}
+      <div role="group" aria-label={t('Справки')} className="tabs document-sections">
+        <button
+          type="button"
+          className={section === 'new' ? 'active' : ''}
+          aria-pressed={section === 'new'}
+          onClick={() => setSection('new')}
+        >
+          {t('Новая справка')}
+        </button>
+        <button
+          type="button"
+          className={section === 'history' ? 'active' : ''}
+          aria-pressed={section === 'history'}
+          onClick={() => setSection('history')}
+        >
+          {t('История выдачи')}
+        </button>
+      </div>
+      <NewRecord
+        key={user.id}
+        user={user}
+        group={group}
+        locale={locale}
+        visible={section === 'new'}
+        onIssue={() => setRevision((n) => n + 1)}
+      />
+      {section === 'history' && <RecordHistory key={user.id} revision={revision} />}
     </div>
   );
 }

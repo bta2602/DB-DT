@@ -49,7 +49,7 @@ test(
     await seedDemoDataset(
       original,
       Object.fromEntries(
-        original.data.users.map((user) => [user.id, 'isolated-upgrade-password-2026']),
+        original.data.users.map((user) => [user.id, 'isolated-upgrade-Password-2026!']),
       ),
     );
     const admin = (await signInDemo('admin', (await createGuestSession()).token)).user;

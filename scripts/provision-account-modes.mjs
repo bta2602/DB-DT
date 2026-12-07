@@ -1,4 +1,5 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { generateAccountPassword } from './account-password.mjs';
+import { randomUUID } from 'node:crypto';
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -129,7 +130,7 @@ async function main() {
     );
   }
   const [email, name] = positionals;
-  const password = randomBytes(24).toString('base64url');
+  const password = generateAccountPassword(24);
   const directory = join(homedir(), '.studyhub', 'access');
   const result = await provisionAccountModes({
     email,

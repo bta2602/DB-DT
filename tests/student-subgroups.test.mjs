@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { journalSubgroups } from '../lib/studyhub/journal-subgroups.ts';
+import { journalSubgroups, subjectStreams } from '../lib/studyhub/journal-subgroups.ts';
 import { syncStudentSubgroups } from '../database/student-subgroups.mjs';
 
 test('subgroup selection composes with search, CSV rows, reviews and a changed group', () => {
@@ -24,7 +24,43 @@ test('subgroup selection composes with search, CSV rows, reviews and a changed g
   );
   assert.deepEqual(journalSubgroups(roster, 3).students, roster);
   const small = roster.slice(0, 25);
-  assert.deepEqual(journalSubgroups(small, 2), { choices: [], selected: 0, students: small });
+  // A staff member may teach only a small stream of a larger official group.
+  assert.deepEqual(
+    journalSubgroups(small, 2).students,
+    small.filter((s) => s.subgroup === 2),
+  );
+  assert.deepEqual(journalSubgroups(small.map((s) => ({ ...s, subgroup: null }))).choices, []);
+});
+
+test('whole-group and subgroup gradebooks contain only streams assigned for the selected subject', () => {
+  const streams = ['main', 'parallel', 'other'].map((id) => ({ id }));
+  const assignments = [
+    { groupId: 'main', subjectId: 'design' },
+    { groupId: 'parallel', subjectId: 'sql' },
+    { groupId: 'parallel', subjectId: 'design' },
+  ];
+  const users = [
+    { id: 'a', groupId: 'main', subgroup: 1 },
+    { id: 'b', groupId: 'parallel', subgroup: 3 },
+    { id: 'c', groupId: 'other', subgroup: 4 },
+  ];
+  const roster = (subject) =>
+    subjectStreams(streams, assignments, subject).flatMap((group) =>
+      users.filter((user) => user.groupId === group.id),
+    );
+  assert.deepEqual(
+    journalSubgroups(roster('design')).students.map((u) => u.id),
+    ['a', 'b'],
+  );
+  assert.deepEqual(
+    journalSubgroups(roster('design'), 3).students.map((u) => u.id),
+    ['b'],
+  );
+  assert.deepEqual(
+    journalSubgroups(roster('sql'), 0).students.map((u) => u.id),
+    ['b'],
+  );
+  assert.deepEqual(roster('unassigned'), []);
 });
 
 test('real roster enrollments preserve subgroup membership and seat caps across transfers and restart', async () => {
@@ -33,7 +69,8 @@ test('real roster enrollments preserve subgroup membership and seat caps across 
   process.env.DATABASE_URL = '';
   process.env.STUDYHUB_DEMO_MODE = 'false';
   const { getDatabase, closeDatabase } = await import('../database/connection.mjs');
-  const { saveDirectory, bootstrapFor } = await import('../lib/studyhub/auth-store.mjs');
+  const { saveDirectory, bootstrapFor, getSemesterJournal, saveGrade } =
+    await import('../lib/studyhub/auth-store.mjs');
   const { readSqliteSnapshot } = await import('../scripts/import-sqlite-to-postgres.mjs');
   const admin = { id: 'admin' };
   try {
@@ -113,6 +150,36 @@ test('real roster enrollments preserve subgroup membership and seat caps across 
     assert.ok(
       students.length > 25 &&
         students.every((u) => u.groupId === 'a' && [1, 2].includes(u.subgroup)),
+    );
+    const actor = { id: 'teacher' };
+    const period = { groupId: 'a', subjectId: 's', academicYear: 2026, semester: 1 };
+    const journal = await getSemesterJournal(actor, period);
+    assert.deepEqual(
+      new Set(journal.students.map((row) => row.studentId)),
+      new Set(students.map((s) => s.id)),
+    );
+    await assert.rejects(getSemesterJournal(actor, { ...period, groupId: 'b' }), {
+      code: 'FORBIDDEN',
+    });
+    await db
+      .prepare("INSERT INTO school_rooms(id,name,name_key) VALUES ('room','room','room')")
+      .run();
+    await db
+      .prepare(
+        `INSERT INTO school_lessons(id,group_id,subject_id,teacher_id,room_id,starts_at,ends_at,kind,status)
+      VALUES ('lesson','a','s','teacher','room',?,?,'practice','scheduled')`,
+      )
+      .run(
+        new Date(Date.now() - 7200000).toISOString(),
+        new Date(Date.now() - 3600000).toISOString(),
+      );
+    const mark = { grade: 70, status: 'graded', version: null };
+    await saveGrade(actor, 'lesson', students[0].id, mark);
+    await assert.rejects(saveGrade(actor, 'lesson', 'b00', mark), { code: 'INVALID_STUDENT' });
+    assert.equal(
+      (await db.prepare("SELECT count(*) AS n FROM school_grades WHERE lesson_id='lesson'").get())
+        .n,
+      1,
     );
     const beforeClose = await snapshot();
     await closeDatabase();

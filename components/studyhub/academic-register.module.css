@@ -21,7 +21,11 @@
 }
 
 .workspace .registryFilters :global(.control-grid) {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.workspace .roomFilters :global(.control-grid) {
+  align-items: end;
 }
 
 .figures {
@@ -171,6 +175,12 @@
   width: 1%;
   text-align: end;
   white-space: nowrap;
+}
+
+.workspace .table[data-actions='true'] td:last-child button {
+  min-inline-size: max-content;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .workspace .pagination {

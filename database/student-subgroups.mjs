@@ -1,6 +1,9 @@
+import { cohortSchema } from './group-cohorts.mjs';
+
 export const SUBGROUP_CAPACITY = 25;
 
 export const studentSubgroupsSchema = `
+  ${cohortSchema}
   CREATE TABLE IF NOT EXISTS school_student_subgroups (
     student_id TEXT PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
     group_id TEXT NOT NULL REFERENCES school_groups(id) ON DELETE CASCADE,
@@ -27,7 +30,39 @@ export async function syncStudentSubgroups(db, groupId) {
     WHERE u.role='student' AND u.group_id IS NOT NULL ${groupId ? 'AND u.group_id=?' : ''}`,
     )
     .all(...args);
-  const inserts = planSubgroupAssignments(roster);
+  const reservations = new Map();
+  const streams = await db
+    .prepare(
+      'SELECT s.group_id,s.cohort_id,n.subgroup FROM school_group_streams s LEFT JOIN school_stream_subgroups n ON n.group_id=s.group_id ORDER BY s.cohort_id,s.group_id,n.subgroup',
+    )
+    .all();
+  const nextNumber = new Map();
+  const byCohort = new Map();
+  for (const row of streams) {
+    if (!reservations.has(row.group_id)) reservations.set(row.group_id, []);
+    byCohort.set(row.group_id, row.cohort_id);
+    if (row.subgroup != null) {
+      const number = Number(row.subgroup);
+      reservations.get(row.group_id).push(number);
+      nextNumber.set(row.cohort_id, Math.max(nextNumber.get(row.cohort_id) ?? 0, number));
+    }
+  }
+  const counts = new Map();
+  for (const member of roster) counts.set(member.group_id, (counts.get(member.group_id) ?? 0) + 1);
+  for (const [stream, size] of counts) {
+    const numbers = reservations.get(stream);
+    if (!numbers) continue;
+    const parent = byCohort.get(stream);
+    while (numbers.length * SUBGROUP_CAPACITY < size) {
+      const number = (nextNumber.get(parent) ?? 0) + 1;
+      await db
+        .prepare('INSERT INTO school_stream_subgroups(group_id,cohort_id,subgroup) VALUES (?,?,?)')
+        .run(stream, parent, number);
+      numbers.push(number);
+      nextNumber.set(parent, number);
+    }
+  }
+  const inserts = planSubgroupAssignments(roster, reservations);
   // Keep each statement below the SQLite parameter limit and batch network writes for Postgres.
   for (let start = 0; start < inserts.length; start += 150) {
     const batch = inserts.slice(start, start + 150);
@@ -41,7 +76,7 @@ export async function syncStudentSubgroups(db, groupId) {
   return inserts.length;
 }
 
-export function planSubgroupAssignments(roster) {
+export function planSubgroupAssignments(roster, reservations = new Map()) {
   const groups = new Map();
   // Assign in stable ID order independently of database collation or a change to a student's name.
   for (const row of [...roster].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
@@ -57,10 +92,12 @@ export function planSubgroupAssignments(roster) {
       if (!seats.has(number)) seats.set(number, new Set());
       seats.get(number).add(Number(member.seat));
     }
-    if (members.length <= SUBGROUP_CAPACITY && !seats.size) continue;
-    for (let number = 1; number <= Math.ceil(members.length / SUBGROUP_CAPACITY); number++) {
-      if (!seats.has(number)) seats.set(number, new Set());
-    }
+    const reserved = reservations.get(group);
+    if (!reserved && members.length <= SUBGROUP_CAPACITY && !seats.size) continue;
+    const numbers =
+      reserved ??
+      Array.from({ length: Math.ceil(members.length / SUBGROUP_CAPACITY) }, (_, i) => i + 1);
+    for (const number of numbers) if (!seats.has(number)) seats.set(number, new Set());
     for (const member of members) {
       if (member.subgroup != null) continue;
       const [subgroup, occupied] = [...seats].sort(

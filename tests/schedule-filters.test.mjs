@@ -55,6 +55,23 @@ test('schedule scope limits lessons and filter choices before optional filters',
   assert.equal(scheduleScope(records, { id: 'a1', role: 'admin' }).lessons.length, 3);
 });
 
+test('an official group filter covers its visible streams and restores legacy selections', () => {
+  const data = {
+    ...records,
+    groups: ['g1','g2'].map((id) => ({ id, name:'DS-26А', cohortId:'g1' })),
+  };
+  const admin = {id:'admin',role:'admin'};
+  const scope = scheduleScope(data,admin);
+  assert.deepEqual(scope.groups,[{id:'g1',name:'DS-26А'}]);
+  const filters = normalizeScheduleFilters({...emptyScheduleFilters,group:'g2'}, scope,admin);
+  assert.equal(filters.group,'g1');
+  const filtered = (scope) => scope.lessons.filter((lesson) =>
+    matchesScheduleFilters(lesson,filters,scope.roomBuildings,scope.groupCohorts));
+  assert.equal(filtered(scope).length,3);
+  assert.deepEqual(filtered(scheduleScope(data,{id:'t1',role:'teacher'})).map(l=>l.id),['l1']);
+  assert.deepEqual(filtered(scheduleScope(data,{id:'s',role:'student',groupId:'g2'})).map(l=>l.id),['l2']);
+});
+
 test('restoring filters drops removed or inaccessible values while keeping valid choices', () => {
   const user = { id: 'u1', role: 'student', groupId: 'g1' };
   const value = {

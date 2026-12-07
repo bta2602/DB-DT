@@ -1,4 +1,6 @@
 'use client';
+import { FilePicker } from './file-picker';
+import { Select } from './select';
 import { CompactFilters } from './compact-filters';
 
 import Link from 'next/link';
@@ -66,7 +68,8 @@ import {
   PeriodJournal,
 } from './period-marks';
 import { reviewedJournalTarget, reviewJournalHref } from '@/lib/studyhub/review-journal';
-import { journalSubgroups } from '@/lib/studyhub/journal-subgroups';
+import { journalSubgroups, subjectStreams } from '@/lib/studyhub/journal-subgroups';
+import { cohortId, cohortOptions, streamLabel } from '@/lib/studyhub/group-cohorts.mjs';
 import { assessmentKind, recognizedAssessmentKind } from '@/lib/studyhub/assessment-kind.mjs';
 import { journalDate, journalStudentName } from '@/lib/studyhub/journal-columns';
 import {
@@ -88,8 +91,13 @@ import {
   dashboardLabels,
 } from './dashboard-summary';
 import { ScheduleLoad } from './dashboard-insights';
+import { useScheduleDisplay } from './use-schedule-display';
 import { DeanViewSwitch, useDeanScheduleView } from './dean-schedule-view';
-import { isTimetableLesson, scheduleScope } from '@/lib/studyhub/schedule-filters';
+import { LessonFilters } from './lesson-filters';
+import {
+  emptyScheduleFilters, isScheduleFilters, isTimetableLesson, matchesScheduleFilters,
+  normalizeScheduleFilters, scheduleScope,
+} from '@/lib/studyhub/schedule-filters';
 
 const workLabels = {
   submitted: 'На проверке',
@@ -114,7 +122,15 @@ function teacherScope(data: Bootstrap, user: User | null) {
   const owns = (item: { teacherId: string; groupId: string; subjectId: string }) =>
     item.teacherId === user?.id &&
     pairs.some((pair) => pair.groupId === item.groupId && pair.subjectId === item.subjectId);
-  const groups = data.groups.filter((group) => pairs.some((pair) => pair.groupId === group.id));
+  const streams = data.groups.filter((group) => pairs.some((pair) => pair.groupId === group.id));
+  const groups = cohortOptions(streams);
+  const streamById = new Map(streams.map((group) => [group.id, group]));
+  const official = (id: string) => {
+    const stream = streamById.get(id);
+    return stream ? cohortId(stream) : (groups.find((group) => group.id === id)?.id ?? '');
+  };
+  const matchesGroup = (streamId: string, selected: string) =>
+    !selected || official(streamId) === selected;
   const historyLessons = data.lessons.filter(owns);
   const lessons = historyLessons.filter(
     (lesson) => !lesson.archivedAt && lesson.status !== 'cancelled',
@@ -130,7 +146,7 @@ function teacherScope(data: Bootstrap, user: User | null) {
   const roster = (groupId: string) => rosters.get(groupId) ?? [];
   const subjects = (groupId: string) =>
     data.subjects.filter((subject) =>
-      pairs.some((pair) => pair.groupId === groupId && pair.subjectId === subject.id),
+      pairs.some((pair) => matchesGroup(pair.groupId, groupId) && pair.subjectId === subject.id),
     );
   const submissions = new Map(
     data.submissions.map((work) => [work.assignmentId + ':' + work.studentId, work]),
@@ -142,7 +158,7 @@ function teacherScope(data: Bootstrap, user: User | null) {
       work: submissions.get(assignment.id + ':' + student.id),
     })),
   );
-  return { pairs, groups, lessons, historyLessons, assignments, roster, subjects, records };
+  return { pairs, groups, streams, streamById, official, matchesGroup, lessons, historyLessons, assignments, roster, subjects, records };
 }
 
 type TeacherScope = ReturnType<typeof teacherScope>;
@@ -161,12 +177,8 @@ function useTeacherTaskFilters(
     fallback,
     validate: isTeacherTaskFilters,
   });
-  const groupId = scope.groups.some((group) => group.id === storage.value.groupId)
-    ? storage.value.groupId
-    : '';
-  const subjects = groupId
-    ? scope.subjects(groupId)
-    : scope.groups.flatMap((group) => scope.subjects(group.id));
+  const groupId = scope.official(storage.value.groupId);
+  const subjects = scope.subjects(groupId);
   const subjectId = subjects.some((subject) => subject.id === storage.value.subjectId)
     ? storage.value.subjectId
     : '';
@@ -182,7 +194,7 @@ function useTeacherTaskFilters(
   const assignmentId = scope.assignments.some(
     (assignment) =>
       assignment.id === storage.value.assignmentId &&
-      (!groupId || assignment.groupId === groupId) &&
+      scope.matchesGroup(assignment.groupId, groupId) &&
       (!subjectId || assignment.subjectId === subjectId) &&
       (!type || assignment.type === type),
   )
@@ -267,14 +279,7 @@ function TeacherFilterFields({
 }) {
   const { t, locale } = useI18n();
   const labels = teacherUi[locale];
-  const subjects = [
-    ...new Map(
-      (filters.groupId
-        ? scope.subjects(filters.groupId)
-        : scope.groups.flatMap((group) => scope.subjects(group.id))
-      ).map((subject) => [subject.id, subject]),
-    ).values(),
-  ];
+  const subjects = scope.subjects(filters.groupId);
   return (
     <>
       <SearchSelect
@@ -295,7 +300,7 @@ function TeacherFilterFields({
       />
       {afterSubject}
       <Field label={t('Тип')}>
-        <select
+        <Select
           value={filters.type}
           onChange={(event) => update({ type: event.target.value, assignmentId: '' })}
         >
@@ -305,12 +310,12 @@ function TeacherFilterFields({
               {t(academicTypeLabel(kind, locale))}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       {taskFields && (
         <>
           <Field label={t('Статус')}>
-            <select
+            <Select
               value={filters.status}
               onChange={(event) =>
                 update({ status: event.target.value as TeacherTaskFilters['status'] })
@@ -322,10 +327,10 @@ function TeacherFilterFields({
                   {t(workLabels[status])}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label={deadlineLabels[locale].title}>
-            <select
+            <Select
               value={filters.deadline}
               onChange={(event) => update({ deadline: event.target.value as DeadlineFilter })}
             >
@@ -334,7 +339,7 @@ function TeacherFilterFields({
                   {deadlineLabels[locale][filter === 'overdue' ? 'past' : filter]}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </>
       )}
@@ -382,7 +387,8 @@ function AssignmentConditions({ assignment }: { assignment: Assignment }) {
 export function TeacherToday() {
   const { t, locale } = useI18n();
   const { data, user } = useStudyHub();
-  const deanView = useDeanScheduleView();
+  const display = useScheduleDisplay(user?.role === 'dean');
+  const deanView = useDeanScheduleView(display);
   const teacher = teacherScope(data, user);
   const scope = { ...teacher, lessons: teacher.lessons.filter(isTimetableLesson) };
   const storage = useTeacherTaskFilters(scope, 'overview');
@@ -390,17 +396,31 @@ export function TeacherToday() {
   const labels = dashboardLabels[locale];
   const personalLessons = scope.lessons.filter(
     (lesson) =>
-      (!filters.groupId || lesson.groupId === filters.groupId) &&
+      scope.matchesGroup(lesson.groupId, filters.groupId) &&
       (!filters.subjectId || lesson.subjectId === filters.subjectId) &&
       (!filters.type || lesson.kind === filters.type),
   );
   const schoolView = user?.role === 'dean' && deanView.value === 'school';
-  const lessons = schoolView ? scheduleScope(data, user, 'school').lessons : personalLessons;
+  const schoolStorage = useBrowserStorage({
+    userId: user?.role === 'dean' ? user.id : null,
+    area: 'filters',
+    entityId: 'dean-school-overview',
+    fallback: emptyScheduleFilters,
+    validate: isScheduleFilters,
+  });
+  const [schoolResetKey, setSchoolResetKey] = useState(0);
+  const school = schoolView ? scheduleScope(data, user, 'school') : null;
+  const schoolFilters = school && normalizeScheduleFilters(schoolStorage.value, school, user);
+  const lessons = school && schoolFilters
+    ? school.lessons.filter((lesson) =>
+        matchesScheduleFilters(lesson, schoolFilters, school.roomBuildings, school.groupCohorts),
+      )
+    : personalLessons;
   const awaiting = scope.records
     .filter(
       (record) =>
         record.work?.status === 'submitted' &&
-        (!filters.groupId || record.assignment.groupId === filters.groupId) &&
+        scope.matchesGroup(record.assignment.groupId, filters.groupId) &&
         (!filters.subjectId || record.assignment.subjectId === filters.subjectId),
     )
     .sort((a, b) => Date.parse(a.work!.submittedAt) - Date.parse(b.work!.submittedAt));
@@ -413,19 +433,30 @@ export function TeacherToday() {
       </summary>
       <TeacherFilterPanel
         collapsible={false}
-        ready={storage.ready}
-        status={storage.status}
+        ready={school ? schoolStorage.ready : storage.ready}
+        status={school ? schoolStorage.status : storage.status}
         count={lessons.length}
-        onReset={storage.reset}
+        onReset={school ? () => {
+          schoolStorage.reset();
+          setSchoolResetKey((key) => key + 1);
+        } : storage.reset}
       >
-        <TeacherFilterFields
+        {school && schoolFilters ? (
+          <LessonFilters
+            filters={schoolFilters}
+            scope={school}
+            user={user}
+            resetKey={schoolResetKey}
+            onChange={schoolStorage.setValue}
+          />
+        ) : <TeacherFilterFields
           scope={scope}
           filters={filters}
           resetKey={storage.resetKey}
           update={storage.update}
           kinds={scope.lessons.map((lesson) => lesson.kind)}
           taskFields={false}
-        />
+        />}
       </TeacherFilterPanel>
     </details>
   );
@@ -446,7 +477,7 @@ export function TeacherToday() {
       />
       {user?.role === 'dean' && <DeanViewSwitch state={deanView} />}
       <div className={todayStyles.dashboardGrid}>
-        <DashboardAgenda lessons={lessons} filters={schoolView ? undefined : controls} />
+        <DashboardAgenda lessons={lessons} filters={controls} />
         <DashboardWeek lessons={lessons} />
         <DashboardPanel
           title={labels.studentWork}
@@ -691,16 +722,20 @@ function JournalContent({
   const [fromLink, setFromLink] = useState(Boolean(linkedTarget));
   const [resetKey, setResetKey] = useState(0);
   const selectedGroup = fromLink ? linkedTarget?.groupId || '' : storage.value.groupId;
-  const groupId = scope.groups.some((group) => group.id === selectedGroup)
-    ? selectedGroup
-    : scope.groups[0]?.id || '';
+  const groupId = scope.official(selectedGroup) || scope.groups[0]?.id || '';
   const subjects = scope.subjects(groupId);
   const selectedSubject = fromLink ? linkedTarget?.subjectId || '' : storage.value.subjectId;
   const subjectId = subjects.some((subject) => subject.id === selectedSubject)
     ? selectedSubject
     : subjects[0]?.id || '';
   const query = fromLink ? '' : storage.value.query;
-  const roster = scope.roster(groupId);
+  const streams = subjectStreams(
+    scope.streams.filter((stream) => cohortId(stream) === groupId),
+    scope.pairs,
+    subjectId,
+  );
+  const streamIds = streams.map((stream) => stream.id);
+  const roster = streams.flatMap((stream) => scope.roster(stream.id));
   const {
     choices: subgroups,
     selected: subgroup,
@@ -709,7 +744,7 @@ function JournalContent({
     roster,
     fromLink
       ? linkedRecord?.student.subgroup
-      : storage.value.groupId === groupId
+      : scope.official(storage.value.groupId) === groupId
         ? storage.value.subgroup
         : 0,
   );
@@ -718,7 +753,7 @@ function JournalContent({
     storage.setValue({ groupId, subjectId, query, subgroup, ...next });
   };
   const currentPeriod = journalPeriodOf(now);
-  const periods = journalPeriods(data, currentPeriod, groupId, subjectId);
+  const periods = journalPeriods(data, currentPeriod, streamIds, subjectId);
   const linkedDate = linkedLesson ? lessonDay(linkedLesson) : linkedRecord?.assignment.dueAt;
   const linkedPeriod = fromLink && linkedDate ? journalPeriodOf(linkedDate) : currentPeriod;
   periods.set(periodKey(linkedPeriod), linkedPeriod);
@@ -726,6 +761,7 @@ function JournalContent({
   const selectedPeriod = periodKey(period);
   const { journal, error, retry } = useSemesterJournal(
     groupId && subjectId ? { groupId, subjectId, ...period } : null,
+    streamIds,
   );
   const byStudent = new Map(journal?.students.map((row) => [row.studentId, row.entries]));
 
@@ -772,7 +808,7 @@ function JournalContent({
   const entriesInOrder = (entries: SemesterJournalEntry[]) =>
     [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   const subjectName = title(data.subjects, subjectId);
-  const groupName = title(data.groups, groupId);
+  const groupName = title(scope.groups, groupId);
   function exportJournal() {
     const entries = new Map<string, SemesterJournalEntry>();
     for (const student of visibleStudents) {
@@ -926,7 +962,7 @@ function JournalContent({
             />
             {subgroups.length > 0 && (
               <Field label={t('Подгруппа')}>
-                <select
+                <Select
                   value={subgroup}
                   onChange={(event) => updateFilters({ subgroup: Number(event.target.value) })}
                 >
@@ -938,7 +974,7 @@ function JournalContent({
                       {t('Подгруппа')} {number} ({count})
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             )}
             <SearchSelect
@@ -950,7 +986,7 @@ function JournalContent({
               onChange={(value) => updateFilters({ subjectId: value })}
             />
             <Field label={t('Семестр')}>
-              <select
+              <Select
                 value={selectedPeriod}
                 onChange={(event) => {
                   setPeriodSelection(event.target.value);
@@ -964,7 +1000,7 @@ function JournalContent({
                       {periodLabel(item, t('Семестр'))}
                     </option>
                   ))}
-              </select>
+              </Select>
             </Field>
             <Field label={t('Поиск студента')}>
               <input
@@ -988,7 +1024,7 @@ function JournalContent({
             <PeriodJournal
               key={groupId + ':' + subjectId + ':' + selectedPeriod}
               subgroup={subgroup}
-              groupId={groupId}
+              groupName={groupName}
               subjectId={subjectId}
               students={visibleStudents}
               journal={journal}
@@ -1610,7 +1646,7 @@ function ReviewContent({
   const filters = linkedAssignment
     ? {
         ...storage.filters,
-        groupId: linkedAssignment.groupId,
+        groupId: scope.official(linkedAssignment.groupId),
         subjectId: linkedAssignment.subjectId,
         type: '',
         assignmentId: linkedAssignment.id,
@@ -1628,7 +1664,7 @@ function ReviewContent({
   const filteredRecords = scope.records
     .filter(
       (record) =>
-        (!groupId || record.assignment.groupId === groupId) &&
+        scope.matchesGroup(record.assignment.groupId, groupId) &&
         (!assignmentId || record.assignment.id === assignmentId) &&
         (!filters.subjectId || record.assignment.subjectId === filters.subjectId) &&
         (!filters.type || record.assignment.type === filters.type) &&
@@ -1730,11 +1766,14 @@ function ReviewContent({
               options={scope.assignments
                 .filter(
                   (assignment) =>
-                    (!groupId || assignment.groupId === groupId) &&
+                    scope.matchesGroup(assignment.groupId, groupId) &&
                     (!filters.subjectId || assignment.subjectId === filters.subjectId) &&
                     (!filters.type || assignment.type === filters.type),
                 )
-                .map((assignment) => ({ id: assignment.id, name: assignment.title }))}
+                .map((assignment) => ({
+                  id: assignment.id,
+                  name: assignment.title + ' · ' + streamLabel(scope.streamById.get(assignment.groupId)!, locale),
+                }))}
               onChange={(value) => updateFilters({ assignmentId: value })}
             />
           }
@@ -1895,9 +1934,12 @@ function NewAssignment({
       : '';
   const [selectedLesson, setSelectedLesson] = useState('');
   const today = campusDate(now);
+  const [dueDate, setDueDate] = useState('');
+  const nextMinute = now + 60_000;
+  const earliestDate = campusDate(nextMinute);
   const plannedLessons = scope.lessons.filter(
     (lesson) =>
-      lesson.groupId === groupId &&
+      groupId && scope.matchesGroup(lesson.groupId, groupId) &&
       lesson.subjectId === subjectId &&
       lesson.status === 'scheduled' &&
       !lesson.archivedAt &&
@@ -1912,15 +1954,15 @@ function NewAssignment({
           practice.id === lesson.practiceId &&
           practice.status === 'scheduled' &&
           !practice.archivedAt &&
-          practice.groupId === groupId &&
+          practice.groupId === lesson.groupId &&
           practice.subjectId === subjectId &&
           formLessonKind(practice.kind) === 'practice',
       )
     )
       return false;
     return (
-      subjectsForDate(data, groupId, lesson.date).some((subject) => subject.id === subjectId) &&
-      teachersForSubject(data, groupId, subjectId).some((teacher) => teacher.id === user?.id)
+      subjectsForDate(data, lesson.groupId, lesson.date).some((subject) => subject.id === subjectId) &&
+      teachersForSubject(data, lesson.groupId, subjectId).some((teacher) => teacher.id === user?.id)
     );
   });
   const availableKinds = (['practice', 'srsp'] as const).filter((value) =>
@@ -1961,8 +2003,8 @@ function NewAssignment({
     }
     const form = new FormData(event.currentTarget);
     const value = (key: string) => String(form.get(key) || '').trim();
-    const dueAt = new Date(`${value('dueAt')}${value('dueAt').length === 16 ? ':00' : ''}+05:00`);
-    if (!scope.pairs.some((pair) => pair.groupId === groupId && pair.subjectId === subjectId)) {
+    const dueAt = new Date(`${value('dueDate')}T${value('dueTime')}:00+05:00`);
+    if (!scope.pairs.some((pair) => pair.groupId === linkedLesson.groupId && pair.subjectId === subjectId)) {
       setError('Выберите назначенные вам группу и предмет.');
       return;
     }
@@ -1992,7 +2034,7 @@ function NewAssignment({
         description: value('description'),
         steps,
         lessonId: linkedLesson.id,
-        groupId,
+        groupId: linkedLesson.groupId,
         subjectId,
         teacherId: user.id,
         dueAt: dueAt.toISOString(),
@@ -2104,7 +2146,8 @@ function NewAssignment({
                 formatDate(lessonSchedule(lesson, data.lessons).date, locale) +
                 (nextKind === 'srsp' ? '' : ' · ' + formatTime(lesson.startsAt)) +
                 ' · ' +
-                t(lessonKindLabel(lesson.kind)),
+                t(lessonKindLabel(lesson.kind)) +
+                ' · ' + streamLabel(scope.streamById.get(lesson.groupId)!, locale),
             }))}
             placeholder={labels.choose}
             onChange={(value) => {
@@ -2124,7 +2167,7 @@ function NewAssignment({
               <Icon name="calendar" className="sm" />
               <div>
                 <strong>
-                  {title(data.groups, groupId)} · {title(data.subjects, subjectId)}
+                  {streamLabel(scope.streamById.get(linkedLesson.groupId)!, locale)} · {title(data.subjects, subjectId)}
                 </strong>
                 <p>
                   {formatDate(linkedSchedule.date, locale)}
@@ -2170,9 +2213,8 @@ function NewAssignment({
         <fieldset disabled={busy} className="assignment-create-section">
           <legend>{t('Срок и публикация')}</legend>
           <Field label={t('Прикрепить файл к заданию')}>
-            <input
+            <FilePicker
               name="attachment"
-              type="file"
               accept={allowedSubmissionExtensions.map((ext) => '.' + ext).join(',')}
               aria-describedby={`${fieldId}-file`}
             />
@@ -2180,18 +2222,28 @@ function NewAssignment({
               {t('PDF, DOCX, ZIP, SQL, TXT или изображение · до 3 МБ')}
             </small>
           </Field>
-          <Field label={t('Срок сдачи (UTC+5)')}>
-            <input
-              type="datetime-local"
-              name="dueAt"
-              min={new Date(now + 5 * 60 * 60 * 1000).toISOString().slice(0, 16)}
-              required
-              aria-describedby={`${fieldId}-deadline`}
-            />
-            <small id={`${fieldId}-deadline`}>
-              {t('Укажите будущую дату и время по Астане (UTC+5).')}
-            </small>
-          </Field>
+          <div className="assignment-create-grid">
+            <Field label={t('Дата сдачи')}>
+              <input
+                type="date"
+                name="dueDate"
+                value={dueDate}
+                min={earliestDate}
+                onChange={(event) => setDueDate(event.target.value)}
+                required
+              />
+            </Field>
+            <Field label={t('Время сдачи по Астане (UTC+5)')}>
+              <input
+                type="time"
+                name="dueTime"
+                min={
+                  dueDate === earliestDate ? formatTime(new Date(nextMinute).toISOString()) : undefined
+                }
+                required
+              />
+            </Field>
+          </div>
         </fieldset>
         {error && (
           <p className="error-text" role="alert">
@@ -2235,7 +2287,7 @@ export function AssignmentsPage() {
   }
   const assignments = scope.assignments.filter(
     (assignment) =>
-      (!filters.groupId || assignment.groupId === filters.groupId) &&
+      scope.matchesGroup(assignment.groupId, filters.groupId) &&
       (!filters.subjectId || assignment.subjectId === filters.subjectId) &&
       (!filters.type || assignment.type === filters.type) &&
       (!filters.query.trim() ||
@@ -2306,7 +2358,7 @@ export function AssignmentsPage() {
                 <header className="teacher-assignment-heading">
                   <h2>{assignment.title}</h2>
                   <p className="teacher-assignment-labels">
-                    <span>{title(data.groups, assignment.groupId)}</span>
+                    <span>{streamLabel(scope.streamById.get(assignment.groupId)!, locale)}</span>
                     <span>{title(data.subjects, assignment.subjectId)}</span>
                     <span>{t(academicTypeLabel(assignment.type, locale))}</span>
                   </p>

@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import type { AccountMode, Bootstrap, Session, User } from '@/lib/studyhub/api-contract';
 import { emptyData } from '@/lib/studyhub/client-utils';
 import { useI18n } from './preferences';
@@ -18,6 +19,7 @@ export class ApiError extends Error {
     message: string,
     public status = 0,
     public fields: Record<string, string> = {},
+    public code = '',
   ) {
     super(message);
   }
@@ -28,10 +30,13 @@ type StudyHubContextValue = {
   user: User | null;
   data: Bootstrap;
   ready: boolean;
+  refreshVersion: number;
   error: string;
   now: number;
   availableModes: AccountMode[];
   accountEmail?: string;
+  ownBirthDate?: string | null;
+  authenticate: (register: boolean, body: Record<string, unknown>) => Promise<Session>;
   switchingRole: boolean;
   request: <T = unknown>(path: string, options?: RequestOptions) => Promise<T>;
   refresh: () => Promise<void>;
@@ -70,6 +75,8 @@ export function StudyHubProvider({
   initialNow: number;
 }) {
   const { t } = useI18n();
+  const pathname = usePathname();
+  const requiresWorkspace = !['/login', '/register', '/statistics'].includes(pathname);
   const translator = useRef(t);
   useEffect(() => {
     translator.current = t;
@@ -79,6 +86,7 @@ export function StudyHubProvider({
   const user = session?.user ?? null;
   const [data, setData] = useState<Bootstrap>(initialData);
   const [ready, setReady] = useState(Boolean(initialSession) && !deferWorkspace);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [switchingRole, setSwitchingRole] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -86,6 +94,8 @@ export function StudyHubProvider({
   const loadEpoch = useRef(0);
   const startup = useRef<Promise<Session | void> | null>(null);
   const roleSwitch = useRef(false);
+  const activeSession = useRef(initialSession);
+  const workspaceLoad = useRef<{ key: string; promise: Promise<void> } | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -96,11 +106,17 @@ export function StudyHubProvider({
     async <T = unknown,>(path: string, options: RequestOptions = {}): Promise<T> => {
       if (!path.startsWith('/api/')) throw new ApiError('Некорректный адрес запроса.');
       const method = options.method || 'GET';
+      const requestToken = token.current;
+      const authForm = path === '/api/auth/login' || path === '/api/auth/register';
       const multipart = options.body instanceof FormData;
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
       if (method !== 'GET') headers['X-CSRF-Token'] = token.current;
 
+      const timeoutMs = path === '/api/support'
+        ? (method === 'POST' ? 30000 : 10000)
+        : multipart || path.startsWith('/api/bootstrap?') || path.startsWith('/api/schedule-drafts')
+          ? 60000 : 20000;
       let response: Response;
       try {
         response = await fetch(path, {
@@ -108,7 +124,7 @@ export function StudyHubProvider({
           headers,
           credentials: 'same-origin',
           cache: 'no-store',
-          signal: AbortSignal.timeout(multipart || path === workspacePath || path.startsWith('/api/schedule-drafts') ? 60000 : 20000),
+          signal: AbortSignal.timeout(timeoutMs),
           body:
             options.body === undefined
               ? undefined
@@ -133,8 +149,9 @@ export function StudyHubProvider({
               throw new ApiError('Сервер вернул некорректный ответ.', response.status);
             });
       if (!response.ok) {
-        if (response.status === 401) {
+        if (response.status === 401 && !authForm && requestToken === token.current) {
           loadEpoch.current++;
+          activeSession.current = null;
           setSession(null);
           setData(emptyData());
           token.current = '';
@@ -148,8 +165,12 @@ export function StudyHubProvider({
               });
               if (recovery.ok) {
                 const session: Session = await recovery.json();
-                token.current = session.csrfToken;
-                if (!session.user) setSession(session);
+                if (!token.current) {
+                  token.current = session.csrfToken;
+                  activeSession.current = session;
+                  setSession(session);
+                  setReady(!session.user);
+                }
               }
             } catch {
               setError('Не удалось обновить сессию. Нажмите «Повторить».');
@@ -165,11 +186,14 @@ export function StudyHubProvider({
               translator.current(String(value)),
             ]),
           ),
+          result.error?.code,
         );
       }
-      if (typeof result.csrfToken === 'string') token.current = result.csrfToken;
       if (path === '/api/auth/logout') {
         loadEpoch.current++;
+        activeSession.current = null;
+        token.current = '';
+        setReady(false);
         setSession(null);
         setData(emptyData());
       }
@@ -178,69 +202,88 @@ export function StudyHubProvider({
     [],
   );
 
-  const reloadSession = useCallback(async () => {
-    const epoch = ++loadEpoch.current;
-    let session: Session | null = null;
-    try {
-      session = await request<Session>('/api/session');
-      if (epoch !== loadEpoch.current) return session;
-      const next = session.user
-        ? validateData(await request<Bootstrap>(workspacePath))
-        : emptyData();
-      if (epoch !== loadEpoch.current) return session;
-      // Replace the account and its records together after login or role switching.
-      setSession(session);
-      setData(next);
-      setError('');
-      return session;
-    } catch (cause) {
-      if (epoch === loadEpoch.current) {
-        setSession(session);
-        setData(emptyData());
-        setError(cause instanceof Error ? cause.message : 'Не удалось обновить данные.');
-      }
-      throw cause;
-    } finally {
-      if (epoch === loadEpoch.current) setReady(true);
+  const applySession = useCallback((next: Session) => {
+    const previous = activeSession.current;
+    const changed = previous?.csrfToken !== next.csrfToken ||
+      previous?.user?.id !== next.user?.id || previous?.user?.role !== next.user?.role ||
+      previous?.user?.groupId !== next.user?.groupId;
+    token.current = next.csrfToken;
+    activeSession.current = next;
+    setSession(next);
+    if (changed) {
+      ++loadEpoch.current;
+      setData(emptyData());
+      setReady(!next.user);
     }
+    setError('');
+    return next;
+  }, []);
+
+  const reloadSession = useCallback(async () => {
+    const epoch = loadEpoch.current;
+    const next = await request<Session>('/api/session');
+    if (epoch === loadEpoch.current) applySession(next);
+    return next;
+  }, [request, applySession]);
+
+  const authenticate = useCallback(async (register: boolean, body: Record<string, unknown>) => {
+    const submit = () => request<Session>('/api/auth/' + (register ? 'register' : 'login'), { method: 'POST', body });
+    let signedIn: Session;
+    try {
+      signedIn = await submit();
+    } catch (failure) {
+      // A restored login page may outlive the guest cookie. Only these two errors
+      // are issued before credentials are processed or an account is created.
+      if (!(failure instanceof ApiError) || !['UNAUTHENTICATED', 'INVALID_CSRF'].includes(failure.code)) throw failure;
+      const recovered = await request<Session>('/api/session');
+      token.current = recovered.csrfToken;
+      signedIn = await submit();
+    }
+    return applySession(signedIn);
+  }, [applySession, request]);
+
+  const loadWorkspace = useCallback((profile: User) => {
+    const key = token.current + ':' + profile.id;
+    if (workspaceLoad.current?.key === key) return workspaceLoad.current.promise;
+    const epoch = ++loadEpoch.current;
+    const promise = (async () => {
+      const next = validateData(await request<Bootstrap>(workspacePath + '&profile=' + encodeURIComponent(profile.id)));
+      if (epoch !== loadEpoch.current) return;
+      setData(next);
+      setReady(true);
+      setError('');
+    })().catch((cause) => {
+      if (epoch === loadEpoch.current) setError(cause instanceof Error ? cause.message : 'Не удалось обновить данные.');
+      throw cause;
+    }).finally(() => {
+      if (workspaceLoad.current?.promise === promise) workspaceLoad.current = null;
+    });
+    workspaceLoad.current = { key, promise };
+    return promise;
   }, [request]);
 
   const refresh = useCallback(async () => {
-    if (!user || roleSwitch.current) return;
-    // Another tab can change the active mode in this browser's session.
-    if (session?.availableModes?.length) {
-      await reloadSession();
-      return;
-    }
-    const epoch = ++loadEpoch.current;
-    try {
-      const next = validateData(await request<Bootstrap>(workspacePath));
-      if (epoch !== loadEpoch.current) return;
-      setData(next);
-      setSession((current) => {
-        if (!current?.user) return current;
-        const userId = current.user.id;
-        const updated = next.users.find((item) => item.id === userId);
-        return updated && updated.version >= current.user.version
-          ? { ...current, user: updated }
-          : current;
-      });
-      setError('');
-    } catch (cause) {
-      if (epoch === loadEpoch.current) {
-        setError(cause instanceof Error ? cause.message : 'Не удалось обновить данные.');
-      }
-      throw cause;
-    }
-  }, [request, user, session?.availableModes, reloadSession]);
+    if (!activeSession.current?.user || roleSwitch.current) return;
+    const next = await reloadSession();
+    if (next.user && requiresWorkspace) await loadWorkspace(next.user);
+    setRefreshVersion((value) => value + 1);
+  }, [reloadSession, loadWorkspace, requiresWorkspace]);
 
   useEffect(() => {
-    if ((!initialSession || deferWorkspace) && !startup.current) {
+    if (!initialSession && !startup.current) {
       startup.current = reloadSession().catch((cause) => {
         setError(cause instanceof Error ? cause.message : 'Не удалось загрузить сессию.');
       });
     }
-  }, [initialSession, deferWorkspace, reloadSession]);
+  }, [initialSession, reloadSession]);
+
+  const profileId = user?.id;
+  useEffect(() => {
+    const profile = activeSession.current?.user;
+    if (profile && profile.id === profileId && !ready && !error && requiresWorkspace) {
+      void loadWorkspace(profile).catch(() => {});
+    }
+  }, [profileId, ready, error, requiresWorkspace, loadWorkspace]);
 
   const switchRole = useCallback(
     async (role: AccountMode) => {
@@ -249,14 +292,14 @@ export function StudyHubProvider({
       setSwitchingRole(true);
       loadEpoch.current++;
       try {
-        await request('/api/auth/mode', { method: 'POST', body: { role } });
-        return await reloadSession();
+        const next = await request<Session>('/api/auth/mode', { method: 'POST', body: { role } });
+        return applySession(next);
       } finally {
         roleSwitch.current = false;
         setSwitchingRole(false);
       }
     },
-    [request, reloadSession],
+    [request, applySession],
   );
 
   const mutate = useCallback(
@@ -346,10 +389,13 @@ export function StudyHubProvider({
         user,
         data,
         ready,
+        refreshVersion,
         error: t(error),
         now,
         availableModes: session?.availableModes ?? [],
         accountEmail: session?.accountEmail,
+        ownBirthDate: session?.ownBirthDate,
+        authenticate,
         switchingRole,
         request,
         refresh,

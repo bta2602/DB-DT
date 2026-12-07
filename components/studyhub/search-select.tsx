@@ -1,8 +1,10 @@
 'use client';
 
+import { Select } from './select';
 import '@/app/styles/lesson-tools.css';
 import { useId, useState, type ReactNode } from 'react';
 import { lessonToolsLabels } from '@/lib/studyhub/lesson-tools-labels';
+import { groupSearchKey } from '@/lib/studyhub/group-cohorts.mjs';
 import { useI18n } from './preferences';
 import { Icon } from './shared';
 
@@ -21,6 +23,7 @@ export function SearchSelect({
   children,
   name,
   resetKey = 0,
+  autoMatch = false,
 }: {
   label: string;
   options: SearchOption[];
@@ -33,6 +36,7 @@ export function SearchSelect({
   children?: ReactNode;
   name?: string;
   resetKey?: number;
+  autoMatch?: boolean;
 }) {
   const id = useId();
   const { locale } = useI18n();
@@ -40,10 +44,18 @@ export function SearchSelect({
   const [search, setSearch] = useState({ key: resetKey, query: '' });
   const query = search.key === resetKey ? search.query : '';
   const setQuery = (query: string) => setSearch({ key: resetKey, query });
-  const normalized = query.trim().toLocaleLowerCase(locale);
+  const keyOf = autoMatch ? groupSearchKey : (text: string) => text.trim().toLocaleLowerCase(locale);
+  const normalized = keyOf(query);
   const matches = options.filter((option) =>
-    `${option.name} ${option.search || ''}`.toLocaleLowerCase(locale).includes(normalized),
+    keyOf(`${option.name} ${option.search || ''}`).includes(normalized),
   );
+  function applyQuery(text: string) {
+    setQuery(text);
+    if (autoMatch) {
+      const exact = options.find(option => !option.disabled && keyOf(option.name) === keyOf(text));
+      if ((exact?.id ?? '') !== value) onChange(exact?.id ?? '');
+    }
+  }
   const selected = value
     ? options.find((option) => option.id === value) ||
       (selectedOption?.id === value ? selectedOption : undefined)
@@ -60,10 +72,15 @@ export function SearchSelect({
           value={query}
           disabled={disabled}
           aria-label={`${labels.search}: ${label}`}
-          placeholder={`${labels.search}: ${label.toLocaleLowerCase(locale)}`}
-          onChange={(event) => setQuery(event.target.value)}
+          placeholder={labels.search}
+          onChange={(event) => applyQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              if (autoMatch && matches.length === 1 && !matches[0].disabled) {
+                applyQuery(matches[0].name);
+              }
+            }
           }}
         />
         {query && (
@@ -71,20 +88,23 @@ export function SearchSelect({
             type="button"
             className="icon-btn"
             disabled={disabled}
-            onClick={() => setQuery('')}
+            onClick={() => applyQuery('')}
             aria-label={`${labels.reset}: ${label}`}
           >
             <Icon name="close" className="sm" />
           </button>
         )}
       </div>
-      <select
+      <Select
         id={`${id}-select`}
         name={name}
         value={value}
         required={required}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled || (autoMatch && matches.length === 0)}
+        onChange={(event) => {
+          setQuery('');
+          onChange(event.target.value);
+        }}
         aria-describedby={!disabled && (query || !matches.length) ? `${id}-count` : undefined}
       >
         <option value="">{placeholder}</option>
@@ -98,7 +118,7 @@ export function SearchSelect({
             {option.name}
           </option>
         ))}
-      </select>
+      </Select>
       <small
         id={`${id}-count`}
         className="muted"

@@ -8,21 +8,11 @@ import { academicStudentName } from '../database/seeds/academic-data.mjs';
 import { makeCase, zip } from '../database/seeds/aiu-coursework.mjs';
 import { postgresAdmissionUpgrade } from '../database/migrations/group-admission.mjs';
 import { joinUserName, splitLegacyName } from '../lib/studyhub/user-names.mjs';
-import { studyProgramPrefixes } from '../lib/studyhub/study-programs.mjs';
+import { groupDisplayName } from '../lib/studyhub/study-programs.mjs';
 
 const marker = 'aiu_enrollment_2026_v1';
 const programs = ['ds', 'fin', 'geo', 'gd'];
 const weekEnd = '2026-12-05T23:59:59+05:00';
-
-function groupName(program, year, language, college) {
-  return (
-    studyProgramPrefixes[program] +
-    '-' +
-    String(year).slice(-2) +
-    (language === 'kk' ? 'А' : 'Б') +
-    (college ? ' ТиПО' : '')
-  );
-}
 
 function roster() {
   const people = [],
@@ -67,7 +57,7 @@ function roster() {
           template: i,
           year,
           track: wave === 1 ? 'school' : 'college',
-          name: groupName(program.toUpperCase(), year, language, wave === 2),
+          name: groupDisplayName(program.toUpperCase(), year, language, wave === 2 ? 'college' : 'school'),
         });
         for (let j = 1; j <= count; j++)
           person(

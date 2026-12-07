@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { groupSearchKey } from '@/lib/studyhub/group-cohorts.mjs';
 import { statisticsLabels } from '@/lib/studyhub/statistics-labels';
 import { formatDate } from '@/lib/studyhub/client-utils';
 import { useStudyHub } from './context';
@@ -31,6 +32,7 @@ const measures = [
 type Totals = Record<(typeof measures)[number], number>;
 type Row = Totals & {
   groupId: string;
+  cohortId: string;
   groupName: string;
   teacherId: string;
   teacher: string;
@@ -43,28 +45,31 @@ type Report = {
   start: string;
   end: string;
   range: Range;
+  roster?: { total: number; enrolled: number };
   rows: Row[];
 };
 
 function total(rows: Row[]) {
   const sums = Object.fromEntries(measures.map((key) => [key, 0])) as Totals;
-  const groups = new Map<string, number>();
+  const rosters = new Map<string, number>();
+  const groups = new Set<string>();
   const teachers = new Set<string>();
   for (const row of rows) {
-    groups.set(row.groupId, row.students);
+    rosters.set(row.groupId, row.students);
+    groups.add(row.cohortId);
     teachers.add(row.teacherId);
     for (const key of measures) sums[key] += row[key];
   }
   return {
     ...sums,
-    students: [...groups.values()].reduce((a, b) => a + b, 0),
+    students: [...rosters.values()].reduce((a, b) => a + b, 0),
     groups: groups.size,
     teachers: teachers.size,
   };
 }
 
 export function StatisticsPage() {
-  const { request, user, data } = useStudyHub();
+  const { request, user, refreshVersion } = useStudyHub();
   const { t, locale } = useI18n();
   const copy = statisticsLabels[locale];
   const [by, setBy] = useState<'group' | 'teacher'>('group');
@@ -91,12 +96,12 @@ export function StatisticsPage() {
     return () => {
       active = false;
     };
-  }, [request, user?.id, data, range, retry]);
+  }, [request, user?.id, refreshVersion, range, retry]);
 
   const scoped = useMemo(
     () =>
       (report?.rows ?? []).filter(
-        (row) => (!group || row.groupId === group) && (!teacher || row.teacherId === teacher),
+        (row) => (!group || row.cohortId === group) && (!teacher || row.teacherId === teacher),
       ),
     [report, teacher, group],
   );
@@ -104,19 +109,20 @@ export function StatisticsPage() {
   const detail = useMemo(() => {
     const buckets = new Map<string, Row[]>();
     for (const row of scoped) {
-      const id = by === 'group' ? row.groupId : row.teacherId;
+      const id = by === 'group' ? row.cohortId : row.teacherId;
       const list = buckets.get(id) ?? [];
       list.push(row);
       buckets.set(id, list);
     }
-    const find = query.trim().toLocaleLowerCase(locale);
+    const normalize = by === 'group' ? groupSearchKey : (text: string) => text.trim().toLocaleLowerCase(locale);
+    const find = normalize(query);
     return [...buckets]
       .map(([id, list]) => ({
         id,
         name: by === 'group' ? list[0].groupName : list[0].teacher,
         ...total(list),
       }))
-      .filter((item) => item.name.toLocaleLowerCase(locale).includes(find))
+      .filter((item) => normalize(item.name).includes(find))
       .sort((a, b) => {
         const diff =
           sort === 'queue'
@@ -136,7 +142,7 @@ export function StatisticsPage() {
           part / all,
         )
       : '—';
-  const groups = new Map(report?.rows.map((row) => [row.groupId, row.groupName]));
+  const groups = new Map(report?.rows.map((row) => [row.cohortId, row.groupName]));
   const teachers = new Map(report?.rows.map((row) => [row.teacherId, row.teacher]));
   const options = (entries: Map<string, string>) =>
     [...entries]
@@ -157,6 +163,7 @@ export function StatisticsPage() {
     ['70–89', combined.good],
     ['90–100', combined.high],
   ] as const;
+  const universityRoster = !group && !teacher && user?.role === 'admin' ? report?.roster : undefined;
   const current = report?.range === range;
   const roleLabel =
     user?.role === 'admin' ? copy.university : user?.role === 'dean' ? copy.faculty : copy.personal;
@@ -247,8 +254,10 @@ export function StatisticsPage() {
             {[
               [
                 copy.students,
-                number(combined.students),
-                copy.groups + ' · ' + number(combined.groups),
+                number(universityRoster?.total ?? combined.students),
+                universityRoster
+                  ? copy.enrolled + ' · ' + number(universityRoster.enrolled) + ' / ' + copy.unassigned + ' · ' + number(universityRoster.total - universityRoster.enrolled)
+                  : copy.groups + ' · ' + number(combined.groups),
               ],
               [
                 copy.lessons,

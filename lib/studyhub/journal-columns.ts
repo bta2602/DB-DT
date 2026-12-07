@@ -63,6 +63,16 @@ export function journalColumns(
     );
 }
 
+export function journalResultFormatter(locale: string) {
+  const average = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const entered = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  return (score: number | null, field: string) => {
+    if (score === null) return '—';
+    const raw = field === 'rk1' || field === 'rk2' || field === 'examScore';
+    return (raw ? entered : average).format(score);
+  };
+}
+
 /** Use the college's local calendar date for timestamps near midnight. */
 export function journalDate(value: string, includeYear = false) {
   if (!value || !Number.isFinite(Date.parse(value))) return '—';

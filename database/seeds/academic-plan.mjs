@@ -1,3 +1,4 @@
+import { groupDisplayName } from '../../lib/studyhub/study-programs.mjs';
 import { lessonSlots } from '../../lib/studyhub/lesson-rules.mjs';
 
 export const SUBJECTS = {
@@ -72,20 +73,16 @@ export function createAcademicPlan(academicYear = 2026) {
   }
 
   const groups = [];
-  const prefix = { IS: 'ИС', VTIPO: 'ВТиПО', DS: 'DS' };
-
-  for (const program of Object.keys(prefix)) {
+  for (const program of ['IS', 'VTIPO', 'DS']) {
     for (const intakeYear of [academicYear - 2, academicYear - 1, academicYear]) {
       for (const language of ['kk', 'ru']) {
-        const suffix = language === 'kk' ? 'А' : 'Б';
-
         groups.push({
           key: `${program}-${intakeYear}-${language}`,
           program,
           intakeYear,
           language,
           course: academicYear - intakeYear + 1,
-          name: `${prefix[program]}-${String(intakeYear).slice(-2)}${suffix}`,
+          name: groupDisplayName(program, intakeYear, language),
         });
       }
     }

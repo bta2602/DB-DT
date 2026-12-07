@@ -1,3 +1,4 @@
+import { Select } from './select';
 import type { ReactNode } from 'react';
 import { Icon } from './shared';
 import styles from './statistics.module.css';
@@ -20,9 +21,9 @@ export function ReportSelect({
       <span className={styles.caption}>{label}</span>
       <span className={styles.control}>
         <Icon name={icon} className={styles.leading} />
-        <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+        <Select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
           {children}
-        </select>
+        </Select>
       </span>
     </label>
   );

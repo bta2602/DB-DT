@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { Lesson } from '@/lib/studyhub/api-contract';
 import { calendarCopy } from '@/lib/studyhub/buildings';
+import { streamLabel } from '@/lib/studyhub/group-cohorts.mjs';
 import { calendarLayout, campusMinute } from '@/lib/studyhub/calendar-layout';
 import {
   formatDate,
@@ -50,7 +51,7 @@ export function ScheduleCalendar({
   const finish = Math.ceil(Math.max(1080, ...clusters.map((c) => c.end)) / 60) * 60;
   const current = campusMinute(new Date(now).toISOString());
   const subjects = new Map(data.subjects.map((s) => [s.id, s.name]));
-  const groups = new Map(data.groups.map((g) => [g.id, g.name]));
+  const groups = new Map(data.groups.map((g) => [g.id, streamLabel(g, locale)]));
   const rooms = new Map(data.rooms.map((r) => [r.id, r]));
   const roomLabel = (lesson: Lesson) => {
     const room = lesson.roomId && rooms.get(lesson.roomId);

@@ -1,6 +1,7 @@
-import { randomBytes } from 'node:crypto';
+import { generateAccountPassword } from './account-password.mjs';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { programTrackCodeSchema } from '../database/university-directory.mjs';
 import { notificationsSchema } from '../database/notifications.mjs';
 import { hashPassword } from '../lib/studyhub/auth-store.mjs';
 
@@ -16,6 +17,7 @@ try {
   const result = await db.query('SELECT current_database() AS db');
   if (result.rows[0].db !== 'studyhub_experiment') throw new Error('Unexpected database');
   await db.query(notificationsSchema);
+  await db.query(programTrackCodeSchema);
   await db.query(
     await readFile(
       new URL('../database/seeds/experiment-campus-directory.sql', import.meta.url),
@@ -28,7 +30,7 @@ try {
     ['ru', 'Ахметова', 'Дана', 'Ерлановна', '1990-09-23'],
   ]) {
     const id = 'aiu-demo-pe-' + language;
-    const password = await hashPassword(randomBytes(32).toString('base64url'));
+    const password = await hashPassword(generateAccountPassword(32));
     await db.query(
       `INSERT INTO auth_users(id,email,role,name,family_name,given_name,patronymic,birth_date,password_hash,created_at)
        VALUES ($1,$2,'teacher',$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(id) DO NOTHING`,

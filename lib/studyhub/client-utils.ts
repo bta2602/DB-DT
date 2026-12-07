@@ -41,10 +41,12 @@ const menus: Record<Role, MenuEntry[]> = {
   ],
 };
 
+export function isAwaitingGroup(role?: Role, groupId?: string | null) {
+  return role === 'student' && !groupId;
+}
+
 export function workspaceMenu(role: Role, groupId?: string | null): MenuEntry[] {
-  return role === 'student' && groupId === null
-    ? [['welcome', 'building'], ['documents', 'file']]
-    : menus[role];
+  return isAwaitingGroup(role, groupId) ? [['welcome', 'building']] : menus[role];
 }
 
 export function canOpenSection(section: string, menu: MenuEntry[]) {
@@ -52,7 +54,7 @@ export function canOpenSection(section: string, menu: MenuEntry[]) {
 }
 
 export function homeSection(role?: Role, groupId?: string | null) {
-  if (role === 'student' && groupId === null) return 'welcome';
+  if (isAwaitingGroup(role, groupId)) return 'welcome';
   if (role === 'admin') return 'overview';
   if (role === 'dean') return 'schedule';
   return 'today';

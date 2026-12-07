@@ -1,7 +1,7 @@
 import type { Bootstrap, Room, RoomType } from './api-contract';
 import { lessonPeriod } from './lesson-rules.mjs';
 import { isInstructorRole } from './roles.mjs';
-import { isStudyProgram, studyProgramPrefixes } from './study-programs.mjs';
+export { groupDisplayName } from './study-programs.mjs';
 
 export const roomTypes: RoomType[] = ['computer', 'lecture', 'laboratory', 'ordinary'];
 export type RoomFilters = {
@@ -52,27 +52,6 @@ export function matchesRoom(room: Room, filters: RoomFilters, occupied: boolean)
     (!filters.type || room.type === filters.type) &&
     (!filters.occupancy || (filters.occupancy === 'busy' ? occupied : !occupied))
   );
-}
-
-export function groupDisplayName(
-  program: string,
-  intakeYear: number,
-  language: string,
-  admissionTrack = 'school',
-  sectionNo = 1,
-) {
-  if (
-    !isStudyProgram(program) ||
-    !Number.isInteger(intakeYear) ||
-    intakeYear < 2000 ||
-    intakeYear > 9998 ||
-    !Number.isInteger(sectionNo) ||
-    sectionNo < 1 ||
-    sectionNo > 99 ||
-    !['kk', 'ru'].includes(language)
-  )
-    return '';
-  return `${studyProgramPrefixes[program]}-${String(intakeYear).slice(-2)}${language === 'kk' ? 'А' : 'Б'}${sectionNo > 1 ? '-' + sectionNo : ''}${admissionTrack === 'college' ? ' ТиПО' : ''}`;
 }
 
 export function assignmentOptions(

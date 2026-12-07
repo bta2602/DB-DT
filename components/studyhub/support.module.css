@@ -5,7 +5,7 @@
   height: clamp(430px, calc(100dvh - 134px), 820px);
   margin: 0 auto;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   border: 1px solid var(--campus-edge);
   border-radius: 27px;
   background: var(--campus-frost);
@@ -30,6 +30,7 @@
   outline-offset: 2px;
 }
 .header {
+  border-bottom: 1px solid var(--chat-rule);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -91,34 +92,10 @@
   line-height: 1.45;
   box-shadow: var(--campus-shadow);
 }
-.modes {
-  margin: 0;
-  padding: 0 var(--chat-gutter);
-  display: flex;
-  gap: clamp(14px, 2.2vw, 26px);
-  border-bottom: 1px solid var(--chat-rule);
-}
-.modes button {
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--campus-muted);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 8px 1px 10px;
-  margin-bottom: -1px;
-}
-.modes button[aria-pressed='true'] {
-  border-color: var(--campus-accent);
-  color: var(--campus-accent);
-}
 .thread {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
-}
-.thread[hidden] {
-  display: none;
 }
 .scroll {
   min-height: 0;
@@ -443,13 +420,6 @@
   }
   .privacy span {
     display: none;
-  }
-  .modes {
-    gap: 15px;
-  }
-  .modes button {
-    padding-bottom: 8px;
-    font-size: 12px;
   }
   .timeline {
     gap: 15px;

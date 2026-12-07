@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import {
@@ -44,7 +45,9 @@ import { periodMarksFields } from './period-marks.mjs';
 import { isInstructorRole } from './roles.mjs';
 import { workspaceStatistics } from './workspace-statistics.mjs';
 import { listNotifications, readNotifications } from './notifications.mjs';
-import { validChat, answerSupport } from './support-service';
+import { validChat, answerSupport, type ChatTurn } from './support-service';
+import { clearSupportHistory, sendSupportTurn, supportHistory } from './support-history.mjs';
+import { modeCopy } from './support-modes';
 import { localAcademic, localWellbeing } from './support-advice';
 import { normalizeLocale } from './i18n';
 import { previewScheduleDraft, confirmScheduleDraft } from './schedule-drafts.mjs';
@@ -55,8 +58,10 @@ import {
   correctionInbox,
   reviewCorrection,
 } from './profile-corrections.mjs';
+import { readSchedulePreferences, saveSchedulePreference } from './schedule-preferences.mjs';
 import { getDatabase } from '../../database/connection.mjs';
 import { issueStudentRecord, ownIssuedRecord, ownRecordHistory } from './issued-records';
+import { isAwaitingGroup } from './client-utils';
 import {
   recoveryInbox,
   redeemRecovery,
@@ -241,19 +246,34 @@ async function body(
   return value as Record<string, unknown>;
 }
 
+function sessionView(session: StoredSession) {
+  return {
+    user: session.user,
+    csrfToken: session.csrfToken,
+    ...(session.user && { ownBirthDate: session.ownBirthDate }),
+    availableModes: session.availableModes,
+    accountEmail: session.accountEmail,
+    demoEnabled: false,
+    demoRoles: [],
+  };
+}
+
+async function signedInResponse(
+  request: NextRequest, issued: { token: string; expiresAt: number },
+) {
+  const current = await readSession(issued.token);
+  if (!current?.user) throw new Error('Session rotation failed');
+  return writeCookie(json({ ok: true, ...sessionView(current) }), request, issued.token, issued.expiresAt);
+}
+
 export function getSession(request: NextRequest) {
   return execute(request, async () => {
     const existing = await readSession(request.cookies.get(COOKIE)?.value || '');
-    const session = existing || (await createGuestSession());
-    const response = json({
-      user: session.user,
-      csrfToken: session.csrfToken,
-      demoEnabled: false,
-      demoRoles: [],
-      availableModes: existing?.availableModes,
-      accountEmail: existing?.accountEmail,
-    });
-    return existing ? response : writeCookie(response, request, session.token, session.expiresAt);
+    if (existing) return json(sessionView(existing));
+    const guest = await createGuestSession();
+    return writeCookie(json({
+      user: null, csrfToken: guest.csrfToken, demoEnabled: false, demoRoles: [],
+    }), request, guest.token, guest.expiresAt);
   });
 }
 
@@ -262,6 +282,17 @@ export function demoLogin() {
     { error: { code: 'DEMO_DISABLED', message: 'Войдите с почтой и паролем своего аккаунта.' } },
     404,
   );
+}
+
+export function schedulePreferences(request: NextRequest) {
+  return execute(request, async () => {
+    if (request.method === 'GET') {
+      const session = await currentSession(request, true);
+      return json(await readSchedulePreferences(session.user!));
+    }
+    const session = await mutationSession(request, true);
+    return json(await saveSchedulePreference(session.user!, await body(request, ['profileId','key','value'])));
+  });
 }
 
 export function notifications(request: NextRequest) {
@@ -281,12 +312,7 @@ export function changeAccountMode(request: NextRequest) {
     const previous = await mutationSession(request, true);
     const input = await body(request, ['role']);
     const session = await switchAccountMode(input.role, previous.token);
-    return writeCookie(
-      json({ ok: true, csrfToken: session.csrfToken }),
-      request,
-      session.token,
-      session.expiresAt,
-    );
+    return signedInResponse(request, session);
   });
 }
 
@@ -295,12 +321,7 @@ export function login(request: NextRequest) {
     const previous = await mutationSession(request);
     const input = await body(request, ['email', 'password']);
     const session = await signIn({ email: input.email, password: input.password }, previous.token);
-    return writeCookie(
-      json({ ok: true, csrfToken: session.csrfToken }),
-      request,
-      session.token,
-      session.expiresAt,
-    );
+    return signedInResponse(request, session);
   });
 }
 
@@ -364,12 +385,7 @@ export function register(request: NextRequest) {
       'passwordConfirmation',
     ]);
     const session = await registerStudent(input, previous.token);
-    return writeCookie(
-      json({ ok: true, csrfToken: session.csrfToken }),
-      request,
-      session.token,
-      session.expiresAt,
-    );
+    return signedInResponse(request, session);
   });
 }
 
@@ -385,6 +401,8 @@ export function logout(request: NextRequest) {
 export function bootstrap(request: NextRequest) {
   return execute(request, async () => {
     const session = await currentSession(request, true);
+    const profile = request.nextUrl.searchParams.get('profile');
+    if (profile && profile !== session.user!.id) throw new AuthError(409, 'PROFILE_CHANGED', 'Сессия формы устарела. Обновите страницу и повторите действие.');
     const workspace = request.nextUrl.searchParams.get('view') === 'workspace';
     const data = await bootstrapFor(session.user!, { workspace });
     if (!workspace || request.nextUrl.searchParams.get('encoding') !== 'gzip') return json(data);
@@ -444,29 +462,65 @@ export function gradePermissionMutation(request: NextRequest, id?: string) {
 
 export function supportChat(request: NextRequest) {
   return execute(request, async () => {
-    const { user } = await mutationSession(request, true);
-    const input = await body(request, ['messages', 'locale', 'mode']);
-    if (!validChat(input.messages))
+    if (request.method === 'GET') {
+      const { user } = await currentSession(request, true);
+      return json(await supportHistory(user!));
+    }
+    const user = (await mutationSession(request, true)).user!;
+    if (request.method === 'DELETE') {
+      const input = await body(request, ['revision']);
+      return json(await clearSupportHistory(user, input.revision));
+    }
+    const input = await body(request, ['text', 'id', 'revision', 'messages', 'locale', 'mode']);
+    // Older open tabs still send a transcript. Only accept their latest question;
+    // prior assistant replies and the active profile always come from the server.
+    const legacy = Object.hasOwn(input, 'messages');
+    const turns = input.messages;
+    if (
+      legacy
+        ? !validChat(turns) ||
+          input.text !== undefined ||
+          input.id !== undefined ||
+          input.revision !== undefined
+        : typeof input.text !== 'string' ||
+          typeof input.id !== 'string' ||
+          typeof input.revision !== 'number'
+    ) {
       throw new AuthError(422, 'INVALID_CHAT', 'Введите короткий вопрос о сайте.');
-    const mode = input.mode ?? 'portal';
-    if (mode !== 'portal' && mode !== 'academic' && mode !== 'wellbeing')
-      throw new AuthError(422, 'INVALID_MODE', 'Выберите тему обращения.');
+    }
+    const text = legacy ? (turns as ChatTurn[]).at(-1)!.text : (input.text as string);
     const locale = normalizeLocale(typeof input.locale === 'string' ? input.locale : null);
-    const wellbeing = localWellbeing(input.messages, locale, mode);
-    if (wellbeing) return json(wellbeing);
-    await consumeRateLimit('support:' + user!.id, 20, 10 * 60_000);
-    const academic = await localAcademic(user!, locale, input.messages, mode);
-    if (academic) return json(academic);
-    const key = process.env.GEMINI_API_KEY?.trim();
-    if (key) await consumeRateLimit('support:project', 300, 60 * 60_000);
-    return json(await answerSupport(user!.role, locale, input.messages, key));
+    const result = await sendSupportTurn(
+      user,
+      {
+        text,
+        id: legacy ? randomUUID() : (input.id as string),
+        revision: legacy ? undefined : (input.revision as number),
+      },
+      async (messages) => {
+        const wellbeingPrompt = modeCopy[locale].wellbeingPrompts.includes(text.trim());
+        const wellbeing = localWellbeing(
+          messages,
+          locale,
+          wellbeingPrompt ? 'wellbeing' : 'portal',
+        );
+        if (wellbeing) return wellbeing;
+        await consumeRateLimit('support:' + user.id, 20, 10 * 60_000);
+        const academic = await localAcademic(user, locale, messages, 'portal');
+        if (academic) return academic;
+        const key = process.env.GEMINI_API_KEY?.trim();
+        if (key) await consumeRateLimit('support:project', 300, 60 * 60_000);
+        return answerSupport(user.role, locale, messages, key, isAwaitingGroup(user.role, user.groupId));
+      },
+    );
+    return json(legacy ? result.turn.answer : result);
   });
 }
 
 export function ownProfile(request: NextRequest) {
   return execute(request, async () => {
     const session = await currentSession(request, true);
-    return json(await readOwnProfile(session.user!.id));
+    return json(await readOwnProfile(session.user!.id, session.ownerId));
   });
 }
 

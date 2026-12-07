@@ -1,4 +1,5 @@
 import { academicStudentName } from './academic-data.mjs';
+import { groupDisplayName } from '../../lib/studyhub/study-programs.mjs';
 import { splitLegacyName, joinUserName } from '../../lib/studyhub/user-names.mjs';
 
 export function extendedRoster(programs, existing) {
@@ -6,8 +7,10 @@ export function extendedRoster(programs, existing) {
     groups = [],
     staff = new Map();
   let next = 0;
+  let enrollmentBatch = 0;
   function person(role, email, id, language, group_id) {
-    const parts = splitLegacyName(academicStudentName(2800 + next++, language));
+    const index = 2800 + next++;
+    const parts = splitLegacyName(academicStudentName(index, language, role === 'student' ? 1 + Math.floor(index / 251) : 0));
     people.push({
       id,
       email: email + '@studyhub.test',
@@ -19,9 +22,9 @@ export function extendedRoster(programs, existing) {
       group_id,
     });
   }
-  function enroll(group, count) {
+  function enroll(group, count, accountSeries = group.id) {
     for (let n = 1; n <= count; n++) {
-      const email = 'enrollment.' + group.id + '.' + n;
+      const email = 'enrollment.' + accountSeries + '.' + n;
       person(
         'student',
         email,
@@ -51,50 +54,41 @@ export function extendedRoster(programs, existing) {
         if (admission_track === 'college' && intake_year === 2023) continue;
         if (isNewSchoolProgram && p.school !== 'ds' && intake_year < 2025) continue;
         for (const language of ['kk', 'ru']) {
-          for (
-            let section_no = 1;
-            section_no <= (p.code === 'ds' && admission_track === 'school' ? 2 : 1);
-            section_no++
-          ) {
-            if (
-              known.some(
-                (g) =>
-                  g.intake_year === intake_year &&
-                  g.language === language &&
-                  g.admission_track === admission_track &&
-                  (g.section_no ?? 1) === section_no,
-              )
-            )
-              continue;
-            const id =
-              'g26-' +
-              p.code +
-              '-' +
-              String(intake_year).slice(2) +
-              (language === 'kk' ? 'a' : 'b') +
-              (admission_track === 'school' ? 's' : 'c') +
-              section_no;
-            const name =
-              p.prefix +
-              '-' +
-              String(intake_year).slice(2) +
-              (language === 'kk' ? 'А' : 'Б') +
-              (section_no > 1 ? '-' + section_no : '') +
-              (admission_track === 'college' ? ' ТиПО' : '');
-            const size = 28 + ((groups.length * 7) % 12);
-            const group = {
-              id,
-              name,
+          let group = known.find(
+            (g) =>
+              g.intake_year === intake_year &&
+              g.language === language &&
+              (g.admission_track ?? 'school') === admission_track,
+          );
+          const series =
+            'g26-' +
+            p.code +
+            '-' +
+            String(intake_year).slice(-2) +
+            (language === 'kk' ? 'a' : 'b') +
+            (admission_track === 'school' ? 's' : 'c');
+          if (!group) {
+            const size = 28 + ((enrollmentBatch * 7) % 12);
+            group = {
+              id: series + '1',
+              name: groupDisplayName(code, intake_year, language, admission_track),
               program: code,
               intake_year,
               admission_track,
               language,
-              section_no,
-              curator_id: teachers[groups.length % teachers.length],
+              section_no: 1,
+              curator_id: teachers[enrollmentBatch % teachers.length],
               size,
             };
             groups.push(group);
             enroll(group, size);
+            enrollmentBatch++;
+          }
+          if (code === 'DS' && admission_track === 'school') {
+            // Keep the original synthetic student accounts together under their actual cohort.
+            const additional = 28 + ((enrollmentBatch * 7) % 12);
+            enroll(group, additional, series + '2');
+            enrollmentBatch++;
           }
         }
       }

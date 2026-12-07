@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sampleBirthDate, isExperimentSample } from '../database/seeds/experiment-birth-dates.mjs';
-import { validBirthDate } from '../lib/studyhub/registration.mjs';
+import { birthDateValue, validBirthDate } from '../lib/studyhub/registration.mjs';
 
 function ageOnSeptember1(iso, year) {
   return year - Number(iso.slice(0, 4)) - Number(iso.slice(5) > '09-01');
@@ -59,5 +59,16 @@ test('only known seed identities are filled and real registrations never inherit
   ]) {
     assert.equal(isExperimentSample(row), false);
     assert.equal(sampleBirthDate(row), null);
+  }
+});
+
+test('day-first and ISO birth dates accept leap days and reject impossible or future dates', () => {
+  const today = '2026-12-07';
+  for (const input of ['29.2.2004', '29/02/2004', '2004-02-29']) {
+    assert.equal(birthDateValue(input), '2004-02-29');
+    assert.equal(validBirthDate(birthDateValue(input), today), true);
+  }
+  for (const input of ['29.02.2003', '08.12.2026', '7/12.2000', '00.00.0000', '', null]) {
+    assert.equal(validBirthDate(birthDateValue(input), today), false);
   }
 });

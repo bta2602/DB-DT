@@ -2,7 +2,8 @@ import type { Bootstrap, PeriodMarks, User } from './api-contract';
 import { reviewedMean } from './assessment-controls.mjs';
 import { assessmentKind } from './assessment-kind.mjs';
 import { dateKey, gradeLabel } from './client-utils';
-import { isPeriodScore } from './final-grade.mjs';
+import type { Locale } from './i18n';
+import { finalGradeFor, isPeriodScore } from './final-grade.mjs';
 import { lessonPeriod } from './lesson-rules.mjs';
 
 type Student = Pick<User, 'id' | 'groupId'>;
@@ -113,28 +114,66 @@ function journalEntries(data: Bootstrap, user: Student, subjectId: string) {
   return entries.sort(compareEntries);
 }
 
-export function studentJournalPeriods(
-  data: Bootstrap,
-  user: Student,
-  subjectId: string,
+const semesterIndex = (period: Period) => period.academicYear * 2 + period.semester;
+
+export function studentArchiveTerms(
+  records: Bootstrap['archivedResults'],
+  studentId: string,
   current: Period,
+  locale: Locale,
 ) {
-  const periods = new Map<string, Period>();
-  function add(period: Period) {
-    periods.set(`${period.academicYear}-${period.semester}`, period);
+  type Row = { id: string; title: string; r1: number; r2: number; exam: number; final: number | null };
+  const terms = new Map<number, Period & { rows: Row[] }>();
+  for (const record of records ?? []) {
+    if (record.studentId !== studentId || (record.semester !== 1 && record.semester !== 2)) continue;
+    const period = { academicYear: record.academicYear, semester: record.semester } as Period;
+    const key = semesterIndex(period);
+    if (key >= semesterIndex(current)) continue;
+    const term = terms.get(key) ?? { ...period, rows: [] };
+    term.rows.push({
+      id: record.subjectId,
+      title: record[locale],
+      r1: record.r1,
+      r2: record.r2,
+      exam: record.examScore,
+      final: finalGradeFor(record),
+    });
+    terms.set(key, term);
+  }
+  for (const term of terms.values()) term.rows.sort((a, b) => a.title.localeCompare(b.title, locale));
+  return [...terms.values()].sort((a, b) => semesterIndex(b) - semesterIndex(a));
+}
+
+export function currentPlanSubject(data: Bootstrap, groupId: string | null | undefined, current: Period) {
+  const active = new Set(data.groupSubjects
+    .filter(plan => plan.groupId === groupId && semesterIndex(plan) === semesterIndex(current))
+    .map(plan => plan.subjectId));
+  return data.subjects.find(subject => active.has(subject.id)) ?? data.subjects[0];
+}
+
+export function studentJournalCalendar(data: Bootstrap, user: Student, subjectId: string, current: Period) {
+  const periods = new Map<number, Period>();
+  const recorded = new Set<number>();
+  const active = semesterIndex(current);
+  function add(period: Period, hasRecords = false) {
+    const key = semesterIndex(period);
+    periods.set(key, { academicYear: period.academicYear, semester: period.semester });
+    if (hasRecords) recorded.add(key);
   }
   const matches = (item: { groupId: string; subjectId: string }) =>
     item.groupId === user.groupId && item.subjectId === subjectId;
-  add(current);
-  for (const item of data.groupSubjects.filter(matches)) add(item);
-  for (const item of data.periodMarks) if (matches(item) && item.studentId === user.id) add(item);
+  for (const plan of data.groupSubjects.filter(matches)) add(plan);
+  for (const marks of data.periodMarks) if (matches(marks) && marks.studentId === user.id) add(marks, true);
   for (const { date } of journalEntries(data, user, subjectId)) {
     const { academicYear, semester } = lessonPeriod(date);
-    add({ academicYear, semester: semester === 1 ? 1 : 2 });
+    add({ academicYear, semester: semester === 1 ? 1 : 2 }, true);
   }
-  return [...periods.values()].sort(
-    (a, b) => b.academicYear - a.academicYear || b.semester - a.semester,
-  );
+  const keys = [...periods.keys()].sort((a,b) => a-b);
+  const preferred = periods.has(active) ? active
+    : keys.findLast(key => key < active && recorded.has(key)) ?? keys.find(key => key > active) ?? keys.at(-1);
+  const defaultPeriod = preferred === undefined ? current : periods.get(preferred)!;
+  add(current);
+  return { periods: [...periods.values()].sort((a,b) => semesterIndex(b)-semesterIndex(a)), defaultPeriod };
 }
 
 export function buildStudentJournal(

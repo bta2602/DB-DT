@@ -78,7 +78,7 @@ Content-Type с границей multipart выставляет браузер.
 У аккаунта может быть один запрос на исправление со статусом `pending`. При одобрении
 сервис обновляет личные данные связанных ролевых профилей. Владелец видит решение в профиле.
 
-Пароль регистрации — от 12 до 128 символов. Назначить себе роль преподавателя
+Пароль регистрации содержит от 6 до 128 символов, в том числе заглавную латинскую букву, цифру и специальный знак. Назначить себе роль преподавателя
 через регистрацию нельзя. Демо-вход выбирает фиксированный аккаунт и обновляет
 сессию; его наличие определяется серверной настройкой и типом базы.
 
@@ -88,7 +88,7 @@ Content-Type с границей multipart выставляет браузер.
 | ----------------------------- | ---------------------------------------------------------------------------- |
 | POST /api/users               | `familyName, givenName, patronymic?, email, role, groupId, password`         |
 | PATCH /api/users/:id          | `familyName, givenName, patronymic?, email, role, groupId, version`          |
-| POST /api/groups              | `name, course, curatorId`, дополнительно `program, intakeYear, language, admissionTrack, sectionNo` |
+| POST /api/groups              | `name, course, curatorId`, дополнительно `program, intakeYear, language, admissionTrack` |
 | PATCH /api/groups/:id         | Поля группы и `version`                                                      |
 | POST /api/subjects            | `name`                                                                       |
 | PATCH /api/subjects/:id       | `name, version`                                                              |

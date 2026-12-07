@@ -9,7 +9,7 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { buildStudentJournal, studentJournalPeriods } =
+const { buildStudentJournal, currentPlanSubject, studentArchiveTerms, studentJournalCalendar } =
   await import('../lib/studyhub/student-journal.ts');
 hooks.deregister();
 
@@ -83,7 +83,7 @@ test('the semester calendar keeps 15 weeks and separates records outside the tea
     journal.outside.map((entry) => entry.id),
     ['lesson-early', 'lesson-late'],
   );
-  assert.deepEqual(studentJournalPeriods(data, student, subjectId, period), [
+  assert.deepEqual(studentJournalCalendar(data, student, subjectId, period).periods, [
     { academicYear: 2026, semester: 2 },
     period,
   ]);
@@ -169,5 +169,48 @@ test('the journal keeps the student’s marks and uses the practice date for lin
       .admissionRating,
     null,
   );
-  assert.deepEqual(studentJournalPeriods(data, student, subjectId, period), [period]);
+  assert.deepEqual(studentJournalCalendar(data, student, subjectId, period).periods, [period]);
+});
+
+test('the calculator starts on a current course and a future-only subject opens in its own term', () => {
+  const spring = { academicYear: 2026, semester: 2 };
+  const older = { academicYear: 2025, semester: 1 };
+  const data = {
+    ...empty,
+    subjects: [{ id: 'first-future' }, { id: 'current' }, { id: 'old' }],
+    groupSubjects: [
+      { ...subject, ...spring, subjectId: 'first-future' },
+      { ...subject, ...period, groupId: 'another-group', subjectId: 'first-future' },
+      { ...subject, ...period, subjectId: 'current' },
+      { ...subject, ...older, subjectId: 'old' },
+    ],
+    periodMarks: [marks({ ...older, subjectId: 'old' })],
+  };
+  assert.equal(currentPlanSubject(data, student.groupId, period).id, 'current');
+  assert.deepEqual(studentJournalCalendar(data, student, 'first-future', period).defaultPeriod, spring);
+  assert.deepEqual(studentJournalCalendar(data, student, 'old', period).defaultPeriod, older);
+  assert.deepEqual(studentJournalCalendar(data, student, 'current', period).defaultPeriod, period);
+});
+
+
+test('the archive only lists this student’s completed terms and uses the interface language', () => {
+  const record = {
+    studentId: student.id, academicYear: 2025, semester: 2, subjectId: 'network',
+    ru: 'Сети', kk: 'Желілер', en: 'Networks', r1: 78, r2: 82, examScore: 88,
+  };
+  const records = [
+    { ...record, academicYear: 2024, examScore: 40 },
+    { ...record, subjectId: 'foreign', studentId: 'another' },
+    { ...record, ...period },
+    { ...record, academicYear: 2027 },
+    record,
+  ];
+  for (const locale of ['kk', 'en', 'ru']) {
+    const terms = studentArchiveTerms(records, student.id, period, locale);
+    assert.deepEqual(terms.map(t => [t.academicYear, t.semester, t.rows.length]), [[2025, 2, 1], [2024, 2, 1]]);
+    assert.deepEqual(terms[0].rows[0], { id: 'network', title: record[locale], r1: 78, r2: 82, exam: 88, final: 83.2 });
+    assert.equal(terms[1].rows[0].final, null);
+  }
+  assert.deepEqual(studentArchiveTerms(records, 'freshman', period, 'kk'), []);
+  assert.deepEqual(studentArchiveTerms(undefined, student.id, period, 'ru'), []);
 });

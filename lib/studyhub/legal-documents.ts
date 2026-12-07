@@ -71,7 +71,7 @@ export const legalCopy: Record<Locale, LegalCopy> = {
       ],
       [
         'Что получает ИИ',
-        'Сообщение Айне поступает на сервер StudyHub. Для подсказок по навигации в Google Gemini могут передаваться роль, язык, тема и признаки вопроса из словаря справки. Академические рекомендации и ответы о самочувствии обрабатываются средствами приложения. Для составления расписания Gemini получает численные показатели вариантов и выбранный приоритет.',
+        'StudyHub сохраняет последние 50 вопросов и ответов Айны отдельно для каждого ролевого профиля, включая разговоры об успеваемости и самочувствии. Вы можете удалить эту историю кнопкой «Очистить диалог». Для продолжения разговора используются два предыдущих вопроса и ответа. Для подсказок по навигации в Google Gemini могут передаваться роль, язык, тема и признаки вопроса из словаря справки. Академические рекомендации и ответы о самочувствии обрабатываются средствами приложения. Для составления расписания Gemini получает численные показатели вариантов и выбранный приоритет.',
       ],
       [
         'Как долго остаются записи',
@@ -168,7 +168,7 @@ export const legalCopy: Record<Locale, LegalCopy> = {
       ],
       [
         'Жасанды интеллектке не беріледі',
-        'Айнаға жазған хабарламаңыз StudyHub серверіне түседі. Сайт бойынша көмек үшін Google Gemini жүйесіне рөл, тіл, тақырып және анықтамалық сөздіктен алынған сұрақ белгілері берілуі мүмкін. Оқу және көңіл күй туралы кеңестерді қолданба өңдейді. Кесте жасау кезінде Gemini нұсқалардың сандық көрсеткіштері мен таңдаған басымдығыңызды алады.',
+        'StudyHub оқу үлгерімі мен көңіл күй туралы әңгімелерді қоса, Айнаға қойылған соңғы 50 сұрақ пен жауапты әр рөлдік профиль үшін бөлек сақтайды. «Диалогты тазалау» түймесімен тарихты жоюға болады. Әңгімені жалғастырғанда алдыңғы екі сұрақ пен жауап ескеріледі. Сайт бойынша көмек үшін Google Gemini жүйесіне рөл, тіл, тақырып және анықтамалық сөздіктен алынған сұрақ белгілері берілуі мүмкін. Оқу және көңіл күй туралы кеңестерді қолданба өңдейді. Кесте жасау кезінде Gemini нұсқалардың сандық көрсеткіштері мен таңдаған басымдығыңызды алады.',
       ],
       [
         'Сақтау мерзімі',
@@ -265,7 +265,7 @@ export const legalCopy: Record<Locale, LegalCopy> = {
       ],
       [
         'What is sent to AI',
-        'Messages to Aina reach the StudyHub server. For navigation help, Google Gemini may receive your role, interface language, topic and matching terms from the help guide. The application handles academic advice and wellbeing replies itself. For timetable drafts, Gemini receives aggregate scores for the options and the selected priority.',
+        'StudyHub stores the latest 50 questions and replies for each role profile, including discussions about grades and wellbeing. Use “Clear conversation” to delete this history. Aina uses the two preceding exchanges for context. For navigation help, Google Gemini may receive your role, interface language, topic and matching terms from the help guide. The application handles academic advice and wellbeing replies itself. For timetable drafts, Gemini receives aggregate scores for the options and the selected priority.',
       ],
       [
         'How long records are kept',

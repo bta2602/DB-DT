@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from './select';
 import { GroupIdentityFields, readGroupIdentity } from './group-identity-fields';
 import { SearchSelect } from './search-select';
 import { lessonToolsLabels } from '@/lib/studyhub/lesson-tools-labels';
@@ -9,6 +10,7 @@ import type { Group } from '@/lib/studyhub/api-contract';
 import { campusDate, lessonPeriod } from '@/lib/studyhub/lesson-rules.mjs';
 import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { assignmentOptions } from '@/lib/studyhub/campus-filters';
+import { cohortId, cohortOptions, cohortMembers, streamLabel } from '@/lib/studyhub/group-cohorts.mjs';
 import { campusLabels } from '@/lib/studyhub/campus-labels';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
@@ -186,7 +188,7 @@ function TeacherProfile({
 }
 
 function GroupProfile({ group }: { group: Group }) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const labels = campusLabels[locale];
   const { save, busy, error } = useSave();
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -200,6 +202,13 @@ function GroupProfile({ group }: { group: Group }) {
       },
       'PATCH',
     );
+  }
+  if (group.cohortId) {
+    return <section className="campus-panel">
+      <h2>{group.name}</h2>
+      <p>{streamLabel(group, locale)}</p>
+      <p className="campus-notice">{t('Для этой группы сохранены отдельные занятия по подгруппам.')}</p>
+    </section>;
   }
   return (
     <form className="campus-panel" onSubmit={submit}>
@@ -303,10 +312,10 @@ function GroupSettings({ group }: { group: Group }) {
             />
           </Field>
           <Field label={labels.semester}>
-            <select value={semester} onChange={(event) => setSemester(Number(event.target.value))}>
+            <Select value={semester} onChange={(event) => setSemester(Number(event.target.value))}>
               <option value={1}>1</option>
               <option value={2}>2</option>
-            </select>
+            </Select>
           </Field>
         </div>
         <CurriculumForm
@@ -318,6 +327,27 @@ function GroupSettings({ group }: { group: Group }) {
       </section>
     </div>
   );
+}
+
+function WorkloadGroupPicker({ groups, value, change }: {
+  groups: Group[]; value: string; change: (id: string) => void;
+}) {
+  const { locale, t } = useI18n();
+  const labels = campusLabels[locale];
+  const selected = groups.find(group => group.id === value);
+  const official = selected ? cohortId(selected) : '';
+  const streams = official ? cohortMembers(groups, official) : [];
+  return <>
+    <SearchSelect label={labels.group} options={cohortOptions(groups)} value={official}
+      required placeholder={labels.select}
+      onChange={id => change(cohortMembers(groups,id)[0]?.id ?? '')} />
+    {streams.length > 1 &&
+      <Field label={t('Подгруппы')}>
+        <Select value={value} onChange={event => change(event.target.value)}>
+          {streams.map(group => <option key={group.id} value={group.id}>{streamLabel(group,locale)}</option>)}
+        </Select>
+      </Field>}
+  </>;
 }
 
 function Assignments() {
@@ -354,18 +384,11 @@ function Assignments() {
       >
         <fieldset disabled={busy} className="campus-form">
           <div className="control-grid">
-            <SearchSelect
-              label={labels.group}
-              options={data.groups}
-              value={groupId}
-              required
-              placeholder={labels.select}
-              onChange={(value) => {
-                setGroupId(value);
-                setSubjectId('');
-                setTeacherId('');
-              }}
-            />
+            <WorkloadGroupPicker groups={data.groups} value={groupId} change={value => {
+              setGroupId(value);
+              setSubjectId('');
+              setTeacherId('');
+            }} />
             <Field label={labels.date}>
               <input
                 required
@@ -529,14 +552,7 @@ export function AcademicSettings() {
         (group ? (
           <>
             <div className="control-panel">
-              <SearchSelect
-                label={labels.group}
-                options={data.groups}
-                value={group.id}
-                onChange={setGroupId}
-                placeholder={labels.select}
-                required
-              />
+              <WorkloadGroupPicker groups={data.groups} value={group.id} change={setGroupId} />
             </div>
             <GroupSettings key={`${user.id}:${group.id}`} group={group} />
           </>

@@ -199,7 +199,11 @@ export function JournalMatrix({
                       <td
                         key={week.number}
                         data-current={week.number === currentWeek || undefined}
-                        className={week.number === 8 ? styles.sectionBreak : undefined}
+                        className={
+                          week.number === Math.floor(weeks.length / 2) + 1
+                            ? styles.sectionBreak
+                            : undefined
+                        }
                       >
                         {entries.length ? (
                           entries.map((entry) => (
@@ -255,7 +259,7 @@ export function JournalFootnotes({
             ) || undefined
           }
         >
-          <summary>{t('Записи за пределами 15 недель')}</summary>
+          <summary>{t('Записи вне учебных недель')}</summary>
           <ul>
             {outside.map(({ student, entry }) => (
               <li key={student.id + ':' + entry.kind + ':' + entry.id}>

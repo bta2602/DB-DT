@@ -1,4 +1,5 @@
 'use client';
+import { Select } from './select';
 import { CompactFilters } from './compact-filters';
 
 import registerStyles from './academic-register.module.css';
@@ -74,7 +75,7 @@ function RoomEditor({ room, onClose }: { room?: Room; onClose: () => void }) {
           <div className="control-grid">
             {buildings.length > 0 && (
               <Field label={calendarCopy[locale].building}>
-                <select
+                <Select
                   required
                   value={buildingId}
                   onChange={(event) => setBuildingId(event.target.value)}
@@ -85,7 +86,7 @@ function RoomEditor({ room, onClose }: { room?: Room; onClose: () => void }) {
                       {item.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             )}
             <Field label={labels.number}>
@@ -109,7 +110,7 @@ function RoomEditor({ room, onClose }: { room?: Room; onClose: () => void }) {
               />
             </Field>
             <Field label={labels.type}>
-              <select
+              <Select
                 required
                 value={type}
                 onChange={(event) => setType(event.target.value as RoomType)}
@@ -120,7 +121,7 @@ function RoomEditor({ room, onClose }: { room?: Room; onClose: () => void }) {
                     {labels.roomsType[value]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label={labels.capacity}>
               <input
@@ -206,11 +207,11 @@ export function RoomsPage() {
           )
         }
       />
-      <div className={`control-panel ${registerStyles.filters} ${registerStyles.registryFilters}`}>
+      <div className={`control-panel ${registerStyles.filters} ${registerStyles.registryFilters} ${registerStyles.roomFilters}`}>
         <CompactFilters summary={`${labels.found}: ${rooms.length} ${labels.total} ${data.rooms.length}`}>
           <div className="control-grid">
             <Field label={calendarCopy[locale].building}>
-              <select
+              <Select
                 value={filters.building || ''}
                 disabled={!storage.ready}
                 onChange={(event) => change('building', event.target.value)}
@@ -221,7 +222,7 @@ export function RoomsPage() {
                     {item.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label={labels.search}>
               <input
@@ -233,7 +234,7 @@ export function RoomsPage() {
               />
             </Field>
             <Field label={labels.floor}>
-              <select
+              <Select
                 value={filters.floor}
                 disabled={!storage.ready}
                 onChange={(event) => change('floor', event.target.value)}
@@ -244,10 +245,10 @@ export function RoomsPage() {
                     {floor}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label={labels.type}>
-              <select
+              <Select
                 value={filters.type}
                 disabled={!storage.ready}
                 onChange={(event) => change('type', event.target.value)}
@@ -258,10 +259,10 @@ export function RoomsPage() {
                     {labels.roomsType[type]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label={labels.occupancy}>
-              <select
+              <Select
                 value={filters.occupancy}
                 disabled={!storage.ready || !availabilityKnown}
                 onChange={(event) => change('occupancy', event.target.value)}
@@ -269,7 +270,7 @@ export function RoomsPage() {
                 <option value="">{labels.all}</option>
                 <option value="free">{labels.free}</option>
                 <option value="busy">{labels.busy}</option>
-              </select>
+              </Select>
             </Field>
           </div>
           <div className="control-actions">

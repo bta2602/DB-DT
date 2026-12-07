@@ -1,5 +1,8 @@
 'use client';
 
+import { Select } from './select';
+import { cohortId, cohortMembers, cohortOptions } from '@/lib/studyhub/group-cohorts.mjs';
+import { ScheduleStreamSelect } from './schedule-stream-select';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type {
   Lesson,
@@ -93,6 +96,10 @@ export function LessonEditor({
     lesson ? lessonDay(lesson) : initialDate || dateKey(new Date(now)),
   );
   const [groupId, setGroupId] = useState(lesson?.groupId || '');
+  const [selectedCohort, setSelectedCohort] = useState(() => {
+    const existing = data.groups.find((group) => group.id === lesson?.groupId);
+    return existing ? cohortId(existing) : '';
+  });
   const [subjectId, setSubjectId] = useState(lesson?.subjectId || '');
   const [teacherId, setTeacherId] = useState(lesson?.teacherId || '');
   const [practiceId, setPracticeId] = useState(lesson?.practiceId || '');
@@ -185,6 +192,7 @@ export function LessonEditor({
       (!intakeYear || String(group.intakeYear) === intakeYear) &&
       (!language || group.language === language),
   );
+  const members = cohortMembers(selectableGroups, selectedCohort);
   const floors = [
     ...new Set(data.rooms.map((room) => room.floor).filter((value) => value != null)),
   ].sort((a, b) => a! - b!);
@@ -344,7 +352,7 @@ export function LessonEditor({
         />
       </Field>
       <Field label={t('Время занятия')}>
-        <select
+        <Select
           required
           value={slotId}
           onChange={(event) => {
@@ -358,7 +366,7 @@ export function LessonEditor({
               {slot.start}–{slot.end}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
     </div>
   );
@@ -379,20 +387,22 @@ export function LessonEditor({
           />
           <SearchSelect
             label={t('Группа')}
-            options={groups}
-            value={groupId}
-            selectedOption={data.groups.find((item) => item.id === groupId)}
+            options={cohortOptions(groups)}
+            value={selectedCohort}
+            selectedOption={cohortOptions(members)[0]}
             required
             placeholder={labels.choose}
             onChange={(value) => {
-              setGroupId(value);
+              setSelectedCohort(value);
+              const nextMembers = cohortMembers(selectableGroups, value);
+              setGroupId(nextMembers.length === 1 ? nextMembers[0].id : '');
               resetSubject();
             }}
           >
             <div className="mini-filters">
               <label>
                 {ui.program}
-                <select value={program} onChange={(event) => setProgram(event.target.value)}>
+                <Select value={program} onChange={(event) => setProgram(event.target.value)}>
                   <option value="">{ui.all}</option>
                   {[
                     ...new Set(
@@ -403,11 +413,11 @@ export function LessonEditor({
                       {campusLabels[locale].programs[value]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 {ui.year}
-                <select value={intakeYear} onChange={(event) => setIntakeYear(event.target.value)}>
+                <Select value={intakeYear} onChange={(event) => setIntakeYear(event.target.value)}>
                   <option value="">{ui.all}</option>
                   {[...new Set(selectableGroups.map((group) => group.intakeYear).filter(Boolean))]
                     .sort()
@@ -416,15 +426,15 @@ export function LessonEditor({
                         {year}
                       </option>
                     ))}
-                </select>
+                </Select>
               </label>
               <label>
                 {ui.language}
-                <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+                <Select value={language} onChange={(event) => setLanguage(event.target.value)}>
                   <option value="">{ui.all}</option>
                   <option value="kk">Қазақша</option>
                   <option value="ru">Русский</option>
-                </select>
+                </Select>
               </label>
             </div>
             {(program || intakeYear || language) && (
@@ -441,6 +451,14 @@ export function LessonEditor({
               </button>
             )}
           </SearchSelect>
+          <ScheduleStreamSelect
+            members={members}
+            value={groupId}
+            onChange={(value) => {
+              setGroupId(value);
+              resetSubject();
+            }}
+          />
           {!selfStudy && (
             <>
               {timingFields}
@@ -515,7 +533,7 @@ export function LessonEditor({
           )}
           {!selfStudy && requiresBuilding && (
             <Field label={copy.building}>
-              <select
+              <Select
                 value={building}
                 required
                 disabled={user?.role === 'dean'}
@@ -533,7 +551,7 @@ export function LessonEditor({
                     {item.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           )}
           {!selfStudy && (
@@ -550,25 +568,25 @@ export function LessonEditor({
               <div className="mini-filters">
                 <label>
                   {ui.floor}
-                  <select value={floor} onChange={(event) => setFloor(event.target.value)}>
+                  <Select value={floor} onChange={(event) => setFloor(event.target.value)}>
                     <option value="">{ui.all}</option>
                     {floors.map((value) => (
                       <option key={value!} value={value!}>
                         {value}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <label>
                   {ui.roomType}
-                  <select value={roomType} onChange={(event) => setRoomType(event.target.value)}>
+                  <Select value={roomType} onChange={(event) => setRoomType(event.target.value)}>
                     <option value="">{ui.all}</option>
                     {(['computer', 'lecture', 'laboratory', 'ordinary'] as const).map((value) => (
                       <option key={value} value={value}>
                         {ui[value]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               </div>
               <label className="mini-filter-checkbox">

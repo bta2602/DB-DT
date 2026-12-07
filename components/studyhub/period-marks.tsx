@@ -12,7 +12,7 @@ import type {
 } from '@/lib/studyhub/api-contract';
 import { lessonPeriod, campusDate } from '@/lib/studyhub/lesson-rules.mjs';
 import { downloadCsv } from '@/lib/studyhub/journal-csv';
-import { journalDate, journalStudentName } from '@/lib/studyhub/journal-columns';
+import { journalDate, journalResultFormatter, journalStudentName } from '@/lib/studyhub/journal-columns';
 import { nextSort, sortRows, type SortState } from '@/lib/studyhub/table-sort';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
@@ -36,11 +36,11 @@ export function journalPeriodOf(value: string | number): Period {
 export function journalPeriods(
   data: Bootstrap,
   current: Period,
-  groupId: string,
+  groupIds: string[],
   subjectId: string,
 ) {
   const matches = (item: { groupId: string; subjectId: string }) =>
-    item.groupId === groupId && item.subjectId === subjectId;
+    groupIds.includes(item.groupId) && item.subjectId === subjectId;
   const periods = new Map<string, Period>();
   for (const period of [
     current,
@@ -117,14 +117,9 @@ function stageMessage(marks: SemesterJournalMarks, phase: Phase, t: Localize) {
   }
 }
 
-function localizedScore(score: number | null, locale: string) {
-  return score === null
-    ? '—'
-    : new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(score);
-}
-
 export function StudentSemesterResults({ marks }: { marks: SemesterJournalMarks }) {
   const { locale, t } = useI18n();
+  const formatScore = journalResultFormatter(locale);
   return (
     <div className={styles.results + ' ' + styles.studentResults}>
       {resultBlocks.map((block) => {
@@ -136,7 +131,7 @@ export function StudentSemesterResults({ marks }: { marks: SemesterJournalMarks 
               {block.fields.map(([field, label]) => (
                 <div key={field}>
                   <dt>{t(label)}</dt>
-                  <dd>{localizedScore(marks[field], locale)}</dd>
+                  <dd>{formatScore(marks[field], field)}</dd>
                 </div>
               ))}
             </dl>
@@ -257,7 +252,7 @@ export function PeriodEditor({
 }
 
 export function PeriodJournal({
-  groupId,
+  groupName,
   subgroup,
   subjectId,
   students,
@@ -265,7 +260,7 @@ export function PeriodJournal({
   period,
   retry,
 }: {
-  groupId: string;
+  groupName: string;
   subgroup: number;
   subjectId: string;
   students: User[];
@@ -275,6 +270,7 @@ export function PeriodJournal({
 }) {
   const { data } = useStudyHub();
   const { locale, t } = useI18n();
+  const formatScore = journalResultFormatter(locale);
   const [sort, setSort] = useState<SortState>({ key: 'name', direction: 'asc' });
   const [editor, setEditor] = useState<{ result: StudentResult; block: Block } | null>(null);
   const byStudent = new Map(journal.students.map((row) => [row.studentId, row.marks]));
@@ -283,7 +279,6 @@ export function PeriodJournal({
     return marks ? [{ student, marks }] : [];
   });
   const subjectName = data.subjects.find((s) => s.id === subjectId)?.name ?? '';
-  const groupName = data.groups.find((g) => g.id === groupId)?.name ?? '';
   const sorted = sortRows(
     results,
     sort,
@@ -360,7 +355,7 @@ export function PeriodJournal({
                       <tr key={student.id}>
                         <th scope="row">{journalStudentName(student)}</th>
                         {block.fields.map(([field]) => (
-                          <td key={field}>{localizedScore(marks[field], locale)}</td>
+                          <td key={field}>{formatScore(marks[field], field)}</td>
                         ))}
                         <td>
                           {marks.stages[block.phase].reason ? (

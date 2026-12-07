@@ -1,4 +1,5 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { generateAccountPassword } from './account-password.mjs';
+import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { normalizeEmail, normalizeName, provisionAdmin } from '../lib/studyhub/auth-store.mjs';
@@ -22,7 +23,7 @@ if (!email || !nameParts.length) {
       throw new Error('Каталог данных должен находиться вне public.');
     }
     await mkdir(directory, { recursive: true, mode: 0o700 });
-    const password = randomBytes(24).toString('base64url');
+    const password = generateAccountPassword(24);
     const credentialsPath = resolve(directory, `admin-access-${randomUUID()}.txt`);
     // Persist the only copy of the generated password before creating the account.
     await writeFile(

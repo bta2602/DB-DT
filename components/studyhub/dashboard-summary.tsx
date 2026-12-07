@@ -350,11 +350,8 @@ export function DashboardWeek({ lessons }: { lessons: Lesson[] }) {
       <p className={styles.day}>
         {formatDate(columns[0], locale)} – {formatDate(columns[columns.length - 1], locale)}
       </p>
-      <div className={styles.weekScroll} role="region" aria-label={labels.week} tabIndex={0}>
-        <div
-          className={styles.week}
-          style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(6.5rem, 1fr))` }}
-        >
+      <div className={styles.weekLayout}>
+        <div className={styles.week}>
           {columns.map((day, i) => (
             <div key={day} className={styles.weekColumn}>
               <time

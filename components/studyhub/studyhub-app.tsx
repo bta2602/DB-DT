@@ -93,14 +93,14 @@ export function StudyHubApp({
   const mustOpenHome = Boolean(user && !['register', 'login'].includes(page) &&
     (pendingGroup ? !canOpenSection(page, nav) : page === 'welcome'));
   useEffect(() => {
-    if (mustOpenHome) router.replace('/' + home);
-  }, [mustOpenHome, home, router]);
+    if (mustOpenHome || (user && ['login', 'register'].includes(section))) router.replace('/' + home);
+  }, [mustOpenHome, home, router, user, section]);
   const activeNav =
     page === 'subjects' && searchParams.get('tools') === 'grades' ? 'gradeTools' : page;
   const refreshLabel = t('Обновить данные');
 
   useEffect(() => {
-    document.title = `StudyHUB · ${page === 'academic' ? campusLabels[locale].academic : t(titles[page] || (page === 'register' ? 'Регистрация' : 'Вход'))}`;
+    document.title = `StudyHub · ${page === 'academic' ? campusLabels[locale].academic : t(titles[page] || (page === 'register' ? 'Регистрация' : 'Вход'))}`;
   }, [page, t, locale]);
 
   const closeMenu = useCallback(() => {
@@ -189,10 +189,10 @@ export function StudyHubApp({
       />
     );
   }
-  if (!ready || mustOpenHome || ['login', 'register'].includes(section)) {
+  if (mustOpenHome || ['login', 'register'].includes(section)) {
     return (
       <main id="main" tabIndex={-1} className="boot-state" role="status">
-        {t('Открываем StudyHUB…')}
+        {t('Открываем StudyHub…')}
       </main>
     );
   }
@@ -368,7 +368,10 @@ export function StudyHubApp({
             </div>
           )}
           <Suspense fallback={<p role="status">{t('Загрузка раздела…')}</p>}>
-            {allowed ? (
+            {allowed && !ready && page !== 'statistics' ? (
+              error ? <button type="button" className="button" disabled={busy} onClick={() => void refreshData()}>{t('Повторить')}</button>
+                : <p role="status">{t('Открываем StudyHub…')}</p>
+            ) : allowed ? (
               <Fragment key={user.id}>{children}</Fragment>
             ) : (
               <EmptyState

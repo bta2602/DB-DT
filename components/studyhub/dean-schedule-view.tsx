@@ -3,6 +3,7 @@
 import type { DeanScheduleView } from '@/lib/studyhub/schedule-filters';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
+import type { useScheduleDisplay } from './use-schedule-display';
 import { useBrowserStorage } from './use-browser-storage';
 
 const labels = {
@@ -11,15 +12,20 @@ const labels = {
   en: { scope: 'Schedule scope', mine: 'My classes', school: 'My school' },
 };
 
-export function useDeanScheduleView() {
+export function useDeanScheduleView(display: ReturnType<typeof useScheduleDisplay>) {
   const { user } = useStudyHub();
-  return useBrowserStorage<DeanScheduleView>({
+  const legacy = useBrowserStorage<DeanScheduleView>({
     userId: user?.role === 'dean' ? user.id : null,
     area: 'filters',
     entityId: 'dean-schedule-view',
     fallback: 'school',
     validate: (value): value is DeanScheduleView => value === 'mine' || value === 'school',
   });
+  return {
+    value: display.values.scope ?? legacy.value,
+    ready: display.ready && legacy.ready,
+    setValue: (value: DeanScheduleView) => display.choose('scope', value),
+  };
 }
 
 export function DeanViewSwitch({
@@ -39,11 +45,8 @@ export function DeanViewSwitch({
           type="button"
           disabled={!state.ready}
           aria-pressed={state.value === key}
-          onClick={() => {
-            if (state.value !== key) {
-              state.setValue(key);
-              onChange?.();
-            }
+          onClick={async () => {
+            if (state.value !== key && await state.setValue(key)) onChange?.();
           }}
         >
           {l[key]}

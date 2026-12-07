@@ -1,6 +1,7 @@
 'use client';
 
 import { CampusDirections } from './campus-directions';
+import { streamLabel } from '@/lib/studyhub/group-cohorts.mjs';
 
 import { useId, useState } from 'react';
 import type { Lesson } from '@/lib/studyhub/api-contract';
@@ -25,7 +26,7 @@ export function ScheduleLessonCard({
   onEdit?: (lesson: Lesson) => void;
   now?: number;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { data, now: snapshotTime } = useStudyHub();
   const [expanded, setExpanded] = useState(false);
   const id = useId();
@@ -34,7 +35,8 @@ export function ScheduleLessonCard({
   const subject = data.subjects.find((item) => item.id === lesson.subjectId)?.name || '—';
   const status = lessonStatus(lesson, now ?? snapshotTime);
   const schedule = lessonSchedule(lesson, data.lessons);
-  const group = data.groups.find((item) => item.id === lesson.groupId)?.name;
+  const stream = data.groups.find((item) => item.id === lesson.groupId);
+  const group = stream ? streamLabel(stream, locale) : undefined;
   const room = schedule.roomId ? data.rooms.find((item) => item.id === schedule.roomId) : null;
 
   return (

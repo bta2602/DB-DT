@@ -13,6 +13,15 @@ export const normalizeTheme = (value?: string | null): Theme =>
 
 // Russian source text is the fallback. User-entered content is never translated.
 export const dictionary: Record<string, readonly [kk: string, en: string]> = {
+  'От 6 до 128 символов. Добавьте заглавную латинскую букву, цифру и специальный знак.': [
+    '6–128 таңба қолданыңыз. Латын әліпбиінің бас әрпін, цифр мен арнайы таңбаны қосыңыз.',
+    'Use 6–128 characters, including an uppercase Latin letter, a digit and a special character.',
+  ],
+  'Для этой группы сохранены отдельные занятия по подгруппам.': [
+    'Бұл топта әр кіші топтың сабақтары бөлек сақталған.',
+    'This group has separate classes for its subgroups.',
+  ],
+  'Подгруппы': ['Кіші топтар', 'Subgroups'],
   'Документ не найден.': ['Құжат табылмады.', 'Document not found.'],
   'Обновите страницу и повторите действие.': ['Бетті жаңартып, әрекетті қайталаңыз.', 'Refresh the page and try again.'],
   'Сформированная справка сохраняется в истории. Любой, кому вы передадите QR-код, сможет её открыть.': [
@@ -197,6 +206,43 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   'Сохранить фото': ['Фотосуретті сақтау', 'Save photo'],
   'Фото профиля сохранено.': ['Профиль фотосуреті сақталды.', 'Profile photo saved.'],
   'Вернуть стандартное фото': ['Бастапқы фотосуретті қайтару', 'Restore default photo'],
+  'Выбрать дату рождения': ['Туған күнді таңдау', 'Choose date of birth'],
+  'Предыдущий месяц': ['Алдыңғы ай', 'Previous month'],
+  'Следующий месяц': ['Келесі ай', 'Next month'],
+  'Месяц': ['Ай', 'Month'],
+  'Год рождения': ['Туған жыл', 'Year of birth'],
+  'Выбрать фото': ['Фотосуретті таңдау', 'Choose photo'],
+  'Измените параметры в карточке основной группы.': [
+    'Мәліметтерді негізгі топтың карточкасында өзгертіңіз.',
+    'Edit these details in the main group record.',
+  ],
+  'Параметры набора закреплены за существующими подгруппами.': [
+    'Қабылдау параметрлері қолданыстағы ішкі топтарға бекітілген.',
+    'This cohort’s admission details apply to its existing subgroups.',
+  ],
+  'Номер подгруппы не входит в название группы.': [
+    'Ішкі топ нөмірі топ атауына кірмейді.',
+    'Subgroup numbers are separate from group names.',
+  ],
+  'Группа с этим направлением, годом поступления, языком и базой поступления уже существует.': [
+    'Осы бағдарлама, қабылдау жылы, оқыту тілі және қабылдау негізі бойынша топ бар.',
+    'A group already exists for this program, entry year, language and admission route.',
+  ],
+  'Группа пока не назначена': ['Топ әлі тағайындалмаған', 'Group not assigned yet'],
+  'Высшая школа по учебной нагрузке': ['Оқу жүктемесі бойынша жоғары мектеп', 'School taught in'],
+  'Высшие школы по учебной нагрузке': ['Оқу жүктемесі бойынша жоғары мектептер', 'Schools taught in'],
+  'Школа не указана': ['Жоғары мектеп көрсетілмеген', 'School not specified'],
+  'Учебная нагрузка пока не назначена': [
+    'Оқу жүктемесі әлі тағайындалмаған',
+    'No teaching load assigned yet',
+  ],
+  'Количество групп': ['Топ саны', 'Number of groups'],
+  'Количество предметов': ['Пән саны', 'Number of subjects'],
+  'Не удалось загрузить данные профиля.': [
+    'Профиль деректерін жүктеу мүмкін болмады.',
+    'Could not load profile details.',
+  ],
+  'Код образовательной программы': ['Білім беру бағдарламасының коды', 'Degree program code'],
   'JPG, PNG или WebP, до 12 МБ.': [
     'JPG, PNG немесе WebP, 12 МБ-қа дейін.',
     'JPG, PNG or WebP, up to 12 MB.',
@@ -240,6 +286,14 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   'Введите короткий вопрос о сайте.': [
     'Сайт туралы қысқаша сұрақ енгізіңіз.',
     'Enter a short question about the site.',
+  ],
+  'Диалог обновился. Проверьте историю и повторите отправку.': [
+    'Әңгіме жаңартылды. Тарихты тексеріп, қайта жіберіңіз.',
+    'The conversation changed. Check the history and send again.',
+  ],
+  'Айна уже готовит ответ. Повторите через несколько секунд.': [
+    'Айна жауап дайындап жатыр. Бірнеше секундтан кейін қайталаңыз.',
+    'Aina is already replying. Try again in a few seconds.',
   ],
   'Справка для общежития': ['Жатақханаға арналған анықтама', 'Dormitory enrollment certificate'],
   'По данным учебного журнала, {name} обучается в Международном университете Астана на {course}-м курсе, в группе {group}.':
@@ -514,7 +568,7 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   'Неделя {number}': ['{number}-апта', 'Week {number}'],
   'Недели 1–7': ['1–7-апталар', 'Weeks 1–7'],
   'Недели 8–15': ['8–15-апталар', 'Weeks 8–15'],
-  'Записи за пределами 15 недель': ['15 аптадан тыс жазбалар', 'Records outside the 15 weeks'],
+  'Записи вне учебных недель': ['Оқу апталарынан тыс жазбалар', 'Records outside teaching weeks'],
   'Итог = ((Р1 + Р2) / 2) × 0,6 + экзамен × 0,4': [
     'Қорытынды = ((Р1 + Р2) / 2) × 0,6 + емтихан × 0,4',
     'Final grade = ((R1 + R2) / 2) × 0.6 + exam × 0.4',
@@ -536,6 +590,8 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   'Группа и занятие': ['Топ және сабақ', 'Group and lesson'],
   'Содержание задания': ['Тапсырма мазмұны', 'Assignment content'],
   'Срок и публикация': ['Мерзімі және жариялау', 'Deadline and publication'],
+  'Дата сдачи': ['Тапсыру күні', 'Due date'],
+  'Время сдачи по Астане (UTC+5)': ['Тапсыру уақыты, Астана (UTC+5)', 'Due time in Astana (UTC+5)'],
   'Опубликовать задание': ['Тапсырманы жариялау', 'Publish assignment'],
   Лекция: ['Дәріс', 'Lecture'],
   Практика: ['Практика', 'Practice'],
@@ -543,6 +599,7 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   'Время занятия': ['Сабақ уақыты', 'Class time'],
   'Выберите пару': ['Сабақ уақытын таңдаңыз', 'Select a class slot'],
   'Выберите значение': ['Мәнді таңдаңыз', 'Select a value'],
+  'Выберите учебный день по календарю группы.': ['Топтың күнтізбесінен оқу күнін таңдаңыз.', 'Choose a teaching day from the group calendar.'],
   'Выберите тип занятия': ['Сабақ түрін таңдаңыз', 'Select a class type'],
   'Нет доступных занятий': ['Қолжетімді сабақтар жоқ', 'No available classes'],
   'Сначала восстановите связанную практику.': [
@@ -846,6 +903,8 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   'Открываем кабинет…': ['Кабинет ашылуда…', 'Opening your dashboard…'],
   'Включить светлую тему': ['Ашық тақырыпты қосу', 'Use light theme'],
   'Включить тёмную тему': ['Қараңғы тақырыпты қосу', 'Use dark theme'],
+  'Не удалось загрузить настройки расписания.': ['Кесте баптауларын жүктеу мүмкін болмады.', 'Could not load timetable preferences.'],
+  'Не удалось сохранить настройки расписания. Повторите выбор.': ['Кесте баптаулары сақталмады. Қайта таңдап көріңіз.', 'Could not save timetable preferences. Please select again.'],
   'Настройки интерфейса': ['Интерфейс баптаулары', 'Interface settings'],
   'Язык интерфейса': ['Интерфейс тілі', 'Interface language'],
   'Материал удалён.': ['Материал жойылды.', 'Material deleted.'],
@@ -1595,7 +1654,7 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   Комментарий: ['Пікір', 'Comment'],
   Занятие: ['Сабақ', 'Class'],
   Отметка: ['Белгі', 'Mark'],
-  'Открываем StudyHUB…': ['StudyHUB ашылуда…', 'Opening StudyHUB…'],
+  'Открываем StudyHub…': ['StudyHub ашылуда…', 'Opening StudyHub…'],
   'Учебное пространство': ['Оқу кеңістігі', 'Learning space'],
   'Всё, что нужно для учёбы, теперь в одном месте.': [
     'Оқуға қажеттінің бәрі енді бір жерде.',
@@ -1732,6 +1791,7 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
     'Хабарландыру мәтіні: өрісті толтырыңыз (3000 таңбаға дейін).',
     'Announcement text: complete the field (up to 3,000 characters).',
   ],
+  'Архив успеваемости': ['Үлгерім мұрағаты', 'Academic history'],
   'Оценки и учебные материалы.': [
     'Бағалар және оқу материалдары.',
     'Grades and learning materials.',

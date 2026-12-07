@@ -1,5 +1,6 @@
 import type { Bootstrap, Lesson, User } from './api-contract';
 import { isInstructorRole } from './roles.mjs';
+import { cohortId, cohortOptions } from './group-cohorts.mjs';
 
 export type ScheduleFilters = {
   group: string;
@@ -68,14 +69,16 @@ export function scheduleScope(
   const teacherIds = new Set([...lessons, ...assignments].map((item) => item.teacherId));
   const roomIds = new Set(lessons.map((item) => item.roomId));
   const rooms = data.rooms.filter((item) => schoolWide || roomIds.has(item.id));
+  const visibleGroups = data.groups.filter(
+    (item) =>
+      schoolWide ||
+      groupIds.has(item.id) ||
+      (user?.role === 'dean' && view === 'school' && schoolGroups.has(item.id)),
+  );
   return {
     lessons,
-    groups: data.groups.filter(
-      (item) =>
-        schoolWide ||
-        groupIds.has(item.id) ||
-        (user?.role === 'dean' && view === 'school' && schoolGroups.has(item.id)),
-    ),
+    groups: cohortOptions(visibleGroups),
+    groupCohorts: new Map(visibleGroups.map((group) => [group.id, cohortId(group)])),
     subjects: data.subjects.filter((item) => schoolWide || subjectIds.has(item.id)),
     teachers: data.users.filter(
       (item) => isInstructorRole(item.role) && (schoolWide || teacherIds.has(item.id)),
@@ -98,7 +101,10 @@ export function normalizeScheduleFilters(
       ? value.building
       : '';
   return {
-    group: user?.role === 'student' ? '' : available(scope.groups, value.group),
+    group:
+      user?.role === 'student'
+        ? ''
+        : available(scope.groups, scope.groupCohorts.get(value.group) ?? value.group),
     teacher: user?.role === 'teacher' ? '' : available(scope.teachers, value.teacher),
     subject: available(scope.subjects, value.subject),
     ...(building ? { building } : {}),
@@ -115,10 +121,11 @@ export function matchesScheduleFilters(
   lesson: Lesson,
   filters: ScheduleFilters,
   buildings: ReadonlyMap<string, string | null | undefined> = new Map(),
+  groupCohorts: ReadonlyMap<string, string> = new Map(),
 ) {
   const roomId = lesson.kind === 'srsp' ? null : lesson.roomId;
   return (
-    (!filters.group || lesson.groupId === filters.group) &&
+    (!filters.group || (groupCohorts.get(lesson.groupId) ?? lesson.groupId) === filters.group) &&
     (!filters.teacher || lesson.teacherId === filters.teacher) &&
     (!filters.subject || lesson.subjectId === filters.subject) &&
     (!filters.building || (!!roomId && buildings.get(roomId) === filters.building)) &&

@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Locale } from '@/lib/studyhub/i18n';
 import { campusDate, lessonPeriod } from '@/lib/studyhub/lesson-rules.mjs';
 import type { ChatTurn, SupportReply } from '@/lib/studyhub/support-service';
 import { supportGuide } from '@/lib/studyhub/support-guide';
-import { modeCopy, type SupportMode } from '@/lib/studyhub/support-modes';
+import { isAwaitingGroup } from '@/lib/studyhub/client-utils';
+import { modeCopy } from '@/lib/studyhub/support-modes';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { Icon } from './shared';
@@ -15,9 +16,9 @@ import { chatCopy } from './support-copy';
 import styles from './support.module.css';
 
 type Message = ChatTurn & Partial<SupportReply>;
-const subscribeReady = () => () => {};
-const browserReady = () => true;
-const serverReady = () => false;
+type Exchange = { id: string; question: string; answer: SupportReply };
+type History = { revision: number; turns: Exchange[]; replyPending?: boolean; remainingMs?: number };
+const endpoint = '/api/support';
 const destinations: Record<string, string> = {
   '/documents': 'Справки',
   '/subjects': 'Журнал (ЖТУ)',
@@ -34,23 +35,19 @@ const destinations: Record<string, string> = {
   '/profile': 'Мой профиль',
 };
 
-function SupportThread({
-  mode,
-  active,
-  prompts,
-  ready,
-  locale,
-}: {
-  mode: SupportMode;
-  active: boolean;
-  prompts: string[];
-  ready: boolean;
-  locale: Locale;
-}) {
-  const { request } = useStudyHub();
+function SupportThread({ prompts, locale }: { prompts: string[]; locale: Locale }) {
+  const { request, user } = useStudyHub();
+  const awaitingGroup = isAwaitingGroup(user?.role, user?.groupId);
   const { t } = useI18n();
   const [draft, setDraft] = useState('');
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [transcript, setTranscript] = useState<History | null>(null);
+  const [pending, setPending] = useState<{ id: string; text: string } | null>(null);
+  const ready = transcript !== null;
+  const messages: Message[] = (transcript?.turns ?? []).flatMap((exchange) => [
+    { role: 'user', text: exchange.question },
+    { role: 'assistant', ...exchange.answer },
+  ]);
+  if (pending) messages.push({ role: 'user', text: pending.text });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showQuestions, setShowQuestions] = useState(false);
@@ -69,71 +66,163 @@ function SupportThread({
     academic: modes.academicSource,
     wellbeing: modes.wellbeingSource,
   };
-  const placeholder =
-    mode === 'portal'
-      ? labels.placeholder
-      : mode === 'academic'
-        ? modes.academicPlaceholder
-        : modes.wellbeingPlaceholder;
+  const placeholder = labels.placeholder;
+  const load = useCallback(async () => {
+    const current = await request<History>(endpoint);
+    setTranscript(current);
+    return current;
+  }, [request]);
   useEffect(() => {
-    if (active && history.current) history.current.scrollTop = history.current.scrollHeight;
-  }, [messages, busy, error, active]);
+    let live = true;
+    void request<History>(endpoint)
+      .then((value) => {
+        if (live) setTranscript(value);
+      })
+      .catch((failure: Error) => {
+        if (live) setError(failure.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [request]);
+  const waitingForReply = Boolean(transcript?.replyPending);
+  const remainingMs = transcript?.remainingMs;
   useEffect(() => {
-    if (!active || !showQuestions) return;
+    if (!waitingForReply || busy) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = Date.now() + Math.min(remainingMs ?? 45000, 45000);
+    function stopWaiting() {
+      setTranscript((previous) => previous && { ...previous, replyPending: false });
+      setError(labels.expired);
+    }
+    async function poll() {
+      try {
+        const latest = await request<History>(endpoint);
+        if (!active || sending.current) return;
+        const completed = latest.turns.some((turn) => turn.id === pending?.id);
+        if (!latest.replyPending || completed) {
+          setTranscript(latest);
+          if (completed) {
+            setPending(null);
+            setError('');
+          } else if (pending) setError(labels.expired);
+          return;
+        }
+      } catch {
+        if (!active) return;
+      }
+      if (Date.now() >= deadline) stopWaiting();
+      else timer = setTimeout(poll, Math.min(2500, deadline - Date.now()));
+    }
+    timer = setTimeout(poll, Math.max(0, Math.min(1500, deadline - Date.now())));
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [busy, waitingForReply, remainingMs, request, pending, labels.expired]);
+  useEffect(() => {
+    if (history.current) history.current.scrollTop = history.current.scrollHeight;
+  }, [transcript, pending, busy, error]);
+  useEffect(() => {
+    if (!showQuestions) return;
     const dismiss = (event: PointerEvent) => {
       if (event.target instanceof Node && !picker.current?.contains(event.target))
         setShowQuestions(false);
     };
     document.addEventListener('pointerdown', dismiss);
     return () => document.removeEventListener('pointerdown', dismiss);
-  }, [active, showQuestions]);
+  }, [showQuestions]);
   async function ask(question: string, retry = false) {
     const text = question.trim();
-    if (!text || sending.current) return;
+    if (!text || !transcript || transcript.replyPending || sending.current) return;
+    const next = retry && pending ? pending : { id: crypto.randomUUID(), text };
     sending.current = true;
     setBusy(true);
     setShowQuestions(false);
-    const confirmed = error ? messages.slice(0, -1) : messages;
-    const next: Message[] = retry ? messages : [...confirmed, { role: 'user', text }];
     setError('');
-    if (!retry) {
-      setDraft('');
-      setMessages(next);
-    }
-    const recent = next.slice(-5).map((turn) => ({
-      role: turn.role,
-      text: turn.text.slice(0, turn.role === 'user' ? 800 : 1400),
-    }));
+    setDraft('');
+    setPending(next);
     try {
-      const answer = await request<SupportReply>('/api/support', {
+      const result = await request<{ revision: number; turn: Exchange }>(endpoint, {
         method: 'POST',
-        body: { messages: recent, locale, mode },
+        body: { ...next, locale, revision: transcript.revision },
       });
-      setMessages([...next, { role: 'assistant', ...answer }]);
+      if (result.revision === transcript.revision + 1) {
+        setTranscript({
+          revision: result.revision,
+          turns: [...transcript.turns, result.turn].slice(-50),
+        });
+      } else {
+        await load();
+      }
+      setPending(null);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : labels.unknownError);
+      let completed = false;
+      try {
+        const latest = await load();
+        completed = latest.turns.some((turn) => turn.id === next.id);
+      } catch {
+        /* A failed network request can be retried with the same message ID. */
+      }
+      if (completed) setPending(null);
+      else setError(failure instanceof Error ? failure.message : labels.unknownError);
     } finally {
       sending.current = false;
       setBusy(false);
     }
   }
-  function clear() {
-    setMessages([]);
-    setDraft('');
-    setError('');
-    setShowQuestions(false);
-    input.current?.focus();
+  async function clear() {
+    if (!transcript || sending.current || !window.confirm(labels.confirmClear)) return;
+    sending.current = true;
+    setBusy(true);
+    try {
+      setTranscript(
+        await request<History>(endpoint, {
+          method: 'DELETE',
+          body: { revision: transcript.revision },
+        }),
+      );
+      setPending(null);
+      setDraft('');
+      setError('');
+      setShowQuestions(false);
+      input.current?.focus();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : labels.unknownError);
+      await load().catch(() => {});
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+  async function retryAction() {
+    if (pending) {
+      await ask(pending.text, true);
+      return;
+    }
+    try {
+      await load();
+      setError('');
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : labels.unknownError);
+    }
   }
   function promptButton(text: string) {
     return (
-      <button type="button" key={text} disabled={!ready || busy} onClick={() => void ask(text)}>
+      <button
+        type="button"
+        key={text}
+        disabled={!ready || busy || transcript?.replyPending}
+        onClick={() => void ask(text)}
+      >
         <span>{text}</span>
         <Icon name="chevron" className="sm" />
       </button>
     );
   }
   return (
-    <div className={styles.thread} hidden={!active} aria-label={modes[mode]}>
+    <div className={styles.thread}>
       <div
         className={styles.scroll}
         ref={history}
@@ -146,10 +235,15 @@ function SupportThread({
             <AinaMark size={27} className={styles.smallMark} />
             <div className={styles.entry}>
               <small>{labels.name}</small>
-              <p className={styles.bubble}>{labels[mode]}</p>
+              <p className={styles.bubble}>{labels.introduction}</p>
             </div>
           </div>
-          {!messages.length && (
+          {!ready && !error && (
+            <p className={styles.typing} role="status">
+              {t('Загрузка…')}
+            </p>
+          )}
+          {ready && !messages.length && !transcript?.replyPending && (
             <div className={styles.starters}>
               <span>{labels.examples}</span>
               <div>{prompts.slice(0, 3).map(promptButton)}</div>
@@ -169,7 +263,7 @@ function SupportThread({
                 </small>
                 <div className={styles.bubble}>
                   <p>{message.text}</p>
-                  {message.link && (
+                  {message.link && (!awaitingGroup || message.link.path !== '/documents') && (
                     <Link className={styles.internalLink} href={message.link.path}>
                       {message.source === 'academic' || !destinations[message.link.path]
                         ? message.link.title
@@ -190,7 +284,7 @@ function SupportThread({
               </div>
             </article>
           ))}
-          {busy && (
+          {((busy && pending) || transcript?.replyPending) && (
             <div className={styles.typing} role="status">
               <span aria-hidden="true">•••</span>
               {labels.pending}
@@ -199,10 +293,7 @@ function SupportThread({
           {error && (
             <div className={styles.error} role="alert">
               {error}{' '}
-              <button
-                type="button"
-                onClick={() => void ask(messages[messages.length - 1].text, true)}
-              >
+              <button type="button" onClick={() => void retryAction()}>
                 {labels.retry}
               </button>
             </div>
@@ -242,7 +333,7 @@ function SupportThread({
             {showQuestions && (
               <div id={listId} className={styles.questionList} role="group" aria-label={labels.all}>
                 <div className={styles.listHeading}>
-                  <strong>{modes[mode]}</strong>
+                  <strong>{labels.examples}</strong>
                   <button
                     type="button"
                     aria-label={labels.close}
@@ -258,8 +349,13 @@ function SupportThread({
               </div>
             )}
           </div>
-          {messages.length > 0 && (
-            <button type="button" className={styles.clear} disabled={busy} onClick={clear}>
+          {(messages.length > 0 || transcript?.replyPending) && (
+            <button
+              type="button"
+              className={styles.clear}
+              disabled={busy}
+              onClick={() => void clear()}
+            >
               {labels.clear}
             </button>
           )}
@@ -292,7 +388,7 @@ function SupportThread({
             className={styles.send}
             title={labels.send}
             aria-label={labels.send}
-            disabled={!ready || busy || !draft.trim()}
+            disabled={!ready || busy || transcript?.replyPending || !draft.trim()}
           >
             <Icon name="arrowUp" />
           </button>
@@ -303,15 +399,11 @@ function SupportThread({
 }
 
 export function SupportPage() {
-  const ready = useSyncExternalStore(subscribeReady, browserReady, serverReady);
   const { user, data, now } = useStudyHub();
   const { locale } = useI18n();
-  const [mode, setMode] = useState<SupportMode>('portal');
   if (!user) return null;
   const labels = chatCopy[locale],
     modes = modeCopy[locale];
-  const available: SupportMode[] =
-    user.role === 'student' ? ['portal', 'academic', 'wellbeing'] : ['portal', 'wellbeing'];
   const term = lessonPeriod(campusDate(now));
   const subjectIds = new Set(
     data.groupSubjects
@@ -323,20 +415,24 @@ export function SupportPage() {
       )
       .map((row) => row.subjectId),
   );
-  const prompts: Record<SupportMode, string[]> = {
-    portal: supportGuide(user.role, locale).map((topic) => topic.title),
-    academic: [
-      ...modes.academicPrompts,
-      ...data.subjects.filter((s) => subjectIds.has(s.id)).map((s) => labels.subject(s.name)),
-    ],
-    wellbeing: modes.wellbeingPrompts,
-  };
-  const privacy =
-    mode === 'portal'
-      ? labels.intro
-      : mode === 'academic'
-        ? modes.academicHint
-        : modes.wellbeingHint;
+  const portal = supportGuide(user.role, locale, isAwaitingGroup(user.role, user.groupId)).map(
+    (topic) => topic.title,
+  );
+  const academics =
+    user.role === 'student' && user.groupId
+      ? [
+          ...modes.academicPrompts,
+          ...data.subjects.filter((s) => subjectIds.has(s.id)).map((s) => labels.subject(s.name)),
+        ]
+      : [];
+  const wellbeing = modes.wellbeingPrompts.slice(0, -1);
+  const prompts = [
+    ...new Set(
+      [portal[0], academics[0], wellbeing[0], ...portal, ...academics, ...wellbeing].filter(
+        Boolean,
+      ),
+    ),
+  ];
   return (
     <section className={styles.chat} aria-label={labels.name}>
       <header className={styles.header}>
@@ -345,37 +441,15 @@ export function SupportPage() {
           <h1>{labels.name}</h1>
           <p>{labels.subtitle}</p>
         </div>
-        <details className={styles.privacy} key={mode}>
+        <details className={styles.privacy}>
           <summary aria-label={labels.privacy} title={labels.privacy}>
             <Icon name="shield" className="sm" />
             <span>{labels.privacy}</span>
           </summary>
-          <p>{privacy}</p>
+          <p>{labels.intro}</p>
         </details>
       </header>
-      <div className={styles.modes} role="group" aria-label={modes.modes}>
-        {available.map((item) => (
-          <button
-            type="button"
-            key={item}
-            aria-pressed={mode === item}
-            disabled={!ready}
-            onClick={() => setMode(item)}
-          >
-            {modes[item]}
-          </button>
-        ))}
-      </div>
-      {available.map((item) => (
-        <SupportThread
-          key={item}
-          mode={item}
-          active={mode === item}
-          prompts={prompts[item]}
-          ready={ready}
-          locale={locale}
-        />
-      ))}
+      <SupportThread key={user.id + ':' + user.role} prompts={prompts} locale={locale} />
     </section>
   );
 }

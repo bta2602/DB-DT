@@ -119,6 +119,22 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     assert.ok(scoped.lessons.every((row) => row.groupId === studentSession.user.groupId));
   });
 
+  await t.test('Schedule preferences follow the account across fresh sessions', async () => {
+    const path = '/api/schedule-preferences';
+    const guest = new TestClient(baseUrl);
+    await guest.call(path, {}, 401);
+    const profileId = (await student.session()).user.id;
+    const update = { method: 'PATCH', body: { profileId, key: 'layout', value: 'list' } };
+    await student.call(path, { ...update, headers: { 'X-CSRF-Token': '' } }, 403);
+    await student.call(path, update);
+    await student.call(path, { ...update, body: { profileId, key: 'period', value: 'day' } });
+    const second = new TestClient(baseUrl);
+    await second.signInFixture('student');
+    assert.deepEqual((await second.call(path)).data, { layout: 'list', period: 'day', scope: null });
+    assert.equal((await teacher.call(path)).data.layout, null);
+    await second.call('/api/auth/logout', { method: 'POST', body: {} });
+  });
+
   await t.test('Workspace bootstrap keeps the admin register and student records', async () => {
     const full = await admin.bootstrap();
     const { data: workspace } = await admin.call('/api/bootstrap?view=workspace');
@@ -372,6 +388,21 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       assert.equal(peerView.length, 1);
       assert.notEqual(peerView[0].studentId, studentUser.id);
       assert.equal(peerView[0].marks.examScore, null);
+
+      // The transcript and advisor read persisted marks, while the journal computes them.
+      const oldEntry = (await get(student)).data.students[0].entries.find(row => row.week === 1);
+      await permit({ lesson: oldEntry.lessonId });
+      await teacher.call(`/api/lessons/${oldEntry.lessonId}/grades/${studentUser.id}`, {
+        method: 'PUT',
+        body: { grade: 70, status: 'graded', version: oldEntry.version },
+      });
+      const recalculated = (await get(student)).data.students[0].marks;
+      const persisted = (await student.bootstrap()).periodMarks.find(row =>
+        row.groupId === group.id && row.subjectId === subject.id && row.academicYear === period.academicYear);
+      assert.equal(recalculated.r1, 75);
+      assert.equal(persisted.r1, recalculated.r1);
+      assert.equal(persisted.r2, second.r2);
+      assert.equal(persisted.rk1, 80);
     },
   );
 
@@ -1021,6 +1052,11 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       { method: 'POST', body: { ...input, passwordConfirmation: 'wrong' } },
       422,
     );
+    const weak = 'example123!';
+    const rejected = await account.call('/api/auth/register', {
+      method: 'POST', body: { ...input, password: weak, passwordConfirmation: weak }
+    }, 422);
+    assert.equal(rejected.data.error.code, 'INVALID_PASSWORD');
     for (const birthDate of [undefined, '2025-02-29', '9999-12-31']) {
       const invalid = await account.call(
         '/api/auth/register',
@@ -1042,12 +1078,14 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
       assert.ok(invalid.data.error.fields[key]);
       assert.equal((await account.session()).user, null);
     }
-    await account.call('/api/auth/register', { method: 'POST', body: input });
+    const created = await account.call('/api/auth/register', { method: 'POST', body: input });
+    assert.equal(created.data.ownBirthDate, input.birthDate);
     let session = await account.session();
     assert.equal(session.user.role, 'student');
     assert.equal(session.user.groupId, null);
     assert.equal(Object.hasOwn(session.user, 'birthDate'), false);
     assert.equal(Object.hasOwn(session.user, 'birth_date'), false);
+    assert.equal(session.ownBirthDate, input.birthDate);
     const ownProfile = await account.call('/api/profile');
     assert.deepEqual(ownProfile.data, { birthDate: input.birthDate });
     assert.match(ownProfile.response.headers.get('cache-control'), /no-store/);

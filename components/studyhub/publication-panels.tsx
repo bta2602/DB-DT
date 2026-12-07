@@ -1,4 +1,5 @@
 'use client';
+import { FilePicker } from './file-picker';
 
 import { SearchSelect } from './search-select';
 import { SearchField } from './search-field';
@@ -287,9 +288,8 @@ function MaterialForm({ onClose }: { onClose: () => void }) {
           placeholder={t('Выберите значение')}
         />
         <Field label={t('Файл материала')}>
-          <input
+          <FilePicker
             name="file"
-            type="file"
             required
             disabled={busy}
             accept={allowedSubmissionExtensions.map((extension) => `.${extension}`).join(',')}

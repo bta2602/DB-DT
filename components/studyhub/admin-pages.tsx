@@ -1,4 +1,7 @@
 'use client';
+
+import { passwordHint, passwordMaxLength, passwordMinLength, passwordPattern } from '@/lib/studyhub/password-policy.mjs';
+import { Select } from './select';
 import { CompactFilters } from './compact-filters';
 import { DeletionInbox } from './deletion-requests';
 import { RecoveryInbox } from './recovery-inbox';
@@ -8,15 +11,18 @@ import { PasswordVisibilityButton } from './password-visibility-button';
 import { useI18n } from './preferences';
 import { useSearchParams } from 'next/navigation';
 
+import { cohortId, cohortMembers, cohortOptions, streamLabel } from '@/lib/studyhub/group-cohorts.mjs';
 import { GroupIdentityFields, readGroupIdentity } from './group-identity-fields';
 import { SearchSelect } from './search-select';
 import { SearchField } from './search-field';
-import { calendarCopy, roomBuildings } from '@/lib/studyhub/buildings';
+import { LessonFilters } from './lesson-filters';
+import { calendarCopy } from '@/lib/studyhub/buildings';
 import { SortHeading } from './sort-heading';
 import { sortRows, nextSort, type SortState } from '@/lib/studyhub/table-sort';
 import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { LessonEditor } from './lesson-editor';
 import { ScheduleLessonCard } from './schedule-lesson-card';
+import { ScheduleDateField } from './schedule-date-field';
 import { ScheduleCalendar } from './schedule-calendar';
 import scheduleStyles from './schedule.module.css';
 import todayStyles from './today.module.css';
@@ -27,6 +33,7 @@ import {
   dashboardLabels,
 } from './dashboard-summary';
 import { ScheduleLoad } from './dashboard-insights';
+import { useScheduleDisplay } from './use-schedule-display';
 import { DeanViewSwitch, useDeanScheduleView } from './dean-schedule-view';
 import { AiScheduleGenerator } from './ai-schedule-generator';
 import registerStyles from './academic-register.module.css';
@@ -66,7 +73,6 @@ import {
   normalizeScheduleFilters,
   scheduleFilterLabels,
   scheduleScope,
-  type ScheduleFilters,
 } from '@/lib/studyhub/schedule-filters';
 
 type DirectoryKind = 'users' | 'groups' | 'subjects' | 'rooms' | 'teachingAssignments';
@@ -83,107 +89,6 @@ const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Не удалось сохранить изменения.';
 const referenceName = (items: { id: string; name: string }[], id: string | null) =>
   items.find((item) => item.id === id)?.name || '—';
-
-function LessonFilters({
-  filters,
-  onChange,
-  scope,
-  user,
-  full = false,
-  disabled = false,
-  resetKey = 0,
-}: {
-  filters: ScheduleFilters;
-  onChange: (next: ScheduleFilters) => void;
-  scope: ReturnType<typeof scheduleScope>;
-  user: User | null;
-  full?: boolean;
-  disabled?: boolean;
-  resetKey?: number;
-}) {
-  const { t, locale } = useI18n();
-  const labels = scheduleFilterLabels[locale];
-  const select = (key: keyof ScheduleFilters) => (event: React.ChangeEvent<HTMLSelectElement>) =>
-    onChange({ ...filters, [key]: event.target.value });
-  return (
-    <>
-      {user?.role !== 'student' && (
-        <SearchSelect
-          resetKey={resetKey}
-          label={t('Группа')}
-          options={scope.groups}
-          placeholder={t('Все группы')}
-          value={filters.group}
-          disabled={disabled}
-          onChange={(value) => onChange({ ...filters, group: value })}
-        />
-      )}
-      {user?.role !== 'teacher' && (
-        <SearchSelect
-          resetKey={resetKey}
-          label={t('Преподаватель')}
-          options={scope.teachers}
-          placeholder={labels.allTeachers}
-          value={filters.teacher}
-          disabled={disabled}
-          onChange={(value) => onChange({ ...filters, teacher: value })}
-        />
-      )}
-      <SearchSelect
-        resetKey={resetKey}
-        label={t('Предмет')}
-        options={scope.subjects}
-        placeholder={labels.allSubjects}
-        value={filters.subject}
-        disabled={disabled}
-        onChange={(value) => onChange({ ...filters, subject: value })}
-      />
-      {full && (
-        <>
-          {(user?.role === 'admin' || user?.role === 'dean') && (
-            <Field label={calendarCopy[locale].building}>
-              <select
-                disabled={disabled}
-                value={filters.building || ''}
-                onChange={(event) =>
-                  onChange({ ...filters, building: event.target.value, room: '' })
-                }
-              >
-                <option value="">{calendarCopy[locale].allBuildings}</option>
-                {roomBuildings(scope.rooms).map((item) => (
-                  <option value={item.id} key={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          <SearchSelect
-            resetKey={resetKey}
-            label={t('Аудитория')}
-            options={scope.rooms.filter(
-              (room) => !filters.building || room.buildingId === filters.building,
-            )}
-            placeholder={labels.allRooms}
-            value={filters.room}
-            disabled={disabled}
-            onChange={(value) => onChange({ ...filters, room: value })}
-          />
-          <Field label={t('Тип занятия')}>
-            <select disabled={disabled} value={filters.kind} onChange={select('kind')}>
-              <option value="">{labels.allKinds}</option>
-              {scope.kinds.map((kind) => (
-                <option key={kind} value={kind}>
-                  {kind === 'lecture' || kind === 'practice' ? labels[kind] : t(kind)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </>
-      )}
-    </>
-  );
-}
 
 function Table({
   headers,
@@ -376,10 +281,12 @@ function DirectoryEditor({
   onSaved,
   forLesson = false,
 }: Editor & { onClose: () => void; onSaved?: () => void; forLesson?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { data, mutate, notify } = useStudyHub();
   const oldUser = kind === 'users' ? (item as User | undefined) : undefined;
   const oldGroup = kind === 'groups' ? (item as Group | undefined) : undefined;
+  const oldUserGroup = data.groups.find((g) => g.id === oldUser?.groupId);
+  const lockedGroup = oldGroup && cohortMembers(data.groups, oldGroup.id).length > 1;
   const structuredGroup = kind === 'groups' && (!oldGroup || !!oldGroup.program);
   const oldRoom = kind === 'rooms' ? (item as Room | undefined) : undefined;
   const [role, setRole] = useState<Role>(oldUser?.role || (forLesson ? 'teacher' : 'student'));
@@ -423,7 +330,7 @@ function DirectoryEditor({
     }
     if (kind === 'groups')
       Object.assign(body, {
-        ...(structuredGroup ? readGroupIdentity(fields) : { course: Number(value('course')) }),
+        ...(lockedGroup ? { name: oldGroup.name } : structuredGroup ? readGroupIdentity(fields) : { course: Number(value('course')) }),
         curatorId: value('curatorId') || null,
       });
     if (kind === 'rooms') body.capacity = value('capacity') ? Number(value('capacity')) : null;
@@ -478,7 +385,7 @@ function DirectoryEditor({
             <SearchField
               label={t('Группа')}
               name="groupId"
-              options={data.groups}
+              options={data.groups.map((g) => ({ id: g.id, name: streamLabel(g, locale) }))}
               placeholder={t('Выберите значение')}
               required
             />
@@ -499,6 +406,11 @@ function DirectoryEditor({
           ) : (
             <UserNameFields errors={nameErrors} disabled={busy} />
           )
+        ) : lockedGroup ? (
+          <Field label={t('Группа')}>
+            <input value={oldGroup.name} readOnly />
+            <small>{t('Параметры набора закреплены за существующими подгруппами.')}</small>
+          </Field>
         ) : structuredGroup ? (
           <GroupIdentityFields group={oldGroup} />
         ) : (
@@ -519,7 +431,7 @@ function DirectoryEditor({
               />
             </Field>
             <Field label={t('Роль')}>
-              <select
+              <Select
                 name="role"
                 value={role}
                 onChange={(event) => setRole(event.target.value as Role)}
@@ -529,14 +441,14 @@ function DirectoryEditor({
                     {t(label)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             {role === 'student' && (
               <SearchField
                 label={t('Группа студента')}
                 name="groupId"
-                options={data.groups}
-                defaultValue={oldUser?.groupId || ''}
+                options={cohortOptions(data.groups)}
+                defaultValue={oldUserGroup ? cohortId(oldUserGroup) : ''}
                 placeholder={t('Без группы')}
               />
             )}
@@ -549,8 +461,10 @@ function DirectoryEditor({
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={12}
-                    maxLength={128}
+                    minLength={passwordMinLength}
+                    pattern={passwordPattern}
+                    title={t(passwordHint)}
+                    maxLength={passwordMaxLength}
                     autoComplete="new-password"
                     aria-describedby="new-user-password-hint"
                   />
@@ -561,7 +475,7 @@ function DirectoryEditor({
                   />
                 </div>
                 <small id="new-user-password-hint" className="auth-field-hint">
-                  {t('От 12 до 128 символов. Сообщите пользователю почту и пароль для входа.')}
+                  {t(passwordHint)}
                 </small>
               </div>
             )}
@@ -628,7 +542,7 @@ export function AdminOverview() {
   const labels = scheduleFilterLabels[locale];
   const copy = dashboardLabels[locale];
   const filtered = scope.lessons.filter((lesson) =>
-    matchesScheduleFilters(lesson, filters, scope.roomBuildings),
+    matchesScheduleFilters(lesson, filters, scope.roomBuildings, scope.groupCohorts),
   );
   const active = filtered
     .filter((lesson) => lessonStatus(lesson, now) === 'current')
@@ -815,7 +729,8 @@ function ScheduleListDay({
 export function SchedulePage() {
   const { t, locale } = useI18n();
   const { data, user, now } = useStudyHub();
-  const deanView = useDeanScheduleView();
+  const display = useScheduleDisplay();
+  const deanView = useDeanScheduleView(display);
   const [date, setDate] = useState(() => dateKey(new Date(now)));
   const [filterResetKey, setFilterResetKey] = useState(0);
   const layout = useBrowserStorage<'grid' | 'list'>({
@@ -834,9 +749,10 @@ export function SchedulePage() {
   });
   const scope = scheduleScope(data, user, deanView.value);
   const filters = normalizeScheduleFilters(storage.value, scope, user);
-  const mode = filters.mode;
+  const mode = display.values.period ?? filters.mode;
+  const selectedLayout = display.values.layout ?? layout.value;
   const filtered = scope.lessons.filter((lesson) =>
-    matchesScheduleFilters(lesson, filters, scope.roomBuildings),
+    matchesScheduleFilters(lesson, filters, scope.roomBuildings, scope.groupCohorts),
   );
   const [editing, setEditing] = useState<Lesson | 'new' | null>(null);
   const admin = user?.role === 'admin';
@@ -925,16 +841,7 @@ export function SchedulePage() {
           </div>
         )}
         <div className={`control-actions schedule-controls ${scheduleStyles.calendarBar}`}>
-          <Field label={t('Дата')}>
-            <input
-              type="date"
-              required
-              value={date}
-              onChange={(event) => {
-                if (event.target.value) setDate(event.target.value);
-              }}
-            />
-          </Field>
+          <ScheduleDateField date={date} today={today} onChange={setDate} />
           <div className="control-group">
             <button type="button" className="button" onClick={() => moveDate(-1)}>
               <Icon name="arrowLeft" className="sm" />
@@ -955,8 +862,8 @@ export function SchedulePage() {
                 key={value}
                 className={mode === value ? 'active' : ''}
                 aria-pressed={mode === value}
-                disabled={!storage.ready}
-                onClick={() => storage.setValue({ ...filters, mode: value })}
+                disabled={!display.ready || !storage.ready}
+                onClick={() => void display.choose('period', value)}
               >
                 {value === 'day' ? t('День') : t('Неделя')}
               </button>
@@ -967,10 +874,10 @@ export function SchedulePage() {
               <button
                 key={value}
                 type="button"
-                className={layout.value === value ? 'active' : ''}
-                aria-pressed={layout.value === value}
-                disabled={!layout.ready}
-                onClick={() => layout.setValue(value)}
+                className={selectedLayout === value ? 'active' : ''}
+                aria-pressed={selectedLayout === value}
+                disabled={!display.ready || !layout.ready}
+                onClick={() => void display.choose('layout', value)}
               >
                 <Icon name={value === 'grid' ? 'grid' : 'menu'} className="sm" />
                 {calendarCopy[locale][value]}
@@ -1012,7 +919,7 @@ export function SchedulePage() {
       </div>
       {admin && <SetupHint onOpen={() => setEditing('new')} />}
       {user?.role === 'dean' && <ScheduleLoad lessons={filtered} />}
-      {layout.value === 'list' ? (
+      {selectedLayout === 'list' ? (
         <div
           key={dates[0] + mode}
           className={`${scheduleStyles.days} ${mode === 'week' ? scheduleStyles.week : ''}`}
@@ -1035,7 +942,7 @@ export function SchedulePage() {
           selected={date}
           onDay={(day) => {
             setDate(day);
-            storage.setValue({ ...filters, mode: 'day' });
+            void display.choose('period', 'day');
           }}
           onEdit={admin ? setEditing : undefined}
         />
@@ -1088,7 +995,7 @@ export function RoomsPage() {
       <div className="control-panel">
         <div className="control-grid">
           <Field label={labels.occupancy}>
-            <select
+            <Select
               value={occupancy}
               disabled={!availabilityKnown}
               onChange={(event) => setOccupancy(event.target.value)}
@@ -1096,7 +1003,7 @@ export function RoomsPage() {
               <option value="">{labels.allOccupancy}</option>
               <option value="free">{t('Свободна')}</option>
               <option value="busy">{labels.busy}</option>
-            </select>
+            </Select>
           </Field>
         </div>
         <div className="control-actions">
@@ -1212,29 +1119,35 @@ function PeopleDirectory({ section }: { section: PeopleTab }) {
     setPage(0);
   };
   const labels = scheduleFilterLabels[locale];
-  const courses = [...new Set(data.groups.map((item) => item.course))].sort((a, b) => a - b);
+  const officialGroups = data.groups.filter((g) => cohortId(g) === g.id);
+  const memberIds = new Set(cohortMembers(data.groups, group).map((g) => g.id));
+  const courses = [...new Set(officialGroups.map((item) => item.course))].sort((a, b) => a - b);
   const search = query.trim().toLocaleLowerCase(locale);
   const matches = (...values: string[]) =>
     values.join(' ').toLocaleLowerCase(locale).includes(search);
+  const teachingGroupLabel = (id: string) => {
+    const stream = data.groups.find((g) => g.id === id);
+    return stream ? streamLabel(stream, locale) : '—';
+  };
   const filtered = {
     users: (pending ? newUsers : data.users).filter(
       (user) =>
         (!role || user.role === role) &&
-        (!group || user.groupId === group) &&
+        (!group || (user.groupId && memberIds.has(user.groupId))) &&
         (!teacherSubject ||
           data.teachingAssignments.some(
             (item) => item.teacherId === user.id && item.subjectId === teacherSubject,
           )) &&
         matches(user.name, user.email || '', referenceName(data.groups, user.groupId)),
     ),
-    groups: data.groups.filter(
+    groups: officialGroups.filter(
       (item) => (!course || String(item.course) === course) && matches(item.name),
     ),
     subjects: data.subjects.filter((item) => matches(item.name)),
     teachingAssignments: data.teachingAssignments.filter((item) =>
       matches(
         referenceName(data.users, item.teacherId),
-        referenceName(data.groups, item.groupId),
+        teachingGroupLabel(item.groupId),
         referenceName(data.subjects, item.subjectId),
       ),
     ),
@@ -1265,7 +1178,7 @@ function PeopleDirectory({ section }: { section: PeopleTab }) {
       sort,
       (item, key) =>
         key === '1'
-          ? referenceName(data.groups, item.groupId)
+          ? teachingGroupLabel(item.groupId)
           : key === '2'
             ? referenceName(data.subjects, item.subjectId)
             : referenceName(data.users, item.teacherId),
@@ -1320,7 +1233,7 @@ function PeopleDirectory({ section }: { section: PeopleTab }) {
         items={[
           [data.users.filter((user) => user.role === 'student').length, t('Студентов')],
           [data.users.filter((user) => isInstructorRole(user.role)).length, t('Преподавателей')],
-          [data.groups.length, t('Учебных групп')],
+          [officialGroups.length, t('Учебных групп')],
         ]}
       />
       <IdentityCorrectionInbox />
@@ -1365,7 +1278,7 @@ function PeopleDirectory({ section }: { section: PeopleTab }) {
             {tab === 'users' && !pending && (
               <>
                 <Field label={t('Роль пользователя')}>
-                  <select
+                  <Select
                     value={role}
                     onChange={(event) => {
                       setRole(event.target.value);
@@ -1380,12 +1293,12 @@ function PeopleDirectory({ section }: { section: PeopleTab }) {
                         {t(label)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Field>
                 <SearchSelect
                   resetKey={filterResetKey}
                   label={t('Учебная группа')}
-                  options={data.groups}
+                  options={cohortOptions(data.groups)}
                   value={group}
                   placeholder={t('Все группы')}
                   onChange={(value) => {
@@ -1412,7 +1325,7 @@ function PeopleDirectory({ section }: { section: PeopleTab }) {
             )}
             {tab === 'groups' && (
               <Field label={t('Курс')}>
-                <select
+                <Select
                   value={course}
                   onChange={(event) => {
                     setCourse(event.target.value);
@@ -1425,7 +1338,7 @@ function PeopleDirectory({ section }: { section: PeopleTab }) {
                       {value}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             )}
           </div>
@@ -1499,7 +1412,7 @@ function PeopleDirectory({ section }: { section: PeopleTab }) {
             sorted.teachingAssignments.slice(start, start + pageSize).map((assignment) => (
               <tr key={`${assignment.teacherId}:${assignment.groupId}:${assignment.subjectId}`}>
                 <td>{referenceName(data.users, assignment.teacherId)}</td>
-                <td>{referenceName(data.groups, assignment.groupId)}</td>
+                <td>{teachingGroupLabel(assignment.groupId)}</td>
                 <td>{referenceName(data.subjects, assignment.subjectId)}</td>
               </tr>
             ))}

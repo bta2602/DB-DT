@@ -21,7 +21,7 @@ test('administrator-assisted reset binds codes to one login, expires them and re
   try {
     const db = await getDatabase();
     const oldPassword = randomUUID(),
-      password = randomUUID();
+      password = randomUUID() + 'A9!';
     const email = 'owner@example.test';
     const admin = { id: 'administrator' },
       owner = { id: 'owner' };

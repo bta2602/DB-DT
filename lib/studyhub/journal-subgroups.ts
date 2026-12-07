@@ -1,11 +1,21 @@
-import type { User } from './api-contract';
+import type { Group, TeachingAssignment, User } from './api-contract';
+
+// The caller provides this teacher's assignments, including for a dean teaching classes.
+export function subjectStreams(
+  streams: Group[],
+  assignments: TeachingAssignment[],
+  subjectId: string,
+) {
+  const assigned = new Set(
+    assignments.filter((pair) => pair.subjectId === subjectId).map((pair) => pair.groupId),
+  );
+  return streams.filter((stream) => assigned.has(stream.id));
+}
 
 export function journalSubgroups(roster: User[], requested?: number) {
   const sizes = new Map<number, number>();
-  if (roster.length > 25) {
-    for (const { subgroup } of roster) {
-      if (subgroup) sizes.set(subgroup, (sizes.get(subgroup) ?? 0) + 1);
-    }
+  for (const { subgroup } of roster) {
+    if (subgroup) sizes.set(subgroup, (sizes.get(subgroup) ?? 0) + 1);
   }
   const selected = requested && sizes.has(requested) ? requested : 0;
   return {

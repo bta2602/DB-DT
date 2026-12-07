@@ -14,12 +14,12 @@ test('one personal login has three scoped profiles and a separate active mode pe
   assert.ok(basename(dirname(process.env.STUDYHUB_DATA_DIR)).startsWith('studyhub-api-tests-'));
   t.after(closeDatabase);
   const email = `owner-${randomUUID()}@example.test`;
-  const password = randomBytes(24).toString('base64url');
+  const password = randomBytes(24).toString('base64url') + 'A9!';
   const input = { name: 'Айдар Тестов', email, password };
   const owner = await provisionAccountModes(input);
   const repeated = await provisionAccountModes({
     ...input,
-    password: randomBytes(24).toString('base64url'),
+    password: randomBytes(24).toString('base64url') + 'A9!',
   });
   assert.equal(repeated.studentId, owner.studentId);
   assert.equal(repeated.teacherId, owner.teacherId);
@@ -196,6 +196,7 @@ test('one personal login has three scoped profiles and a separate active mode pe
     assert.equal(otherUser.role, 'admin');
     assert.equal(otherUser.familyName, 'Сериков');
     assert.equal((await client.call('/api/profile')).data.birthDate, '1998-07-18');
+    assert.equal((await client.session()).ownBirthDate, '1998-07-18');
     if (role !== 'teacher') assert.equal(session.user.familyName, 'Сериков');
     await client.call('/api/subjects', subject, role === 'admin' ? 200 : 403);
     const data = await client.bootstrap();

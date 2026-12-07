@@ -1,7 +1,8 @@
 'use client';
 
+import { Select } from './select';
 import { useId, useState } from 'react';
-import { buildStudentJournal, studentJournalPeriods } from '@/lib/studyhub/student-journal';
+import { studentJournalCalendar } from '@/lib/studyhub/student-journal';
 import { useStudyHub } from './context';
 import { GradeForecast } from './grade-forecast';
 import { journalPeriodOf, periodKey, periodLabel, StudentSemesterResults } from './period-marks';
@@ -27,28 +28,10 @@ export function StudentJournal({
 
   const current = journalPeriodOf(now);
   const groupId = user?.groupId || '';
-  const periods = user ? studentJournalPeriods(data, user, subjectId, current) : [current];
-  const selected = periods.find((period) => periodKey(period) === selectedKey);
-  const hasCurrentCourse = data.groupSubjects.some(
-    (item) =>
-      item.groupId === groupId &&
-      item.subjectId === subjectId &&
-      periodKey(item) === periodKey(current),
-  );
-  const fallback =
-    !selected && !hasCurrentCourse && user
-      ? [current, ...periods.filter((period) => periodKey(period) !== periodKey(current))].find(
-          (period) => {
-            const journal = buildStudentJournal(data, user, subjectId, period);
-            return (
-              journal.marks ||
-              journal.outside.length ||
-              journal.weeks.some((week) => week.entries.length)
-            );
-          },
-        )
-      : undefined;
-  const period = selected ?? fallback ?? current;
+  const { periods, defaultPeriod } = user
+    ? studentJournalCalendar(data, user, subjectId, current)
+    : { periods: [current], defaultPeriod: current };
+  const period = periods.find((item) => periodKey(item) === selectedKey) ?? defaultPeriod;
   const { journal, error, retry } = useSemesterJournal(
     groupId && subjectId ? { groupId, subjectId, ...period } : null,
   );
@@ -61,7 +44,7 @@ export function StudentJournal({
         <h2 id={headingId}>{t('Журнал')}</h2>
         <div className="field">
           <label htmlFor={semesterId}>{t('Семестр')}</label>
-          <select
+          <Select
             id={semesterId}
             value={periodKey(period)}
             onChange={(event) => setSelectedKey(event.target.value)}
@@ -71,7 +54,7 @@ export function StudentJournal({
                 {periodLabel(period, t('Семестр'))}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
       <JournalTabs value={view} onChange={setView} />

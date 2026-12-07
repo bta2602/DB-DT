@@ -57,6 +57,17 @@ test('model availability uses the alternate Flash-Lite model; a quota error stop
   assert.equal(calls, 1);
   assert.deepEqual(limited, { text: null, issue: 'quota' });
 });
+test('a slow provider exhausts the chat budget and the guide can answer', async () => {
+  const keepAlive = setTimeout(() => {}, 1000);
+  try {
+    const result = await generateGeminiResponse('fixture', 'guide', turns, (_url, { signal }) =>
+      new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })), 15);
+    assert.deepEqual(result, { text: null, issue: 'timeout' });
+  } finally {
+    clearTimeout(keepAlive);
+  }
+});
+
 test('errors expose a fixed code without the provider error body', async () => {
   const bad = await generateGeminiResponse('fixture', 'guide', turns, async () =>
     Response.json({ error: { message: 'API key not valid. Internal details.' } }, { status: 400 }),

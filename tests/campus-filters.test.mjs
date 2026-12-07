@@ -47,9 +47,8 @@ test('group suffix uses Cyrillic А / Б and admission year', () => {
   assert.equal(groupDisplayName('FIN', 2026, 'ru'), 'ФИН-26Б');
   assert.equal(groupDisplayName('GEO', 2025, 'kk'), 'ГЕО-25А');
   assert.equal(groupDisplayName('GD', 2026, 'kk'), 'ГД-26А');
-  assert.equal(groupDisplayName('DS', 2026, 'kk', 'school', 2), 'DS-26А-2');
-  assert.equal(groupDisplayName('ECO', 2026, 'ru', 'college', 2), 'ЭКО-26Б-2 ТиПО');
-  assert.equal(groupDisplayName('DS', 2026, 'kk', 'school', 0), '');
+  assert.equal(groupDisplayName('ECO', 2026, 'ru', 'college'), 'ЭКО-26Б ТиПО');
+  assert.equal(groupDisplayName('DS', 2026, 'kk', 'other'), '');
   assert.equal(groupDisplayName('constructor', 2026, 'kk'), '');
   assert.equal(groupDisplayName('', 2026, 'kk'), '');
   assert.equal(groupDisplayName('IS', 0, 'kk'), '');

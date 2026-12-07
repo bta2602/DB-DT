@@ -71,6 +71,7 @@ test('staff report respects scope, time windows and assignment status without mu
  CREATE TABLE school_faculties(id TEXT,dean_id TEXT);
  CREATE TABLE school_programs(code TEXT,faculty_id TEXT);
  CREATE TABLE school_groups(id TEXT,name TEXT,program TEXT);
+ CREATE TABLE school_group_streams(group_id TEXT PRIMARY KEY,cohort_id TEXT);
  CREATE TABLE school_teaching_assignments(teacher_id TEXT,group_id TEXT,subject_id TEXT);
  CREATE TABLE auth_users(id TEXT,name TEXT,role TEXT,group_id TEXT);
  CREATE TABLE school_lessons(id TEXT,teacher_id TEXT,group_id TEXT,kind TEXT,starts_at TEXT,ends_at TEXT,practice_id TEXT,status TEXT,archived_at TEXT);
@@ -111,6 +112,20 @@ test('staff report respects scope, time windows and assignment status without mu
     const all = (await workspaceStatistics(db, { role: 'admin', id: 'admin' }, 'term', now)).rows;
     assert.equal(all.length, 2);
     assert.equal(all.find((r) => r.teacherId === 'other').received, 0);
+    db.exec(`
+      INSERT INTO school_groups VALUES ('g-stream','Alpha','p');
+      INSERT INTO school_group_streams VALUES ('g','g'),('g-stream','g');
+      INSERT INTO school_teaching_assignments VALUES ('t','g-stream','a'),('other','g-stream','b');
+      INSERT INTO auth_users VALUES ('new','C','student','g-stream');
+      INSERT INTO school_assignments VALUES ('split','t','g-stream',NULL,'2026-12-01T10:00:00.000Z');
+    `);
+    const streams = (await workspaceStatistics(db, { role: 'teacher', id: 't' }, '7d', now)).rows;
+    assert.deepEqual(streams.map((r) => r.cohortId), ['g','g']);
+    assert.equal(streams.reduce((n, r) => n + r.students, 0), 3);
+    assert.equal(streams.reduce((n, r) => n + r.received, 0), 2);
+    assert.equal(streams.find((r) => r.groupId === 'g-stream').missing, 1);
+    const colleague = (await workspaceStatistics(db, { role: 'teacher', id: 'other' }, '7d', now)).rows;
+    assert.deepEqual(colleague.filter((r) => r.cohortId === 'g').map((r) => r.groupId), ['g-stream']);
   } finally {
     db.close();
   }

@@ -352,17 +352,23 @@ export async function refreshPostgresTeachingRoleTriggers(client) {
   if (outdated.length) await client.query(postgresTriggers(outdated, true, true));
 }
 
-function views(dialect) {
-  const { date, academicYear } = dialectExpressions(dialect);
+export function academicGroupReportView(dialect, official = false) {
+  const { academicYear } = dialectExpressions(dialect);
   const now = dialect === 'postgres' ? 'CURRENT_TIMESTAMP' : "'now'";
+  const source = official ? 'school_cohorts' : 'school_groups';
+  return `CREATE VIEW school_academic_groups AS
+      SELECT id,name,curator_id,version,program,intake_year,language,
+        CASE WHEN intake_year IS NULL THEN course ELSE ${academicYear(now)} - intake_year + 1 END AS course
+      FROM ${source};`;
+}
+
+function views(dialect) {
+  const { date } = dialectExpressions(dialect);
   return `
     CREATE VIEW school_academic_lessons AS
       SELECT l.*, ${date("CASE WHEN l.kind='srsp' THEN p.starts_at ELSE l.starts_at END")} AS date
       FROM school_lessons l LEFT JOIN school_lessons p ON p.id=l.practice_id;
-    CREATE VIEW school_academic_groups AS
-      SELECT id,name,curator_id,version,program,intake_year,language,
-        CASE WHEN intake_year IS NULL THEN course ELSE ${academicYear(now)} - intake_year + 1 END AS course
-      FROM school_groups;
+    ${academicGroupReportView(dialect)}
   `;
 }
 

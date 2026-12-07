@@ -28,27 +28,42 @@
 /* List boxes, older browsers and system contrast modes keep the native controls. */
 @supports (appearance: base-select) {
   @media (forced-colors: none) {
-    select:not([multiple], [size]),
-    select:not([multiple], [size])::picker(select) {
+    select[data-studyhub-picker],
+    select[data-studyhub-picker]::picker(select) {
       appearance: base-select;
     }
 
-    select:not([multiple], [size]) {
+    select[data-studyhub-picker] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 0.65rem;
       align-items: center;
       gap: 0.6rem;
       min-inline-size: 0;
       max-inline-size: 100%;
       white-space: nowrap;
-      text-overflow: ellipsis;
-      overflow: hidden;
     }
 
-    select:not([multiple], [size])::picker-icon {
+    select[data-studyhub-picker] > .select-value {
+      all: unset;
+      display: block;
+      min-inline-size: 0;
+      grid-area: 1 / 1;
+    }
+
+    .select-value selectedcontent {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    select[data-studyhub-picker]::picker-icon {
       content: '';
-      flex: none;
+      grid-area: 1 / 2;
+      justify-self: center;
       inline-size: 0.45rem;
       block-size: 0.45rem;
-      margin-inline: auto 0.2rem;
+      margin: 0;
       border: solid var(--campus-muted);
       border-width: 0 1.5px 1.5px 0;
       transform: translateY(-2px) rotate(45deg);
@@ -59,7 +74,7 @@
       transform: translateY(2px) rotate(225deg);
     }
 
-    select:not([multiple], [size])::picker(select) {
+    select[data-studyhub-picker]::picker(select) {
       box-sizing: border-box;
       margin-block: 4px;
       min-inline-size: min(anchor-size(width), calc(100dvi - 1rem));
@@ -79,7 +94,7 @@
       backdrop-filter: blur(18px);
     }
 
-    select:not([multiple], [size]) option {
+    select[data-studyhub-picker] option {
       display: flex;
       align-items: center;
       gap: 0.5rem;
@@ -96,37 +111,37 @@
       overflow-wrap: anywhere;
     }
 
-    select:not([multiple], [size]) option:checked {
+    select[data-studyhub-picker] option:checked {
       color: var(--campus-accent);
       background: var(--campus-selected);
       font-weight: 600;
     }
 
-    select:not([multiple], [size]) option::checkmark {
+    select[data-studyhub-picker] option::checkmark {
       order: 1;
       margin-inline-start: auto;
       color: var(--campus-accent);
     }
 
-    select:not([multiple], [size]) option:focus-visible {
+    select[data-studyhub-picker] option:focus-visible {
       outline: 2px solid var(--focus);
       outline-offset: -2px;
     }
 
-    select:not([multiple], [size]) option:disabled {
+    select[data-studyhub-picker] option:disabled {
       color: var(--campus-muted);
       cursor: not-allowed;
     }
   }
 
   @media (forced-colors: none) and (hover: hover) {
-    select:not([multiple], [size]) option:not(:checked, :disabled):hover {
+    select[data-studyhub-picker] option:not(:checked, :disabled):hover {
       background: var(--campus-hover);
     }
   }
 
   @media (forced-colors: none) and (pointer: coarse) {
-    select:not([multiple], [size]) option {
+    select[data-studyhub-picker] option {
       min-block-size: var(--touch-target);
     }
   }

@@ -248,10 +248,10 @@ const topics: Topic[] = [
     ],
   },
 ];
-export function supportGuide(role: Role, locale: Locale) {
+export function supportGuide(role: Role, locale: Locale, awaitingGroup = false) {
   const index = { ru: 0, kk: 1, en: 2 }[locale];
   return topics
-    .filter((item) => item.roles.includes(role))
+    .filter((item) => item.roles.includes(role) && (!awaitingGroup || item.path !== '/documents'))
     .map((item) => ({
       path: item.path,
       title: item.title[index],

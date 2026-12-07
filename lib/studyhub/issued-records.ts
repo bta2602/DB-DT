@@ -1,6 +1,8 @@
+import { recordVerificationUrl } from './record-verification.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { getDatabase } from '../../database/connection.mjs';
 import { AuthError, bootstrapFor, consumeRateLimit } from './auth-store.mjs';
+import { isAwaitingGroup } from './client-utils';
 import { validateLessonDate } from './lesson-rules.mjs';
 import {
   hasTerm,
@@ -34,13 +36,18 @@ export type RecordHistoryPage = { items: RecordHistoryItem[]; nextCursor: string
 const pageSize = 12;
 const tokenFormat = /^[A-Za-z0-9_-]{32}$/;
 
-function requireStudent(actor: User) {
+function requireEnrolledStudent(actor: User) {
   if (actor.role !== 'student')
     throw new AuthError(403, 'STUDENT_REQUIRED', 'Документы доступны студентам.');
+  if (isAwaitingGroup(actor.role, actor.groupId))
+    throw new AuthError(403, 'NO_GROUP', 'Документы появятся после зачисления в группу.');
 }
 
 function snapshot(row: { document: string; origin: string }, token: string): IssuedRecord {
-  return { ...JSON.parse(row.document), verificationUrl: row.origin + '/records/' + token };
+  return {
+    ...JSON.parse(row.document),
+    verificationUrl: recordVerificationUrl(row.origin, token, process.env.STUDYHUB_ORIGIN),
+  };
 }
 
 export async function issueStudentRecord(
@@ -49,7 +56,7 @@ export async function issueStudentRecord(
   origin: string,
 ): Promise<IssuedRecord> {
   const { language, term } = input;
-  requireStudent(actor);
+  requireEnrolledStudent(actor);
   if (
     typeof input.type !== 'string' ||
     !Object.hasOwn(recordTypes, input.type) ||
@@ -63,7 +70,7 @@ export async function issueStudentRecord(
   const owner = data.users.find((user) => user.id === actor.id);
   const group = data.groups.find((item) => item.id === owner?.groupId);
   if (!owner || !group)
-    throw new AuthError(422, 'NO_GROUP', 'Документы появятся после зачисления в группу.');
+    throw new AuthError(403, 'NO_GROUP', 'Документы появятся после зачисления в группу.');
   const now = Date.now();
   const { record, active } = studentRecord(data, owner, group, now, type, term ?? '', language);
   if (term !== undefined && (!hasTerm(type) || term !== active))
@@ -101,7 +108,7 @@ export async function ownRecordHistory(
   actor: User,
   query: URLSearchParams,
 ): Promise<RecordHistoryPage> {
-  requireStudent(actor);
+  requireEnrolledStudent(actor);
   const type = query.get('type');
   const language = query.get('language');
   const from = query.get('from');
@@ -180,7 +187,7 @@ export async function ownRecordHistory(
 }
 
 export async function ownIssuedRecord(actor: User, token: string): Promise<IssuedRecord> {
-  requireStudent(actor);
+  requireEnrolledStudent(actor);
   const db = await getDatabase();
   const row =
     tokenFormat.test(token) &&

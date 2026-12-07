@@ -26,7 +26,7 @@ test('registration records both editions atomically and leaves legacy accounts u
       (await db.prepare('SELECT count(*) AS n FROM auth_registration_consents').get()).n,
       0,
     );
-    const password = randomUUID();
+    const password = randomUUID() + 'A9!';
     const input = {
       name: 'Тестовый Студент',
       birthDate: '2004-02-29',

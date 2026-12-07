@@ -129,7 +129,7 @@ const russianFamilies = [
 ];
 
 // Used for fictional seed accounts and the optional student-name migration.
-export function academicStudentName(index, language) {
+export function academicStudentName(index, language, patronymicOffset = 0) {
   if (!Number.isInteger(index) || index < 0 || !['kk', 'ru'].includes(language))
     throw new RangeError('Укажите номер студента и язык группы kk или ru.');
   const firstNames = language === 'kk' ? kazakhFirstNames : russianFirstNames;
@@ -138,9 +138,9 @@ export function academicStudentName(index, language) {
   const pairIndex = Math.floor(index / 2);
   const firstIndex = pairIndex % firstNames.length;
   const first = firstNames[firstIndex][sex];
-  const family =
-    families[(Math.floor(pairIndex / firstNames.length) + firstIndex * 5) % families.length];
-  return `${first} ${family[sex + 2]} ${family[sex]}`;
+  const familyIndex = (Math.floor(pairIndex / firstNames.length) + firstIndex * 5) % families.length;
+  const patronymic = families[(familyIndex + patronymicOffset) % families.length][sex + 2];
+  return `${first} ${patronymic} ${families[familyIndex][sex]}`;
 }
 
 function normalized(value) {
@@ -424,7 +424,10 @@ export async function seedAcademicData(
     for (const [index, group] of plan.groups.entries()) {
       let row = mapped('group', group.key);
       if (!row) {
-        const candidates = available('group');
+        const candidates = available('group').filter(
+          (candidate) =>
+            (candidate.admission_track ?? 'school') === 'school' && (candidate.section_no ?? 1) === 1,
+        );
         row =
           candidates.find(
             (candidate) =>

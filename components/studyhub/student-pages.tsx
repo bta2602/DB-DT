@@ -1,4 +1,6 @@
 'use client';
+import { FilePicker } from './file-picker';
+import { Select } from './select';
 import { CompactFilters } from './compact-filters';
 
 import { useSearchParams } from 'next/navigation';
@@ -47,7 +49,10 @@ import {
 import { useBrowserStorage } from './use-browser-storage';
 import { StorageFeedback } from './storage-feedback';
 import { ProfileForm } from './profile-form';
+import { StudentArchive } from './student-archive';
 import { StudentJournal } from './student-journal';
+import { currentPlanSubject } from '@/lib/studyhub/student-journal';
+import { journalPeriodOf } from './period-marks';
 import todayStyles from './today.module.css';
 import {
   defaultTaskFilters,
@@ -250,9 +255,8 @@ function AssignmentDialog({
       {submission?.status !== 'reviewed' && (
         <form onSubmit={submit} aria-busy={busy}>
           <Field label={submission ? t('Заменить файл') : t('Ваша работа')}>
-            <input
+            <FilePicker
               key={fileKey}
-              type="file"
               name="file"
               accept={allowedSubmissionExtensions.map((extension) => `.${extension}`).join(',')}
               required
@@ -488,7 +492,7 @@ function StudentTasks({ initialId }: { initialId: string | null }) {
               onChange={(value) => changeFilters({ subjectId: value })}
             />
             <Field label={labels.type}>
-              <select
+              <Select
                 value={type}
                 disabled={!stored.ready}
                 onChange={(event) => changeFilters({ type: event.target.value })}
@@ -499,11 +503,11 @@ function StudentTasks({ initialId }: { initialId: string | null }) {
                     {t(lessonKindLabel(item))}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <AssignmentSortSelect value={order} onChange={setOrder} />
             <Field label={deadlineText.title}>
-              <select
+              <Select
                 value={deadline}
                 disabled={!stored.ready}
                 onChange={(event) =>
@@ -515,7 +519,7 @@ function StudentTasks({ initialId }: { initialId: string | null }) {
                     {deadlineText[item]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           </div>
           <div className="control-actions">
@@ -587,17 +591,18 @@ export function SubjectsPage() {
 
 function SubjectBrowser({ openTools }: { openTools: boolean }) {
   const { t, locale } = useI18n();
-  const { data, user, downloadFile, notify } = useStudyHub();
+  const { data, user, downloadFile, notify, now } = useStudyHub();
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
   const [tab, setTab] = useState<'journal' | 'materials'>('journal');
   const subject =
     selectedId === undefined && openTools
-      ? data.subjects[0]
+      ? currentPlanSubject(data, user?.groupId, journalPeriodOf(now))
       : data.subjects.find((item) => item.id === selectedId);
   if (!subject)
     return (
       <>
         <PageHeading title={t('Журнал (ЖТУ)')} description={t('Оценки и учебные материалы.')} />
+        <StudentArchive />
         {data.subjects.length ? (
           <div className="subject-grid">
             {data.subjects.map((item) => {

@@ -1,5 +1,8 @@
+import { archivedStudySchema } from './archived-study.mjs';
+import { schedulePreferencesSchema } from './schedule-preferences.mjs';
 import { universityDirectorySchema } from './university-directory.mjs';
 import { notificationsSchema } from './notifications.mjs';
+import { supportHistorySchema } from './support-history.mjs';
 import { deletionRequestsSchema } from './deletion-requests.mjs';
 import { profileCorrectionsSchema } from './profile-corrections.mjs';
 import { passwordRecoverySchema } from './password-recovery.mjs';
@@ -67,11 +70,13 @@ export const authSchema = `
     );
     CREATE INDEX IF NOT EXISTS auth_sessions_expiry ON auth_sessions(expires_at);
     ${accountModesSchema}
+    ${schedulePreferencesSchema}
     ${deletionRequestsSchema}
     ${profileCorrectionsSchema}
     ${passwordRecoverySchema}
     ${issuedRecordsSchema}
     ${registrationConsentsSchema}
+    ${supportHistorySchema}
     CREATE TABLE IF NOT EXISTS auth_limits (
       bucket TEXT PRIMARY KEY,
       attempts INTEGER NOT NULL,
@@ -234,6 +239,7 @@ export const scheduleDraftsSchema = `
 `;
 
 export const learningSchema = `
+  ${archivedStudySchema}
   ${studentSubgroupsSchema}
   ${profilePhotosSchema}
   ${scheduleDraftsSchema}

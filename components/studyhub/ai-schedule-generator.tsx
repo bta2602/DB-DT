@@ -1,5 +1,8 @@
 'use client';
 
+import { Select } from './select';
+import { cohortMembers, cohortOptions, streamLabel } from '@/lib/studyhub/group-cohorts.mjs';
+import { ScheduleStreamSelect } from './schedule-stream-select';
 import { useState, type FormEvent } from 'react';
 import { formatFullDate } from '@/lib/studyhub/client-utils';
 import { campusDate, lessonPeriod, lessonSlots } from '@/lib/studyhub/lesson-rules.mjs';
@@ -12,6 +15,7 @@ import styles from './ai-schedule-generator.module.css';
 type Kind = 'lecture' | 'practice' | 'srsp';
 type Row = {
   key: string;
+  groupId: string;
   group: string;
   building: string | null;
   date: string;
@@ -22,6 +26,7 @@ type Row = {
   room: string | null;
 };
 type Skip = {
+  groupId: string;
   group: string;
   week: string;
   subject: string;
@@ -58,6 +63,7 @@ export function AiScheduleGenerator() {
   const [scope, setScope] = useState<'school' | 'group'>('group');
   const [school, setSchool] = useState('');
   const [group, setGroup] = useState('');
+  const [stream, setStream] = useState('');
   const [year, setYear] = useState(term.academicYear);
   const [semester, setSemester] = useState(term.semester);
   const [selection, setSelection] = useState<string[] | null>(null);
@@ -73,7 +79,12 @@ export function AiScheduleGenerator() {
   );
   const schoolId = schools.has(school) ? school : schools.keys().next().value || '';
   const scopedGroups = scope === 'school' ? groups.filter((g) => g.schoolId === schoolId) : groups;
-  const groupId = groups.some((g) => g.id === group) ? group : groups[0]?.id || '';
+  const options = cohortOptions(groups);
+  const selectedCohort = options.some((g) => g.id === group) ? group : options[0]?.id || '';
+  const members = cohortMembers(groups, selectedCohort);
+  const groupId =
+    members.length === 1 ? members[0].id : members.find((g) => g.id === stream)?.id || '';
+  const streamNames = new Map(groups.map((g) => [g.id, streamLabel(g, locale)]));
   const groupIds = new Set(scope === 'school' ? scopedGroups.map((g) => g.id) : [groupId]);
   const curriculum = data.groupSubjects.filter((g) => groupIds.has(g.groupId));
   const years = [
@@ -166,7 +177,7 @@ export function AiScheduleGenerator() {
                 <p className={styles.description}>{l.intro}</p>
                 <div className={styles.fields}>
                   <Field label={l.scope}>
-                    <select
+                    <Select
                       value={scope}
                       onChange={(e) => {
                         setScope(e.target.value as typeof scope);
@@ -177,11 +188,11 @@ export function AiScheduleGenerator() {
                       <option value="school" disabled={!schools.size}>
                         {l.wholeSchool}
                       </option>
-                    </select>
+                    </Select>
                   </Field>
                   {scope === 'school' ? (
                     <Field label={l.school}>
-                      <select
+                      <Select
                         value={schoolId}
                         required
                         onChange={(e) => {
@@ -194,28 +205,39 @@ export function AiScheduleGenerator() {
                             {name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </Field>
                   ) : (
                     <Field label={l.group}>
-                      <select
-                        value={groupId}
+                      <Select
+                        value={selectedCohort}
                         required
                         onChange={(e) => {
                           setGroup(e.target.value);
+                          setStream('');
                           setSelection(null);
                         }}
                       >
-                        {groups.map((g) => (
+                        {options.map((g) => (
                           <option key={g.id} value={g.id}>
                             {g.name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </Field>
                   )}
+                  {scope === 'group' && (
+                    <ScheduleStreamSelect
+                      members={members}
+                      value={groupId}
+                      onChange={(value) => {
+                        setStream(value);
+                        setSelection(null);
+                      }}
+                    />
+                  )}
                   <Field label={l.year}>
-                    <select
+                    <Select
                       value={year}
                       onChange={(e) => {
                         setYear(Number(e.target.value));
@@ -227,10 +249,10 @@ export function AiScheduleGenerator() {
                           {y} / {y + 1}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </Field>
                   <Field label={l.semester}>
-                    <select
+                    <Select
                       value={semester}
                       onChange={(e) => {
                         setSemester(Number(e.target.value));
@@ -239,7 +261,7 @@ export function AiScheduleGenerator() {
                     >
                       <option value={1}>1</option>
                       <option value={2}>2</option>
-                    </select>
+                    </Select>
                   </Field>
                 </div>
                 <fieldset className={styles.choices}>
@@ -344,23 +366,21 @@ export function AiScheduleGenerator() {
                   </div>
                 )}
                 <Field label={l.priority}>
-                  <select value={goal} onChange={(e) => setGoal(e.target.value as typeof goal)}>
+                  <Select value={goal} onChange={(e) => setGoal(e.target.value as typeof goal)}>
                     {(['balanced', 'compact', 'early'] as const).map((id) => (
                       <option key={id} value={id}>
                         {l[id]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Field>
               </fieldset>
             ) : (
               <>
                 <h3>{l.heading}</h3>
                 <p className={styles.summary}>
-                  {scope === 'school'
-                    ? schools.get(schoolId)
-                    : groups.find((g) => g.id === groupId)?.name}{' '}
-                  · {year}/{year + 1} · {l.semester} {semester}
+                  {scope === 'school' ? schools.get(schoolId) : streamNames.get(groupId)} · {year}/
+                  {year + 1} · {l.semester} {semester}
                   {limitedDates && (
                     <>
                       {' '}
@@ -379,7 +399,8 @@ export function AiScheduleGenerator() {
                     <ul>
                       {preview.groupSummary.map((g) => (
                         <li key={g.groupId}>
-                          {g.group} · {l.meetings}: {g.planned} · {l.blocked}: {g.skipped}
+                          {streamNames.get(g.groupId) ?? g.group} · {l.meetings}: {g.planned} ·{' '}
+                          {l.blocked}: {g.skipped}
                         </li>
                       ))}
                     </ul>
@@ -416,7 +437,7 @@ export function AiScheduleGenerator() {
                                   ? lessonSlots.find((s) => s.id === row.slotId)?.start
                                   : l.linked}
                               </td>
-                              <td>{row.group}</td>
+                              <td>{streamNames.get(row.groupId) ?? row.group}</td>
                               <td>{row.subject}</td>
                               <td>{t(kindText[row.kind])}</td>
                               <td>{row.teacher}</td>
@@ -437,8 +458,9 @@ export function AiScheduleGenerator() {
                     <ul>
                       {preview.skips.map((s, i) => (
                         <li key={i}>
-                          {l.week} {date(s.week)} · {s.group} · {s.subject} · {t(kindText[s.kind])}{' '}
-                          — {l[s.reason === 'room' ? 'noRoom' : s.reason]}
+                          {l.week} {date(s.week)} · {streamNames.get(s.groupId) ?? s.group} ·{' '}
+                          {s.subject} · {t(kindText[s.kind])} —{' '}
+                          {l[s.reason === 'room' ? 'noRoom' : s.reason]}
                         </li>
                       ))}
                     </ul>

@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { generateAccountPassword } from './account-password.mjs';
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +37,7 @@ export async function accountHashes(people, filename, reuse = false) {
       email,
       role,
       name,
-      password: randomBytes(20).toString('base64url'),
+      password: generateAccountPassword(20),
     }));
     await writeFile(filename, JSON.stringify(records, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   }

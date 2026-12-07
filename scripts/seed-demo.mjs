@@ -1,4 +1,5 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { generateAccountPassword } from './account-password.mjs';
+import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
@@ -75,7 +76,7 @@ try {
         name: user.name,
         email: user.email,
         role: user.role,
-        password: randomBytes(18).toString('base64url'),
+        password: generateAccountPassword(18),
       }));
     const credentials = resolve(directory, `account-access-${randomUUID()}.json`);
     await writeFile(

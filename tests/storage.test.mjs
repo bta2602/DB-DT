@@ -41,8 +41,8 @@ test(
         privacyVersion: legalVersions.privacy,
         termsVersion: legalVersions.terms,
         birthDate: '2003-10-20',
-        password: 'storage-test-password-2026',
-        passwordConfirmation: 'storage-test-password-2026',
+        password: 'storage-test-Password-2026!',
+        passwordConfirmation: 'storage-test-Password-2026!',
       },
       guest.token,
     );
@@ -90,7 +90,7 @@ test(
     process.env.STUDYHUB_DEMO_MODE = 'true';
     const snapshot = createDemoData();
     const passwords = Object.fromEntries(
-      snapshot.data.users.map((user) => [user.id, 'isolated-test-password-2026']),
+      snapshot.data.users.map((user) => [user.id, 'isolated-test-Password-2026!']),
     );
     await seedDemoDataset(snapshot, passwords);
     const admin = (await signInDemo('admin', (await createGuestSession()).token)).user;
@@ -137,7 +137,7 @@ test(
       email: 'changeable-role@example.test',
       role: 'student',
       groupId: null,
-      password: 'isolated-test-password-2026',
+      password: 'isolated-test-Password-2026!',
     });
     const ordinary = (await bootstrapFor(admin)).users.find(
       (user) => user.email === 'changeable-role@example.test',

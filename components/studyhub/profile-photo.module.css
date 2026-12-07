@@ -83,3 +83,19 @@
 .email {
   grid-column: 1 / -1;
 }
+
+.uploadChoice {
+  padding: 14px 16px;
+  margin-block-end: 18px;
+  border: 1px solid var(--campus-rule);
+  border-radius: 16px;
+  background: var(--campus-frost);
+}
+.uploadChoice p {
+  margin: 0 0 10px;
+  color: var(--campus-muted);
+  font-size: 0.875rem;
+}
+.uploadChoice .photoActions {
+  margin: 0;
+}

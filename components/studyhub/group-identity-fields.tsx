@@ -1,4 +1,5 @@
 'use client';
+import { Select } from './select';
 import { useState } from 'react';
 import type { Group } from '@/lib/studyhub/api-contract';
 import { groupDisplayName } from '@/lib/studyhub/campus-filters';
@@ -14,7 +15,6 @@ export function readGroupIdentity(fields: FormData) {
     program: fields.get('program'),
     language: fields.get('language'),
     admissionTrack: fields.get('admissionTrack'),
-    sectionNo: Number(fields.get('sectionNo')),
     intakeYear: Number(fields.get('intakeYear')),
     course: Number(fields.get('course')),
   };
@@ -31,16 +31,7 @@ export function GroupIdentityFields({ group }: { group?: Group }) {
   );
   const [language, setLanguage] = useState(group?.language || '');
   const [admissionTrack, setAdmissionTrack] = useState(group?.admissionTrack ?? 'school');
-  const [sectionNo, setSectionNo] = useState(String(group?.sectionNo ?? 1));
-  const name =
-    group &&
-    program === group.program &&
-    Number(intakeYear) === group?.intakeYear &&
-    language === group?.language &&
-    Number(sectionNo) === (group?.sectionNo ?? 1) &&
-    admissionTrack === (group?.admissionTrack ?? 'school')
-      ? group?.name
-      : groupDisplayName(program, Number(intakeYear), language, admissionTrack, Number(sectionNo));
+  const name = groupDisplayName(program, Number(intakeYear), language, admissionTrack);
   const course = academicYear - Number(intakeYear) + 1;
   return (
     <>
@@ -48,7 +39,7 @@ export function GroupIdentityFields({ group }: { group?: Group }) {
       <input type="hidden" name="course" value={course} />
       <div className="control-grid">
         <Field label={labels.program}>
-          <select
+          <Select
             name="program"
             value={program}
             required
@@ -60,7 +51,7 @@ export function GroupIdentityFields({ group }: { group?: Group }) {
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label={labels.intake}>
           <input
@@ -74,30 +65,18 @@ export function GroupIdentityFields({ group }: { group?: Group }) {
             onChange={(event) => setIntakeYear(event.target.value)}
           />
         </Field>
-        <Field label={labels.section}>
-          <input
-            type="number"
-            name="sectionNo"
-            min={1}
-            max={99}
-            step={1}
-            required
-            value={sectionNo}
-            onChange={(event) => setSectionNo(event.target.value)}
-          />
-        </Field>
         <Field label={labels.admission}>
-          <select
+          <Select
             name="admissionTrack"
             value={admissionTrack}
             onChange={(event) => setAdmissionTrack(event.target.value as typeof admissionTrack)}
           >
             <option value="school">{labels.afterSchool}</option>
             <option value="college">{labels.afterCollege}</option>
-          </select>
+          </Select>
         </Field>
         <Field label={labels.language}>
-          <select
+          <Select
             required
             name="language"
             value={language}
@@ -106,7 +85,7 @@ export function GroupIdentityFields({ group }: { group?: Group }) {
             <option value="">{labels.select}</option>
             <option value="kk">{labels.kk}</option>
             <option value="ru">{labels.ru}</option>
-          </select>
+          </Select>
         </Field>
       </div>
       <p>

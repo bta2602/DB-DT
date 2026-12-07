@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from './select';
 import type { Assignment } from '@/lib/studyhub/api-contract';
 import { sortRows } from '@/lib/studyhub/table-sort';
 import { useStudyHub } from './context';
@@ -35,13 +36,13 @@ export function AssignmentSortSelect({
   const { t } = useI18n();
   return (
     <Field label={t('Сортировка')}>
-      <select value={value} onChange={(event) => onChange(event.target.value as AssignmentOrder)}>
+      <Select value={value} onChange={(event) => onChange(event.target.value as AssignmentOrder)}>
         {(Object.keys(orders) as AssignmentOrder[]).map((key) => (
           <option key={key} value={key}>
             {t(orders[key])}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }

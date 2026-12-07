@@ -41,8 +41,9 @@ export async function answerSupport(
   locale: Locale,
   turns: ChatTurn[],
   key: string | undefined,
+  awaitingGroup = false,
 ): Promise<SupportReply> {
-  const guide = supportGuide(role, locale);
+  const guide = supportGuide(role, locale, awaitingGroup);
   const otherTopics = (['student', 'teacher', 'dean', 'admin'] as const)
     .flatMap((otherRole) => supportGuide(otherRole, locale))
     .filter((topic) => !guide.some((allowed) => allowed.title === topic.title));
@@ -89,7 +90,7 @@ export async function answerSupport(
   ].join('\n');
   const result = await generateGeminiResponse(key, instructions, [
     { role: 'user', text: portalSelectionInput(questions, topic) },
-  ]);
+  ], fetch, 8000);
   if (!result.text)
     return {
       ...fallback,

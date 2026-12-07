@@ -4,17 +4,20 @@ import { useEffect, useState } from 'react';
 import type { JournalPeriod, SemesterJournal } from '@/lib/studyhub/api-contract';
 import { useStudyHub } from './context';
 
-export function useSemesterJournal(period: JournalPeriod | null) {
+export function useSemesterJournal(period: JournalPeriod | null, streamIds?: string[]) {
   const { user, data, request } = useStudyHub();
-  const query =
+  const queries =
     period && period.groupId && period.subjectId
-      ? new URLSearchParams({
-          groupId: period.groupId,
-          subjectId: period.subjectId,
-          academicYear: String(period.academicYear),
-          semester: String(period.semester),
-        }).toString()
-      : '';
+      ? [...new Set(streamIds ?? [period.groupId])].sort().map((groupId) =>
+          new URLSearchParams({
+            groupId,
+            subjectId: period.subjectId,
+            academicYear: String(period.academicYear),
+            semester: String(period.semester),
+          }).toString(),
+        )
+      : [];
+  const query = queries.length ? JSON.stringify(queries) : '';
   const userId = user?.id;
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
@@ -26,9 +29,20 @@ export function useSemesterJournal(period: JournalPeriod | null) {
   useEffect(() => {
     if (!query || !userId) return;
     let active = true;
-    request<SemesterJournal>(`/api/period-marks?${query}`).then(
-      (journal) => {
-        if (active) setResult({ key: query, userId, journal });
+    const queries: string[] = JSON.parse(query);
+    Promise.all(
+      queries.map((params) => request<SemesterJournal>(`/api/period-marks?${params}`)),
+    ).then(
+      (journals) => {
+        if (active)
+          setResult({
+            key: query,
+            userId,
+            journal: {
+              weeks: journals[0].weeks,
+              students: journals.flatMap((item) => item.students),
+            },
+          });
       },
       (error: unknown) => {
         if (active)

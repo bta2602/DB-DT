@@ -21,9 +21,12 @@ export type GradeStatus = 'graded' | 'not_required' | 'absent' | 'unmarked';
 
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
 
-export type OwnProfile = { birthDate: string | null };
+export type OwnProfile = {
+  birthDate: string | null;
+  teaching?: { schoolNames: string[]; groupCount: number; subjectCount: number };
+};
 
-export type IdentityValues = OwnProfile & {
+export type IdentityValues = Pick<OwnProfile, 'birthDate'> & {
   familyName: string;
   givenName: string;
   patronymic: string;
@@ -61,9 +64,13 @@ export type User = {
 
 export type Group = {
   id: Id;
+  /** Shared official group for independently taught historical streams. */
+  cohortId?: Id;
+  subgroupNumbers?: number[];
   inDeanSchool?: boolean;
   schoolId?: Id | null;
   schoolName?: string | null;
+  officialProgramCode?: string | null;
   name: string;
   course: number;
   curatorId: Id | null;
@@ -281,6 +288,11 @@ export type Bootstrap = {
   assignments: Assignment[];
   submissions: Submission[];
   grades: Grade[];
+  archivedResults?: {
+    studentId: Id; subjectId: Id; academicYear: number; semester: number;
+    ru: string; kk: string; en: string; currentScore: number;
+    r1: number; r2: number; examScore: number;
+  }[];
   periodMarks: PeriodMarks[];
   attendance: Attendance[];
   materials: Material[];
@@ -290,6 +302,7 @@ export type Bootstrap = {
 export type Session = {
   user: User | null;
   csrfToken: string;
+  ownBirthDate?: string | null;
   demoEnabled: boolean;
   demoRoles?: Role[];
   availableModes?: AccountMode[];

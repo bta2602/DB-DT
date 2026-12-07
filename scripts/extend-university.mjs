@@ -3,6 +3,7 @@ import pg from 'pg';
 import { accountHashes, target } from './aiu-experiment-access.mjs';
 import { extendedPrograms } from '../database/seeds/extended-curricula.mjs';
 import { extendedRoster } from '../database/seeds/extended-roster.mjs';
+import { planSubgroupAssignments, studentSubgroupsSchema } from '../database/student-subgroups.mjs';
 import { extendTimetable } from '../database/seeds/extended-timetable.mjs';
 import { makeCase, zip } from '../database/seeds/aiu-coursework.mjs';
 import { postgresStudyProgramsUpgrade } from '../database/migrations/study-programs.mjs';
@@ -83,6 +84,11 @@ async function addCampusCatalog(groups, people) {
     SELECT id,email,role,name,family_name,given_name,patronymic,password_hash,group_id,1787529600000 FROM term_people WHERE role='student';
     INSERT INTO school_teacher_languages(teacher_id,language) SELECT p.id,l.lang FROM term_people p
       CROSS JOIN (VALUES('kk'),('ru')) l(lang) WHERE p.role='teacher';`);
+  const largestIT = await rows(`SELECT max(total)::int AS size FROM (
+      SELECT count(*) AS total FROM auth_users u JOIN school_groups g ON g.id=u.group_id
+      JOIN school_programs p ON p.code=g.program
+      WHERE u.role='student' AND p.faculty_id='aiu-school-ds' GROUP BY g.id
+    ) cohorts`);
   const buildings = await rows(
     `SELECT fb.faculty_id, b.* FROM school_faculty_buildings fb JOIN school_buildings b ON b.id=fb.building_id`,
   );
@@ -94,13 +100,14 @@ async function addCampusCatalog(groups, people) {
         number = String(500 + i),
         name = 'Ауд. ' + number + ' · ' + b.name + ' · ' + b.address.replace(/^Астана, /, '');
       await db.query(
-        'INSERT INTO school_rooms(id,name,name_key,number,floor,type,capacity) VALUES ($1,$2,$3,$4,5,$5,45)',
+        'INSERT INTO school_rooms(id,name,name_key,number,floor,type,capacity) VALUES ($1,$2,$3,$4,5,$5,$6)',
         [
           id,
           name,
           name.toLocaleLowerCase('ru'),
           number,
           school === 'ds' && i % 2 ? 'computer' : i % 2 ? 'ordinary' : 'lecture',
+          school === 'ds' && i <= 6 ? Math.max(45, largestIT[0]?.size ?? 0) : 45,
         ],
       );
       await db.query('INSERT INTO school_room_buildings(room_id,building_id) VALUES($1,$2)', [
@@ -113,7 +120,7 @@ async function addCampusCatalog(groups, people) {
       SELECT l.room_id,max(g.size)::int needed FROM school_lessons l JOIN (
         SELECT u.group_id,count(*) size FROM auth_users u JOIN (SELECT DISTINCT group_id FROM term_people) x USING(group_id)
         WHERE u.role='student' GROUP BY u.group_id
-      ) g ON g.group_id=l.group_id WHERE l.room_id LIKE 'aiu-room-%' AND l.archived_at IS NULL GROUP BY l.room_id
+      ) g ON g.group_id=l.group_id WHERE l.room_id IS NOT NULL AND l.archived_at IS NULL GROUP BY l.room_id
     ) UPDATE school_rooms r SET capacity=required.needed,version=version+1 FROM required
       WHERE r.id=required.room_id AND r.capacity<required.needed`);
 }
@@ -199,7 +206,7 @@ async function buildTerm(groups, staff) {
 async function pastCoursework() {
   const prior = await rows(`WITH tasks AS (
       SELECT a.id,a.group_id,a.subject_id,row_number() OVER(PARTITION BY a.group_id,a.subject_id ORDER BY a.due_at)::int week
-      FROM school_assignments a WHERE a.id LIKE 'aiu-task-%'
+      FROM school_assignments a WHERE a.id ~ '^(x[12]-)?aiu-task-'
     ), roster AS (
       SELECT u.id,u.group_id,row_number() OVER(PARTITION BY u.group_id ORDER BY u.family_name,u.given_name,u.id)::int variant
       FROM auth_users u WHERE u.role='student'
@@ -215,22 +222,32 @@ async function pastCoursework() {
   );
   await db.query('CREATE UNIQUE INDEX ON prior_solutions(assignment_id,student_id)');
   for (const subject of new Set(prior.map((s) => s.subject_id))) {
+    const maxVariant = prior.reduce(
+      (n, row) => (row.subject_id === subject ? Math.max(n, row.variant) : n),
+      30,
+    );
     const code = subject.slice('aiu-subject-'.length),
       files = {};
     for (let week = 1; week <= 15; week++)
       files['week-' + String(week).padStart(2, '0') + '.txt'] = Array.from(
-        { length: 30 },
+        { length: maxVariant },
         (_, i) => i + 1 + '. ' + makeCase(code, i + 1, week).source,
       ).join('\r\n\r\n');
     const contents = zip(files),
       id = 'ref26-' + code;
     await db.query(
       'INSERT INTO school_files(id,name,mime_type,contents,bytes) VALUES($1,$2,$3,$4,$5)',
-      [id, 'Практикум — варианты 1–30.zip', 'application/zip', contents, contents.length],
+      [
+        id,
+        'Практикум — варианты 1–' + maxVariant + '.zip',
+        'application/zip',
+        contents,
+        contents.length,
+      ],
     );
     await db.query(
       'INSERT INTO school_materials(id,subject_id,title,file_id) VALUES ($1,$2,$3,$1)',
-      [id, subject, 'Практикум на семестр · варианты 1–30'],
+      [id, subject, 'Практикум на семестр · варианты 1–' + maxVariant],
     );
   }
 }
@@ -271,6 +288,25 @@ async function run() {
         new URL('../database/seeds/extended-assessments.sql', import.meta.url),
         'utf8',
       ),
+    );
+    await db.query(studentSubgroupsSchema);
+    const seats = planSubgroupAssignments(
+      await rows(`SELECT u.id,u.group_id,m.subgroup,m.seat
+      FROM auth_users u LEFT JOIN school_student_subgroups m ON m.student_id=u.id AND m.group_id=u.group_id
+      WHERE u.role='student' AND u.group_id IS NOT NULL`),
+    );
+    await temporary(
+      'term_seats',
+      'student_id text,group_id text,subgroup int,seat int',
+      seats.map(([student_id, group_id, subgroup, seat]) => ({
+        student_id,
+        group_id,
+        subgroup,
+        seat,
+      })),
+    );
+    await db.query(
+      'INSERT INTO school_student_subgroups(student_id,group_id,subgroup,seat) SELECT * FROM term_seats',
     );
     const stats = await report();
     if (stats.students <= 2000 || stats.groups < 90) throw Error('Enrollment target was missed.');

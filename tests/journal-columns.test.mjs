@@ -10,7 +10,7 @@ const typescriptImports = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { journalColumns, journalDate, journalStudentName } =
+const { journalColumns, journalDate, journalResultFormatter, journalStudentName } =
   await import('../lib/studyhub/journal-columns.ts');
 typescriptImports.deregister();
 
@@ -121,4 +121,17 @@ test('legacy laboratory and independent assignments use the SRSP category', () =
   assert.equal(assessmentKind('Лабораторная работа'), 'srsp');
   assert.equal(assessmentKind('Самостоятельная работа'), 'srsp');
   assert.equal(assessmentKind('Мини-проект'), 'practice');
+});
+
+test('semester results give calculated scores two decimal places and keep entered marks compact', () => {
+  for (const locale of ['ru', 'kk', 'en']) {
+    const format = journalResultFormatter(locale);
+    const separator = locale === 'en' ? '.' : ',';
+    assert.equal(format(48.684, 'current1'), '48' + separator + '68');
+    assert.equal(format(60.3, 'current2'), '60' + separator + '30');
+    assert.equal(format(85, 'admissionRating'), '85' + separator + '00');
+    assert.equal(format(85, 'examScore'), '85');
+    assert.equal(format(0, 'rk1'), '0');
+    assert.equal(format(null, 'r1'), '—');
+  }
 });

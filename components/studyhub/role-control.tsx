@@ -16,7 +16,7 @@ export function RoleControl({
   onSelected?: () => void;
 }) {
   const { t } = useI18n();
-  const { user, availableModes, ready, switchRole, switchingRole } = useStudyHub();
+  const { user, availableModes, switchRole, switchingRole } = useStudyHub();
   const router = useRouter();
   const labelId = useId();
   const [error, setError] = useState('');
@@ -50,7 +50,7 @@ export function RoleControl({
             key={role}
             className={`role-control-button ${user?.role === role ? 'active' : ''}`}
             aria-pressed={user?.role === role}
-            disabled={disabled || !ready || switchingRole || user?.role === role}
+            disabled={disabled || switchingRole || user?.role === role}
             onClick={() => void chooseRole(role)}
           >
             <span>{t(roles[role])}</span>

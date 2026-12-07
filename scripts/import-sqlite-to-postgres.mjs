@@ -58,9 +58,14 @@ const temporaryTables = [
 const optionalTables = [
   'school_issued_records',
   'auth_registration_consents',
+  'auth_support_threads',
+  'auth_support_turns',
   'school_group_notifications',
   'school_work_notifications',
   'auth_notification_reads',
+  'auth_schedule_preferences',
+  'school_group_streams',
+  'school_stream_subgroups',
   'school_student_subgroups',
   'auth_profile_photos',
   'auth_deletion_requests',
@@ -69,6 +74,8 @@ const optionalTables = [
   'school_grade_permissions',
   'school_academic_seed_map',
   'school_period_marks',
+  'school_archived_courses',
+  'school_archived_results',
   'auth_account_modes',
   ...universityTables,
 ];

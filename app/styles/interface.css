@@ -340,6 +340,54 @@ button[aria-disabled='true'] {
   line-height: 1.4;
 }
 
+input[type='file']:not([hidden]) {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--touch-target);
+  block-size: auto;
+  padding: 4px 10px 4px 4px;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-input);
+  background: var(--campus-paper);
+  color: var(--campus-muted);
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+input[type='file']:not([hidden])::file-selector-button {
+  min-block-size: calc(var(--touch-target) - 10px);
+  max-inline-size: 64%;
+  margin-inline: 0 0.65rem;
+  padding: 0.35rem 0.8rem;
+  overflow: hidden;
+  border: 1px solid var(--campus-rule);
+  border-radius: calc(var(--radius-input) - 4px);
+  background: var(--soft);
+  color: var(--campus-accent);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  cursor: inherit;
+}
+
+@media (hover: hover) {
+  input[type='file']:enabled:hover::file-selector-button {
+    background: var(--campus-selected);
+    border-color: var(--campus-accent);
+  }
+}
+
+input[type='file']:disabled {
+  cursor: not-allowed;
+}
+
 .user-name-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
@@ -388,14 +436,8 @@ button[aria-disabled='true'] {
   min-width: 0;
 }
 
-.review-filter-panel {
-  container: review-filters / inline-size;
-}
-
-@container review-filters (min-width: 740px) {
-  .review-filter-panel .control-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.control-panel .control-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 }
 
 .lesson-form {

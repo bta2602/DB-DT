@@ -5,7 +5,7 @@ SELECT l.id,l.group_id,l.subject_id,l.kind,coalesce(l.ends_at,p.ends_at)::timest
 FROM school_lessons l LEFT JOIN school_lessons p ON p.id=l.practice_id
 LEFT JOIN term_lessons n ON n.id=l.id
 WHERE l.status='scheduled' AND l.archived_at IS NULL AND l.academic_year=2026 AND l.semester=1
-AND (n.id IS NOT NULL OR (l.id LIKE 'aiu26-%' AND EXISTS
+AND (n.id IS NOT NULL OR (l.id ~ '^(x[12]-)?aiu26-' AND EXISTS
   (SELECT 1 FROM term_people u WHERE u.group_id=l.group_id)))
 AND coalesce(l.ends_at,p.ends_at)::timestamptz<='2026-12-05T23:59:59+05:00';
 CREATE INDEX ON cohort_controls(id);

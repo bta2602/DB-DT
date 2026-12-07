@@ -1,0 +1,137 @@
+// Trilingual, synthetic curricula for completed terms in the experimental dataset.
+// Two common courses and two programme modules per term, ordered by entry year.
+const common = [
+  [
+    'Академическое письмо|Академиялық жазылым|Academic writing',
+    'История Казахстана|Қазақстан тарихы|History of Kazakhstan',
+  ],
+  [
+    'Иностранный язык для академических целей|Академиялық мақсаттағы шет тілі|Academic foreign language',
+    'Основы права|Құқық негіздері|Foundations of law',
+  ],
+  ['Философия|Философия|Philosophy', 'Методы исследования|Зерттеу әдістері|Research methods'],
+  [
+    'Профессиональная коммуникация|Кәсіби коммуникация|Professional communication',
+    'Статистические методы|Статистикалық әдістер|Statistical methods',
+  ],
+  [
+    'Управление проектами|Жобаларды басқару|Project management',
+    'Предпринимательство|Кәсіпкерлік|Entrepreneurship',
+  ],
+  [
+    'Профессиональная этика|Кәсіби этика|Professional ethics',
+    'Прикладная исследовательская практика|Қолданбалы зерттеу практикасы|Applied research practice',
+  ],
+];
+const programmes = {
+  DS: [
+    'Линейная алгебра|Сызықтық алгебра|Linear algebra',
+    'Основы анализа данных|Деректерді талдау негіздері|Foundations of data analysis',
+    'Дискретные структуры|Дискретті құрылымдар|Discrete structures',
+    'Математический анализ|Математикалық талдау|Calculus',
+    'Теория вероятностей|Ықтималдықтар теориясы|Probability theory',
+    'Визуализация данных|Деректерді визуалдау|Data visualization',
+    'Численные методы|Сандық әдістер|Numerical methods',
+    'Разведочный анализ|Барлаушы талдау|Exploratory analysis',
+    'Методы оптимизации|Оңтайландыру әдістері|Optimization methods',
+    'Обработка текста|Мәтінді өңдеу|Text processing',
+    'Нейронные сети|Нейрондық желілер|Neural networks',
+    'Планирование эксперимента|Экспериментті жоспарлау|Experimental design',
+  ],
+  IS: [
+    'Основы информационных систем|Ақпараттық жүйелер негіздері|Information systems fundamentals',
+    'Программирование I|Бағдарламалау I|Programming I',
+    'Информационные процессы|Ақпараттық процестер|Information processes',
+    'Дискретная математика|Дискретті математика|Discrete mathematics',
+    'Моделирование процессов|Процестерді модельдеу|Process modelling',
+    'Системный анализ|Жүйелік талдау|Systems analysis',
+    'Проектирование интерфейсов|Интерфейстерді жобалау|Interface design',
+    'Хранилища данных|Деректер қоймалары|Data warehouses',
+    'Корпоративные приложения|Корпоративтік қолданбалар|Enterprise applications',
+    'Интеграция систем|Жүйелерді біріктіру|Systems integration',
+    'Архитектура предприятия|Кәсіпорын архитектурасы|Enterprise architecture',
+    'Управление ИТ-сервисами|АТ қызметтерін басқару|IT service management',
+  ],
+  VTIPO: [
+    'Основы электротехники|Электротехника негіздері|Electrical engineering',
+    'Введение в программирование|Бағдарламалауға кіріспе|Introduction to programming',
+    'Цифровая логика|Цифрлық логика|Digital logic',
+    'Инженерная математика|Инженерлік математика|Engineering mathematics',
+    'Архитектура ЭВМ|ЭЕМ архитектурасы|Computer architecture',
+    'Объектное программирование|Объектіге бағытталған бағдарламалау|Object-oriented programming',
+    'Микроконтроллеры|Микроконтроллерлер|Microcontrollers',
+    'Операционные системы|Операциялық жүйелер|Operating systems',
+    'Встроенные системы|Ендірілген жүйелер|Embedded systems',
+    'Компиляторы|Компиляторлар|Compilers',
+    'Распределённые вычисления|Таратылған есептеулер|Distributed computing',
+    'Тестирование ПО|Бағдарламалық қамтылымды тестілеу|Software testing',
+  ],
+  FIN: [
+    'Микроэкономика|Микроэкономика|Microeconomics',
+    'Введение в финансы|Қаржыға кіріспе|Introduction to finance',
+    'Макроэкономика|Макроэкономика|Macroeconomics',
+    'Бухгалтерский учёт|Бухгалтерлік есеп|Accounting',
+    'Деньги и кредит|Ақша және несие|Money and credit',
+    'Финансовая математика|Қаржылық математика|Financial mathematics',
+    'Государственные финансы|Мемлекеттік қаржы|Public finance',
+    'Налоги и налогообложение|Салық және салық салу|Taxation',
+    'Оценка инвестиций|Инвестицияларды бағалау|Investment appraisal',
+    'Банковское дело|Банк ісі|Banking',
+    'Финансовые риски|Қаржылық тәуекелдер|Financial risk',
+    'Корпоративная отчётность|Корпоративтік есептілік|Corporate reporting',
+  ],
+  GEO: [
+    'Общая геология|Жалпы геология|General geology',
+    'Основы картографии|Картография негіздері|Cartography fundamentals',
+    'Физическая география|Физикалық география|Physical geography',
+    'Топография|Топография|Topography',
+    'Геодезические измерения|Геодезиялық өлшеулер|Geodetic surveying',
+    'Геоинформационные системы|Геоақпараттық жүйелер|Geographic information systems',
+    'Спутниковая съёмка|Спутниктік түсірілім|Satellite imagery',
+    'Геобазы данных|Геодеректер базалары|Geodatabases',
+    'Цифровые модели рельефа|Жер бедерінің цифрлық модельдері|Digital terrain models',
+    'Анализ пространственных данных|Кеңістіктік деректерді талдау|Spatial data analysis',
+    'Веб-картография|Веб-картография|Web cartography',
+    'Геостатистика|Геостатистика|Geostatistics',
+  ],
+  GD: [
+    'Рисунок|Сурет|Drawing',
+    'Основы композиции|Композиция негіздері|Composition fundamentals',
+    'Цветоведение|Түстану|Colour theory',
+    'История искусства|Өнер тарихы|Art history',
+    'Типографика|Типографика|Typography',
+    'Цифровая иллюстрация|Цифрлық иллюстрация|Digital illustration',
+    'Дизайн изданий|Басылым дизайны|Editorial design',
+    'Проектирование знаков|Белгілерді жобалау|Symbol design',
+    'Визуальная идентичность|Визуалды сәйкестік|Visual identity',
+    'Анимационная графика|Анимациялық графика|Motion graphics',
+    'Навигационные системы|Навигациялық жүйелер|Wayfinding design',
+    'Дизайн упаковки|Қаптама дизайны|Packaging design',
+  ],
+  DM: [
+    'Основы маркетинга|Маркетинг негіздері|Marketing fundamentals',
+    'Потребительское поведение|Тұтынушы мінез-құлқы|Consumer behaviour',
+    'Цифровые каналы|Цифрлық арналар|Digital channels',
+    'Маркетинговые исследования|Маркетингтік зерттеулер|Marketing research',
+  ],
+  ECO: [
+    'Общая экология|Жалпы экология|General ecology',
+    'Биология окружающей среды|Қоршаған орта биологиясы|Environmental biology',
+    'Экология почв|Топырақ экологиясы|Soil ecology',
+    'Мониторинг вод|Су мониторингі|Water monitoring',
+  ],
+  AD: [
+    'Архитектурная графика|Сәулет графикасы|Architectural drawing',
+    'История архитектуры|Сәулет тарихы|History of architecture',
+    'Объёмная композиция|Көлемдік композиция|Spatial composition',
+    'Архитектурное макетирование|Сәулеттік макеттеу|Architectural model making',
+  ],
+};
+export const archivedCurricula = Object.entries(programmes).flatMap(([program, modules]) =>
+  common.slice(0, modules.length / 2).flatMap((subjects, index) =>
+    [...subjects, ...modules.slice(index * 2, index * 2 + 2)].map((title, slot) => {
+      const [ru, kk, en] = title.split('|');
+      return { program, term: index + 1, slot: slot + 1, ru, kk, en };
+    }),
+  ),
+);

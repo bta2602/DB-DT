@@ -2,6 +2,38 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { datesForTerm } from '../database/seeds/academic-data.mjs';
 import { ACADEMIC_SLOTS } from '../database/seeds/academic-plan.mjs';
+import { experimentCalendars } from '../scripts/aiu-academic-calendar.mjs';
+import { groupCalendarKey, teachingDay } from '../lib/studyhub/term-calendar.mjs';
+import { semesterCalendar } from '../lib/studyhub/semester-journal.mjs';
+
+test('the experimental schedule and rating gates use the admission cohort calendar', () => {
+  const settings = experimentCalendars();
+  function calendar(semester, year, track) {
+    const term = { academicYear: 2026, semester };
+    const own = groupCalendarKey(term, { intake_year: year, admission_track: track });
+    return semesterCalendar(
+      term,
+      JSON.stringify(settings.get(own) ?? settings.get('calendar:2026:' + semester)),
+    );
+  }
+  const first = calendar(1, 2026, 'college');
+  assert.equal(teachingDay(first, '2026-09-02'), false);
+  assert.equal(teachingDay(first, '2026-12-19'), true);
+  assert.equal(teachingDay(first, '2026-12-16'), false);
+  assert.equal(first.rk1OpensOn, '2026-10-26');
+  const second = calendar(1, 2025, 'school');
+  assert.equal(teachingDay(second, '2026-09-02'), true);
+  assert.equal(teachingDay(second, '2026-10-26'), false);
+  assert.equal(teachingDay(second, '2026-12-14'), false);
+  assert.equal(second.rk1OpensOn, '2026-10-19');
+  const final = calendar(2, 2024, 'college');
+  assert.equal(final.firstWeeks, 5);
+  assert.equal(final.weeks.length, 10);
+  assert.equal(final.weeks.at(-1).end, '2027-03-27');
+  assert.equal(teachingDay(final, '2027-03-15'), false);
+  assert.equal(calendar(2, 2025, 'college').weeks[0].start, '2027-02-15');
+  assert.equal(calendar(2, 2025, 'school').weeks[0].start, '2027-01-18');
+});
 
 test('The seed timetable continues until 19:25 with a break after every third pair', () => {
   assert.equal(ACADEMIC_SLOTS.length, 12);

@@ -1,5 +1,7 @@
 'use client';
 
+import { passwordHint, passwordMaxLength, passwordMinLength, passwordPattern } from '@/lib/studyhub/password-policy.mjs';
+
 import { useI18n } from './preferences';
 import Link from 'next/link';
 import { LegalLink } from './legal-dialog-context';
@@ -8,6 +10,8 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { canOpenSection, homeSection, workspaceMenu } from '@/lib/studyhub/client-utils';
+import { BirthDateField } from './birth-date-field';
+import { birthDateValue } from '@/lib/studyhub/registration.mjs';
 import { campusDate } from '@/lib/studyhub/lesson-rules.mjs';
 import { ApiError, useStudyHub } from './context';
 import { Brand, Icon } from './shared';
@@ -36,6 +40,8 @@ function AuthField({
   children?: ReactNode;
   autoComplete?: string;
   minLength?: number;
+  pattern?: string;
+  title?: string;
   maxLength?: number;
   max?: string;
   placeholder?: string;
@@ -95,7 +101,7 @@ export function AuthPage({
   returnPath?: string;
 }) {
   const { t, locale } = useI18n();
-  const { request, reloadSession, ready, now, switchingRole, error: sessionError } = useStudyHub();
+  const { authenticate, reloadSession, ready, now, switchingRole, error: sessionError } = useStudyHub();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
@@ -116,27 +122,24 @@ export function AuthPage({
         throw new ApiError(t('Пароли не совпадают.'), 422, {
           passwordConfirmation: t('Повторите тот же пароль.'),
         });
-      await request(`/api/auth/${register ? 'register' : 'login'}`, {
-        method: 'POST',
-        body: register
+      const session = await authenticate(register, register
           ? {
               ...readUserName(form),
-              birthDate: form.get('birthDate'),
+              birthDate: birthDateValue(form.get('birthDate')),
               privacyVersion: form.get('privacyVersion'),
               termsVersion: form.get('termsVersion'),
               email,
               password,
               passwordConfirmation,
             }
-          : { email, password },
-      });
-      const session = await reloadSession();
+          : { email, password });
       const home = '/' + homeSection(session.user?.role, session.user?.groupId);
       const canReturn =
         !register &&
         session.user &&
         canOpenSection(returnPath.slice(1), workspaceMenu(session.user.role, session.user.groupId));
-      router.replace(canReturn ? returnPath + window.location.search : home);
+      // The auth route redirects through the shell as soon as the session is published.
+      if (returnPath !== '/' && !canReturn) router.replace(home);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('Не удалось войти.'));
       if (cause instanceof ApiError) setFields(cause.fields);
@@ -180,8 +183,7 @@ export function AuthPage({
             >
               {register && <UserNameFields errors={fields} disabled={busy} />}
               {register && (
-                <AuthField name="birthDate" label={t('Дата рождения')} type="date"
-                  autoComplete="bday" max={campusDate(now)} error={fields.birthDate} />
+                <BirthDateField max={campusDate(now)} error={fields.birthDate} disabled={busy} />
               )}
               <AuthField
                 name="email"
@@ -197,12 +199,14 @@ export function AuthPage({
                 label={t('Пароль')}
                 type="password"
                 autoComplete={register ? 'new-password' : 'current-password'}
-                minLength={register ? 12 : undefined}
-                maxLength={128}
+                minLength={register ? passwordMinLength : undefined}
+                pattern={register ? passwordPattern : undefined}
+                title={register ? t(passwordHint) : undefined}
+                maxLength={passwordMaxLength}
                 error={fields.password}
                 hint={
                   register
-                    ? t('От 12 до 128 символов. Можно использовать слова и пробелы.')
+                    ? t(passwordHint)
                     : undefined
                 }
               >
@@ -223,7 +227,7 @@ export function AuthPage({
                   label={t('Повторите пароль')}
                   type="password"
                   autoComplete="new-password"
-                  maxLength={128}
+                  maxLength={passwordMaxLength}
                   error={fields.passwordConfirmation}
                 />
               )}

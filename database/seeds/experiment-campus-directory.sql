@@ -94,3 +94,9 @@ WITH choices AS (
 )
 INSERT INTO school_subject_buildings(subject_id,building_id)
 SELECT subject_id,building_id FROM ranked WHERE rank=1 ON CONFLICT(subject_id) DO NOTHING;
+
+-- AIU lists the accelerated computer engineering program under a separate code.
+-- https://aiu.kz/programs/bachelor/141?lang=ru
+INSERT INTO school_program_track_codes(program_code,admission_track,official_code)
+SELECT code,'college','6B06104' FROM school_programs WHERE code='VTIPO' AND official_code='6B06101'
+ON CONFLICT(program_code,admission_track) DO UPDATE SET official_code=excluded.official_code;

@@ -3,10 +3,19 @@ export const universityTables = [
   'school_buildings',
   'school_faculties',
   'school_programs',
+  'school_program_track_codes',
   'school_room_buildings',
   'school_faculty_buildings',
   'school_subject_buildings',
 ];
+
+export const programTrackCodeSchema = `
+  CREATE TABLE IF NOT EXISTS school_program_track_codes (
+    program_code TEXT NOT NULL REFERENCES school_programs(code) ON DELETE CASCADE,
+    admission_track TEXT NOT NULL CHECK(admission_track IN ('school','college')),
+    official_code TEXT NOT NULL, PRIMARY KEY(program_code,admission_track)
+  );
+`;
 
 export const universityDirectorySchema = `
   CREATE TABLE IF NOT EXISTS school_buildings (
@@ -20,6 +29,7 @@ export const universityDirectorySchema = `
     code TEXT PRIMARY KEY, official_code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
     faculty_id TEXT NOT NULL REFERENCES school_faculties(id)
   );
+  ${programTrackCodeSchema}
   CREATE TABLE IF NOT EXISTS school_room_buildings (
     room_id TEXT PRIMARY KEY REFERENCES school_rooms(id) ON DELETE CASCADE,
     building_id TEXT NOT NULL REFERENCES school_buildings(id)

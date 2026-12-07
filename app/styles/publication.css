@@ -371,10 +371,6 @@ dialog::backdrop {
 .publication-dialog-body .field {
   margin-bottom: 18px;
 }
-.publication-dialog-body input[type='file'] {
-  padding: 13px;
-  height: auto;
-}
 .publication-dialog-body .form-actions {
   flex-wrap: wrap;
 }

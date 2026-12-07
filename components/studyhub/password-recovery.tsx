@@ -1,5 +1,7 @@
 'use client';
 
+import { passwordHint, passwordMaxLength, passwordMinLength, passwordPattern } from '@/lib/studyhub/password-policy.mjs';
+
 import { useState, type FormEvent } from 'react';
 import { projectMail } from '@/lib/studyhub/legal-documents';
 import { useStudyHub } from './context';
@@ -109,8 +111,10 @@ export function RecoveryDialog({ close }: { close: () => void }) {
                     name="password"
                     type={visible ? 'text' : 'password'}
                     autoComplete="new-password"
-                    minLength={12}
-                    maxLength={128}
+                    minLength={passwordMinLength}
+                    pattern={passwordPattern}
+                    title={t(passwordHint)}
+                    maxLength={passwordMaxLength}
                     required
                     aria-describedby="recovery-password-hint"
                   />
@@ -121,7 +125,7 @@ export function RecoveryDialog({ close }: { close: () => void }) {
                   />
                 </div>
                 <small id="recovery-password-hint">
-                  {t('От 12 до 128 символов. Можно использовать слова и пробелы.')}
+                  {t(passwordHint)}
                 </small>
               </div>
               <label className="field">
@@ -130,7 +134,7 @@ export function RecoveryDialog({ close }: { close: () => void }) {
                   name="confirm"
                   type="password"
                   autoComplete="new-password"
-                  maxLength={128}
+                  maxLength={passwordMaxLength}
                   required
                 />
               </label>

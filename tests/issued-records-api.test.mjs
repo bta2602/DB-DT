@@ -7,6 +7,25 @@ import { closeDatabase, getDatabase } from '../database/connection.mjs';
 import { legalVersions } from '../lib/studyhub/legal-versions.mjs';
 import { TestClient } from './http-client.mjs';
 
+import { recordVerificationUrl } from '../lib/studyhub/record-verification.mjs';
+
+test('reprinted records from previous StudyHub sites retain the token on the configured public origin', () => {
+  const old = 'https://db-dt-experiment.netlify.app';
+  const current = 'https://studyhub-demo-dbdt.netlify.app';
+  const token = 'verified-token';
+  assert.equal(recordVerificationUrl(old, token, current + '/'), current + '/records/' + token);
+  assert.equal(recordVerificationUrl(current, token, current), current + '/records/' + token);
+  assert.equal(recordVerificationUrl(old, token, 'http://localhost:3000'), old + '/records/' + token);
+  const primary = 'https://studyhub.example.edu';
+  for (const source of [old, current]) {
+    assert.equal(recordVerificationUrl(source, token, primary), primary + '/records/' + token);
+    for (const invalid of [undefined, 'bad origin', 'http://studyhub.example.edu', primary + '/path', 'https://localhost:3000']) {
+      assert.equal(recordVerificationUrl(source, token, invalid), source + '/records/' + token);
+    }
+  }
+  assert.equal(recordVerificationUrl('https://other.example', token, current), 'https://other.example/records/' + token);
+});
+
 const baseUrl = process.env.TEST_BASE_URL;
 const issuePath = '/api/documents/issue';
 
@@ -37,7 +56,7 @@ test(
 
     const suffix = randomUUID();
     const email = 'record-' + suffix + '@example.test';
-    const password = randomUUID();
+    const password = randomUUID() + 'A9!';
     await student.session();
     await student.call('/api/auth/register', {
       method: 'POST',
@@ -62,14 +81,23 @@ test(
         await closeDatabase();
       }
     });
-    assert.equal((await post(student, body, 422)).data.error.code, 'NO_GROUP');
+    const history = '/api/documents/history';
+    async function checkPending(token) {
+      assert.equal((await post(student, body, 403)).data.error.code, 'NO_GROUP');
+      assert.equal((await student.call(history, {}, 403)).data.error.code, 'NO_GROUP');
+      assert.equal(
+        (await student.call(history + '/' + token, {}, 403)).data.error.code,
+        'NO_GROUP',
+      );
+    }
+    await checkPending('x'.repeat(32));
     const groups = (await admin.bootstrap()).groups;
     assert.ok(groups.length >= 2);
     async function transfer(group) {
       const current = (await student.session()).user;
       await admin.call('/api/users/' + user.id, {
         method: 'PATCH',
-        body: { email, role: 'student', groupId: group.id, version: current.version },
+        body: { email, role: 'student', groupId: group?.id ?? '', version: current.version },
       });
     }
     await transfer(groups[0]);
@@ -101,7 +129,6 @@ test(
     assert.notEqual(otherLanguage.verificationUrl, original.verificationUrl);
     assert.notEqual(otherLanguage.record.title, original.record.title);
 
-    const history = '/api/documents/history';
     const token = address.pathname.split('/').at(-1);
     await guest.call(history, {}, 401);
     await admin.call(history, {}, 403);
@@ -140,6 +167,9 @@ test(
     }
     await checkSnapshot(original);
     await checkSnapshot(otherLanguage);
+    await transfer(null);
+    await checkPending(token);
+    await checkSnapshot(original);
     await transfer(groups[1]);
     const { data: updated } = await post(student);
     assert.ok(updated.record.introduction.includes(groups[1].name));

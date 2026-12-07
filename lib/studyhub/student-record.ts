@@ -2,6 +2,7 @@ import type { Bootstrap, Group, User } from './api-contract';
 import { dateKey, formatFullDate } from './client-utils';
 import { translate, type Locale } from './i18n';
 import { lessonPeriod } from './lesson-rules.mjs';
+import { finalGradeFor } from './final-grade.mjs';
 import { studyProgramPrefixes } from './study-programs.mjs';
 import { recordSubjectName } from './record-subject-name';
 import { legalCopy } from './legal-documents';
@@ -110,7 +111,11 @@ export function studentRecord(
   const lessons = data.lessons.filter(
     (l) => l.groupId === group.id && l.date && !l.archivedAt && l.status !== 'cancelled',
   );
-  const marks = data.periodMarks.filter((m) => m.studentId === user.id && m.groupId === group.id);
+  const archive = (data.archivedResults ?? []).filter((m) => m.studentId === user.id);
+  const marks = [
+    ...data.periodMarks.filter((m) => m.studentId === user.id && m.groupId === group.id),
+    ...archive.map((m) => ({ ...m, finalGrade: finalGradeFor(m) })),
+  ];
   const periods = [
     ...new Set([
       current,
@@ -153,6 +158,7 @@ export function studentRecord(
   if (hasTerm(type)) record.term = termName(active, language);
 
   const planned = new Set(plans.filter((p) => periodKey(p) === active).map((p) => p.subjectId));
+  for (const mark of archive) if (periodKey(mark) === active) planned.add(mark.subjectId);
   const completed = new Map(
     lessons
       .filter(
@@ -167,10 +173,13 @@ export function studentRecord(
     marks.filter((m) => periodKey(m) === active).map((m) => [m.subjectId, m]),
   );
   const offered = new Set([...planned, ...completed.values(), ...official.keys()]);
-  const catalog = data.subjects.map((s) => ({
-    id: s.id,
-    name: recordSubjectName(s.name, language),
-  }));
+  const catalog = [
+    ...data.subjects.map((s) => ({
+      id: s.id,
+      name: recordSubjectName(s.name, language),
+    })),
+    ...archive.map((m) => ({ id: m.subjectId, name: m[language] })),
+  ];
   const subjects = catalog
     .filter((s) => offered.has(s.id))
     .sort((a, b) => a.name.localeCompare(b.name, language));
@@ -228,6 +237,9 @@ export function studentRecord(
     case 'transcript': {
       record.title = tr('Академический транскрипт');
       const sums = new Map<string, { points: number; count: number }>();
+      for (const mark of archive)
+        if (periodKey(mark) === active)
+          sums.set(mark.subjectId, { points: mark.currentScore, count: 1 });
       for (const grade of data.grades) {
         const subject = completed.get(grade.lessonId);
         if (

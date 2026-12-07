@@ -3,6 +3,8 @@
  * Этот файл описывает данные и маршруты API.
  */
 
+import type { studyProgramPrefixes } from './study-programs.mjs';
+
 export type Id = string;
 
 export type Role = 'student' | 'teacher' | 'dean' | 'admin';
@@ -36,8 +38,9 @@ export type Group = {
   name: string;
   course: number;
   curatorId: Id | null;
-  program?: 'IS' | 'VTIPO' | 'DS' | null;
+  program?: keyof typeof studyProgramPrefixes | null;
   intakeYear?: number | null;
+  admissionTrack?: 'school' | 'college';
   language?: TeachingLanguage | null;
   version: number;
 };
@@ -51,6 +54,9 @@ export type Subject = {
 export type Room = {
   id: Id;
   name: string;
+  buildingId?: Id | null;
+  buildingName?: string | null;
+  inDeanBuilding?: boolean | number;
   capacity: number | null;
   number?: string | null;
   floor?: number | null;
@@ -181,6 +187,8 @@ export type PeriodMarksInput = JournalPeriod & {
 };
 
 export type SemesterJournalEntry = {
+  lessonId?: Id;
+  assignmentIds?: Id[];
   id: Id;
   kind: 'lesson' | 'assignment';
   category: 'lecture' | 'practice' | 'srsp';

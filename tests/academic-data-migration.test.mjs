@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { migrateSqliteStudyPrograms } from '../database/migrations/study-programs.mjs';
+import { migrateSqliteAdmission } from '../database/migrations/group-admission.mjs';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
@@ -7,6 +9,55 @@ import {
   migrateSqliteAcademic,
 } from '../database/migrations/academic-data.mjs';
 import { migrateSqliteAcademic as migrateBackendAcademicRules } from '../database/migrations/academic-rules.mjs';
+
+test('the same program, language and intake can enroll school and college cohorts separately', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec(`CREATE TABLE school_groups(id TEXT PRIMARY KEY, program TEXT, intake_year INTEGER, language TEXT);
+    CREATE UNIQUE INDEX school_group_academic_identity ON school_groups(program,intake_year,language);
+    INSERT INTO school_groups VALUES ('old','DS',2026,'kk');`);
+  migrateSqliteAdmission(db);
+  migrateSqliteAdmission(db);
+  assert.equal(
+    db.prepare('SELECT admission_track FROM school_groups').get().admission_track,
+    'school',
+  );
+  const insert = db.prepare("INSERT INTO school_groups VALUES (?,'DS',2026,'kk',?)");
+  insert.run('new', 'college');
+  assert.throws(() => insert.run('duplicate', 'college'), /UNIQUE/);
+  assert.throws(() => insert.run('invalid', 'unknown'), /CHECK/);
+});
+
+test('program upgrade preserves group links, indexes, views and triggers and permits the new codes', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    CREATE TABLE school_groups(id TEXT PRIMARY KEY, program TEXT CHECK(program IN ('IS','VTIPO','DS')));
+    CREATE UNIQUE INDEX program_lookup ON school_groups(program);
+    CREATE TABLE students(id TEXT PRIMARY KEY, group_id TEXT REFERENCES school_groups(id));
+    CREATE TABLE audit(program TEXT);
+    CREATE TRIGGER log_program AFTER UPDATE ON school_groups BEGIN INSERT INTO audit VALUES(NEW.program); END;
+    CREATE VIEW group_list AS SELECT program FROM school_groups;
+    INSERT INTO school_groups VALUES ('existing','IS');
+    INSERT INTO students VALUES ('student','existing');
+  `);
+  assert.equal(migrateSqliteStudyPrograms(db).migrated, true);
+  assert.equal(migrateSqliteStudyPrograms(db).migrated, false);
+  for (const program of ['FIN', 'GEO', 'GD']) {
+    db.prepare('UPDATE school_groups SET program=?').run(program);
+    assert.equal(db.prepare('SELECT program FROM group_list').get().program, program);
+    assert.throws(
+      () => db.prepare('INSERT INTO school_groups VALUES (?,?)').run('other', program),
+      /UNIQUE/,
+    );
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM audit').get().n, 3);
+  assert.equal(db.prepare('SELECT group_id FROM students').get().group_id, 'existing');
+  assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  assert.throws(() => db.exec("UPDATE school_groups SET program='UNKNOWN'"), /CHECK/);
+});
 
 function legacyFixture() {
   const db = new DatabaseSync(':memory:');

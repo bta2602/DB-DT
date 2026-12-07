@@ -6,6 +6,7 @@ export type ScheduleFilters = {
   teacher: string;
   subject: string;
   room: string;
+  building?: string;
   kind: string;
   mode: 'day' | 'week';
 };
@@ -16,7 +17,7 @@ export const emptyScheduleFilters: ScheduleFilters = {
   subject: '',
   room: '',
   kind: '',
-  mode: 'day',
+  mode: 'week',
 };
 
 export function isScheduleFilters(value: unknown): value is ScheduleFilters {
@@ -26,6 +27,7 @@ export function isScheduleFilters(value: unknown): value is ScheduleFilters {
     ['group', 'teacher', 'subject', 'room', 'kind'].every(
       (key) => typeof record[key] === 'string',
     ) &&
+    (record.building === undefined || typeof record.building === 'string') &&
     (record.mode === 'day' || record.mode === 'week')
   );
 }
@@ -48,6 +50,7 @@ export function scheduleScope(data: Bootstrap, user: User | null) {
   const subjectIds = new Set([...lessons, ...assignments].map((item) => item.subjectId));
   const teacherIds = new Set([...lessons, ...assignments].map((item) => item.teacherId));
   const roomIds = new Set(lessons.map((item) => item.roomId));
+  const rooms = data.rooms.filter((item) => schoolWide || roomIds.has(item.id));
   return {
     lessons,
     groups: data.groups.filter((item) => schoolWide || groupIds.has(item.id)),
@@ -55,7 +58,8 @@ export function scheduleScope(data: Bootstrap, user: User | null) {
     teachers: data.users.filter(
       (item) => isInstructorRole(item.role) && (schoolWide || teacherIds.has(item.id)),
     ),
-    rooms: data.rooms.filter((item) => schoolWide || roomIds.has(item.id)),
+    rooms,
+    roomBuildings: new Map(rooms.map((room) => [room.id, room.buildingId])),
     kinds: [...new Set(lessons.map((item) => item.kind))].sort(),
   };
 }
@@ -67,11 +71,19 @@ export function normalizeScheduleFilters(
 ): ScheduleFilters {
   const available = (items: { id: string }[], id: string) =>
     items.some((item) => item.id === id) ? id : '';
+  const building =
+    value.building && scope.rooms.some((room) => room.buildingId === value.building)
+      ? value.building
+      : '';
   return {
     group: user?.role === 'student' ? '' : available(scope.groups, value.group),
     teacher: user?.role === 'teacher' ? '' : available(scope.teachers, value.teacher),
     subject: available(scope.subjects, value.subject),
-    room: available(scope.rooms, value.room),
+    ...(building ? { building } : {}),
+    room: available(
+      building ? scope.rooms.filter((room) => room.buildingId === building) : scope.rooms,
+      value.room,
+    ),
     kind: scope.kinds.includes(value.kind) ? value.kind : '',
     mode: value.mode,
   };
@@ -80,15 +92,14 @@ export function normalizeScheduleFilters(
 export function matchesScheduleFilters(
   lesson: Lesson,
   filters: ScheduleFilters,
-  lessons: readonly Lesson[] = [],
+  buildings: ReadonlyMap<string, string | null | undefined> = new Map(),
 ) {
-  const roomId = lesson.practiceId
-    ? lessons.find((item) => item.id === lesson.practiceId)?.roomId
-    : lesson.roomId;
+  const roomId = lesson.kind === 'srsp' ? null : lesson.roomId;
   return (
     (!filters.group || lesson.groupId === filters.group) &&
     (!filters.teacher || lesson.teacherId === filters.teacher) &&
     (!filters.subject || lesson.subjectId === filters.subject) &&
+    (!filters.building || (!!roomId && buildings.get(roomId) === filters.building)) &&
     (!filters.room || roomId === filters.room) &&
     (!filters.kind || lesson.kind === filters.kind)
   );

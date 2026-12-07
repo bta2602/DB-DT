@@ -7,10 +7,12 @@ import type {
   SemesterJournalEntry,
 } from '@/lib/studyhub/api-contract';
 import { journalDate } from '@/lib/studyhub/journal-columns';
+import { dateKey } from '@/lib/studyhub/client-utils';
 import { nextSort, type SortState } from '@/lib/studyhub/table-sort';
 import { academicTypeLabel } from '@/lib/studyhub/teacher-filters';
 import { useI18n } from './preferences';
 import { SortHeading } from './sort-heading';
+import { useStudyHub } from './context';
 import styles from './student-journal.module.css';
 
 export type JournalView = 'weekly' | 'results';
@@ -93,7 +95,9 @@ function Entry({
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const matches =
     entry.kind === 'assignment' &&
-    entry.id === highlight?.assignmentId &&
+    highlight &&
+    (entry.id === highlight.assignmentId ||
+      entry.assignmentIds?.includes(highlight.assignmentId)) &&
     student.id === highlight.studentId;
   const label = typeof entry.mark === 'number' ? format.format(entry.mark) : t(entry.mark ?? '—');
   const date = journalDate(entry.date);
@@ -103,6 +107,7 @@ function Entry({
     <div
       className={styles.entry}
       data-highlight={matches && highlight.active ? true : undefined}
+      data-graded={typeof entry.mark === 'number' || undefined}
       ref={matches ? highlight.ref : undefined}
       tabIndex={matches ? -1 : undefined}
     >
@@ -154,6 +159,9 @@ export function JournalMatrix({
 }) {
   const { locale, t } = useI18n();
   const showNames = Boolean(sort);
+  const { now } = useStudyHub();
+  const today = dateKey(new Date(now));
+  const currentWeek = weeks.find((week) => week.start <= today && today <= week.end)?.number;
   const outside = students.flatMap((student) =>
     student.entries.filter((entry) => entry.week === null).map((entry) => ({ student, entry })),
   );
@@ -188,7 +196,10 @@ export function JournalMatrix({
               {weeks.map((week) => {
                 const label = t('Неделя {number}', { number: week.number });
                 const heading = (
-                  <span className={styles.weekLabel}>
+                  <span
+                    className={styles.weekLabel}
+                    aria-current={week.number === currentWeek ? 'date' : undefined}
+                  >
                     <strong>{label}</strong>
                     <span className={styles.date}>
                       {journalDate(week.start)}–{journalDate(week.end)}
@@ -198,7 +209,7 @@ export function JournalMatrix({
                 return sort && onSort ? (
                   <SortHeading
                     key={week.number}
-                    label={label}
+                    label={week.number === currentWeek ? `${label} · ${t('Сегодня')}` : label}
                     column={String(week.number)}
                     sort={sort}
                     onSort={(key) => onSort(nextSort(sort, key))}
@@ -238,6 +249,7 @@ export function JournalMatrix({
                       return (
                         <td
                           key={week.number}
+                          data-current={week.number === currentWeek || undefined}
                           className={week.number === 8 ? styles.sectionBreak : undefined}
                         >
                           {entries.length ? (
@@ -270,7 +282,9 @@ export function JournalMatrix({
             outside.some(
               ({ student, entry }) =>
                 entry.kind === 'assignment' &&
-                entry.id === highlight?.assignmentId &&
+                highlight &&
+                (entry.id === highlight.assignmentId ||
+                  entry.assignmentIds?.includes(highlight.assignmentId)) &&
                 student.id === highlight.studentId,
             ) || undefined
           }

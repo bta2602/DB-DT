@@ -33,12 +33,10 @@ export function ScheduleLessonCard({
   const status = lessonStatus(lesson, now ?? snapshotTime);
   const schedule = lessonSchedule(lesson, data.lessons);
   const group = data.groups.find((item) => item.id === lesson.groupId)?.name;
-  const room = schedule.roomId
-    ? data.rooms.find((item) => item.id === schedule.roomId)?.name
-    : null;
+  const room = schedule.roomId ? data.rooms.find((item) => item.id === schedule.roomId) : null;
 
   return (
-    <article className={styles.lesson} data-status={status}>
+    <article className={styles.lesson} data-status={status} data-kind={lesson.kind}>
       <button
         type="button"
         className={styles.summary}
@@ -47,8 +45,12 @@ export function ScheduleLessonCard({
         onClick={() => setExpanded((value) => !value)}
       >
         <span className={styles.time}>
-          {formatTime(schedule.startsAt)}
-          {schedule.endsAt && <small>{formatTime(schedule.endsAt)}</small>}
+          <time dateTime={schedule.startsAt || undefined}>{formatTime(schedule.startsAt)}</time>
+          {schedule.endsAt && (
+            <small>
+              <time dateTime={schedule.endsAt}>{formatTime(schedule.endsAt)}</time>
+            </small>
+          )}
         </span>
         <span className={styles.subject}>
           <strong id={subjectId}>{subject}</strong>
@@ -56,8 +58,9 @@ export function ScheduleLessonCard({
             <span>{t(lessonKindLabel(lesson.kind))}</span>
             {group && <span>{group}</span>}
             {room && (
-              <span>
-                {t('Аудитория')} {room}
+              <span className={styles.room}>
+                <Icon name="pin" className="sm" />
+                {room.number ? `${t('Аудитория')} ${room.number}` : room.name}
               </span>
             )}
           </span>
@@ -83,7 +86,7 @@ export function ScheduleLessonCard({
           {schedule.roomId && (
             <div>
               <dt>{t('Аудитория')}</dt>
-              <dd>{room || '—'}</dd>
+              <dd>{room?.name || '—'}</dd>
             </div>
           )}
         </dl>

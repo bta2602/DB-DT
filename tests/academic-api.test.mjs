@@ -276,7 +276,37 @@ test(
         method: 'POST',
         body: { name: `Декан ${tag}`, email: deanEmail, password, role: 'dean', groupId: null },
       });
-      assert.equal((await dean.login(deanEmail, password)).user.role, 'dean');
+      const { user: deanUser } = await dean.login(deanEmail, password);
+      assert.equal(deanUser.role, 'dean');
+      assert.ok(
+        !process.env.DATABASE_URL && process.env.STUDYHUB_DATA_DIR,
+        'Expected isolated SQLite test directory',
+      );
+      const { getDatabase } = await import('../database/connection.mjs');
+      const db = await getDatabase();
+      const buildingId = 'building-' + tag;
+      const facultyId = 'faculty-' + tag;
+      await db.transaction(async (tx) => {
+        await tx
+          .prepare('INSERT INTO school_buildings VALUES (?,?,?)')
+          .run(buildingId, buildingId, 'Campus');
+        await tx
+          .prepare('INSERT INTO school_faculties VALUES (?,?,?,?)')
+          .run(facultyId, facultyId, tag, deanUser.id);
+        await tx
+          .prepare('INSERT INTO school_faculty_buildings VALUES (?,?)')
+          .run(facultyId, buildingId);
+        await tx
+          .prepare('INSERT INTO school_room_buildings VALUES (?,?)')
+          .run(common.roomId, buildingId);
+      });
+      t.after(() =>
+        db.transaction(async (tx) => {
+          await tx.prepare('DELETE FROM school_room_buildings WHERE room_id=?').run(common.roomId);
+          await tx.prepare('DELETE FROM school_faculties WHERE id=?').run(facultyId);
+          await tx.prepare('DELETE FROM school_buildings WHERE id=?').run(buildingId);
+        }),
+      );
       const schedule = await dean.bootstrap();
       assert.ok(schedule.groups.some((group) => group.id === common.groupId));
       assert.ok(schedule.subjects.some((subject) => subject.id === common.subjectId));

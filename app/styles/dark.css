@@ -1,39 +1,41 @@
-/* Hallmark · theme: Coral (by request) · dark adaptation. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: oklch(19% 0.01 40);
-  --white: oklch(24% 0.013 40);
-  --surface-alt: oklch(28% 0.015 42);
-  --ink: var(--color-board-type);
-  --muted: oklch(77% 0.016 55);
-  --green: var(--color-accent);
-  --dark: var(--color-paper);
-  --soft: oklch(32% 0.045 30);
-  --line: oklch(39% 0.02 46);
-  --line-strong: oklch(50% 0.02 47);
-  --control-border: oklch(63% 0.02 49);
-  --focus: var(--color-accent);
-  --amber: #f2cc93;
-  --amber-bg: #463b26;
-  --blue: #c1d9ee;
-  --blue-bg: #293e4e;
-  --red: #f8bcb0;
-  --red-bg: #4b352f;
-  --shadow: 0 20px 60px oklch(7% 0.01 40 / 0.62);
-  --elevation: none;
-  --overlay-scrim: oklch(7% 0.01 40 / 0.8);
-  --active-surface: oklch(33% 0.021 42);
-  --control-surface: oklch(29% 0.019 43);
-  --primary-fill: var(--color-paper-2);
-  --primary-fill-hover: var(--color-paper);
-  --on-primary: var(--color-ink);
-  --tex-cotton: none;
-  --tex-desk: none;
-  --edge-stock: inset 0 1px 0 var(--line), 0 0 0 1px var(--line);
-  --press-groove: inset 0 1px 4px oklch(7% 0.01 40 / 0.4);
-  --cast-stock: 0 0 0 transparent;
-  --cast-stock-lift: 0 0 0 transparent;
-  --brand-gradient: var(--primary-fill);
+  --bg: #131726;
+  --white: #22283a;
+  --surface-alt: #272e44;
+  --ink: #f0f2fa;
+  --dark: #e4e8ff;
+  --muted: #b0b8ce;
+  --green: #b4b3ff;
+  --soft: #303455;
+  --line: #384158;
+  --line-strong: #4d5874;
+  --control-border: #68748e;
+  --focus: #b3b2ff;
+  --amber: #f3cb87;
+  --amber-bg: #443725;
+  --blue: #b4d0ff;
+  --blue-bg: #263753;
+  --red: #ffb3c0;
+  --red-bg: #4c2e3d;
+  --success: #98debf;
+  --success-bg: #203e37;
+  --campus-glass: rgb(33 39 59 / 76%);
+  --campus-glass-edge: rgb(185 200 247 / 15%);
+  --campus-curve: rgb(143 159 203 / 9%);
+  --campus-glass-raised: rgb(34 40 59 / 93%);
+  --campus-wash:
+    radial-gradient(ellipse at 95% 2%, #273956, transparent 47%),
+    radial-gradient(ellipse at 20% 4%, #252642, transparent 45%),
+    linear-gradient(140deg, #181d30, #121623 70%);
+  --shadow-card: 0 6px 22px -12px rgb(0 0 0 / 46%);
+  --shadow: 0 25px 90px -20px rgb(0 0 0 / 70%);
+  --overlay-scrim: rgb(6 9 20 / 60%);
+  --active-surface: #353b54;
+  --control-surface: #2b3249;
+  --primary-fill: #aaa8ff;
+  --primary-fill-hover: #c0beff;
+  --on-primary: #191a38;
 }
 [data-theme='dark'] button:focus-visible,
 [data-theme='dark'] a:focus-visible,

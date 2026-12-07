@@ -51,6 +51,9 @@ export function PreferencesProvider({
     const next = normalizeTheme(value);
     updateTheme(next);
     document.documentElement.dataset.theme = next;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', next === 'dark' ? '#131726' : '#eff1f8');
     persist(THEME_COOKIE, next);
   }, []);
   const t = useCallback(

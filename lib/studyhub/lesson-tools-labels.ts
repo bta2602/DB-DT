@@ -16,8 +16,7 @@ export const lessonToolsLabels = {
     lecture: 'Лекционная аудитория',
     laboratory: 'Лаборатория',
     ordinary: 'Обычная аудитория',
-    inherited:
-      'Дата, время и аудитория СРСП берутся из выбранной практики. При переносе практики они обновятся автоматически.',
+    inherited: 'СРСП проходит в день выбранной практики, без времени и аудитории.',
     independent:
       'Изменения относятся только к этому занятию. При переносе практики связанные СРСП последуют за ней; лекции не изменятся.',
     hide: 'Скрыть занятие',
@@ -49,8 +48,7 @@ export const lessonToolsLabels = {
     lecture: 'Дәріс аудиториясы',
     laboratory: 'Зертхана',
     ordinary: 'Кәдімгі аудитория',
-    inherited:
-      'СОӨЖ күні, уақыты және аудиториясы таңдалған практикадан алынады. Практика ауысқанда олар автоматты түрде жаңарады.',
+    inherited: 'СОӨЖ таңдалған практиканың күніне қойылады. Уақыт пен аудитория белгіленбейді.',
     independent:
       'Өзгерістер тек осы сабаққа қатысты. Практика ауысқанда оған байланысты СОӨЖ де ауысады; дәрістер өзгермейді.',
     hide: 'Сабақты жасыру',
@@ -82,8 +80,7 @@ export const lessonToolsLabels = {
     lecture: 'Lecture hall',
     laboratory: 'Laboratory',
     ordinary: 'Classroom',
-    inherited:
-      'SRSP uses the date, time and room of the selected practice. Moving the practice updates them automatically.',
+    inherited: 'Independent study follows the practice date, with no assigned time or room.',
     independent:
       'Changes apply to this lesson only. Linked SRSP follows a rescheduled practice; lectures remain unchanged.',
     hide: 'Hide lesson',

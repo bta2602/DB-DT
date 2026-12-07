@@ -1,9 +1,11 @@
 'use client';
 
-import { useId } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from './preferences';
 import { Icon } from './shared';
 import type { Locale } from '@/lib/studyhub/i18n';
+
+const languageNames: Record<Locale, string> = { ru: 'Русский', kk: 'Қазақша', en: 'English' };
 
 export function SkipLink() {
   const { t } = useI18n();
@@ -16,25 +18,88 @@ export function SkipLink() {
 
 export function PreferenceControls() {
   const { t, locale, setLocale, theme, setTheme } = useI18n();
-  const id = useId();
+  const [open, setOpen] = useState(false);
+  const picker = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    picker.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+    function dismiss(event: PointerEvent) {
+      if (!picker.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [open]);
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
   const themeLabel = t(theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему');
   return (
     <div className="preference-controls" role="group" aria-label={t('Настройки интерфейса')}>
-      <label className="sr-only" htmlFor={id}>
-        {t('Язык интерфейса')}
-      </label>
-      <select id={id} value={locale} onChange={(event) => setLocale(event.target.value as Locale)}>
-        <option value="ru" lang="ru">
-          Русский
-        </option>
-        <option value="kk" lang="kk">
-          Қазақша
-        </option>
-        <option value="en" lang="en">
-          English
-        </option>
-      </select>
+      <div
+        className="language-picker"
+        ref={picker}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && open) {
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(false);
+            trigger.current?.focus();
+          }
+          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          if (!open) {
+            setOpen(true);
+            return;
+          }
+          const options = Array.from(
+            event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
+          );
+          const index = options.indexOf(document.activeElement as HTMLButtonElement);
+          const next =
+            event.key === 'Home'
+              ? 0
+              : event.key === 'End'
+                ? options.length - 1
+                : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+          options[next]?.focus();
+        }}
+      >
+        <button
+          ref={trigger}
+          type="button"
+          className="language-trigger"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={t('Язык интерфейса') + ' · ' + languageNames[locale]}
+          onClick={() => setOpen(!open)}
+        >
+          <span lang={locale}>{languageNames[locale]}</span>
+          <Icon name="down" className="sm" />
+        </button>
+        {open && (
+          <div className="language-options" role="menu" aria-label={t('Язык интерфейса')}>
+            {(Object.keys(languageNames) as Locale[]).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="menuitemradio"
+                aria-checked={option === locale}
+                lang={option}
+                onClick={() => {
+                  setLocale(option);
+                  setOpen(false);
+                  trigger.current?.focus();
+                }}
+              >
+                {languageNames[option]}
+                {option === locale && <Icon name="check" className="sm" />}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <button
         type="button"
         className="theme-toggle"

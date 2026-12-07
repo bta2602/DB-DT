@@ -2,15 +2,24 @@
 
 import { useI18n } from './preferences';
 
-import Link from 'next/link';
+import { GroupIdentityFields, readGroupIdentity } from './group-identity-fields';
 import { SearchSelect } from './search-select';
 import { SearchField } from './search-field';
+import { calendarCopy, roomBuildings } from '@/lib/studyhub/buildings';
 import { SortHeading } from './sort-heading';
 import { sortRows, nextSort, type SortState } from '@/lib/studyhub/table-sort';
 import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { LessonEditor } from './lesson-editor';
 import { ScheduleLessonCard } from './schedule-lesson-card';
+import { ScheduleCalendar } from './schedule-calendar';
 import scheduleStyles from './schedule.module.css';
+import todayStyles from './today.module.css';
+import {
+  DashboardHeader,
+  DashboardWeek,
+  DashboardPanel,
+  dashboardLabels,
+} from './dashboard-summary';
 import registerStyles from './academic-register.module.css';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type {
@@ -121,10 +130,30 @@ function LessonFilters({
       />
       {full && (
         <>
+          {(user?.role === 'admin' || user?.role === 'dean') && (
+            <Field label={calendarCopy[locale].building}>
+              <select
+                disabled={disabled}
+                value={filters.building || ''}
+                onChange={(event) =>
+                  onChange({ ...filters, building: event.target.value, room: '' })
+                }
+              >
+                <option value="">{calendarCopy[locale].allBuildings}</option>
+                {roomBuildings(scope.rooms).map((item) => (
+                  <option value={item.id} key={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <SearchSelect
             resetKey={resetKey}
             label={t('Аудитория')}
-            options={scope.rooms}
+            options={scope.rooms.filter(
+              (room) => !filters.building || room.buildingId === filters.building,
+            )}
             placeholder={labels.allRooms}
             value={filters.room}
             disabled={disabled}
@@ -245,7 +274,6 @@ export function LessonList({
           <article className={scheduleStyles.overviewLesson} key={lesson.id} data-status={status}>
             <div className={scheduleStyles.time}>
               {lesson.kind === 'srsp' ? t('СРСП') : formatTime(schedule.startsAt)}
-              {lesson.kind === 'srsp' && <small>{formatTime(schedule.startsAt)}</small>}
               {schedule.endsAt && <small>{formatTime(schedule.endsAt)}</small>}
             </div>
             <div className={scheduleStyles.subject}>
@@ -344,6 +372,7 @@ function DirectoryEditor({
   const { data, mutate, notify } = useStudyHub();
   const oldUser = kind === 'users' ? (item as User | undefined) : undefined;
   const oldGroup = kind === 'groups' ? (item as Group | undefined) : undefined;
+  const structuredGroup = kind === 'groups' && (!oldGroup || !!oldGroup.program);
   const oldRoom = kind === 'rooms' ? (item as Room | undefined) : undefined;
   const [role, setRole] = useState<Role>(oldUser?.role || (forLesson ? 'teacher' : 'student'));
   const [showPassword, setShowPassword] = useState(false);
@@ -383,7 +412,7 @@ function DirectoryEditor({
     }
     if (kind === 'groups')
       Object.assign(body, {
-        course: Number(value('course')),
+        ...(structuredGroup ? readGroupIdentity(fields) : { course: Number(value('course')) }),
         curatorId: value('curatorId') || null,
       });
     if (kind === 'rooms') body.capacity = value('capacity') ? Number(value('capacity')) : null;
@@ -452,6 +481,8 @@ function DirectoryEditor({
           </>
         ) : kind === 'users' ? (
           <UserNameFields user={oldUser} errors={nameErrors} disabled={busy} />
+        ) : structuredGroup ? (
+          <GroupIdentityFields group={oldGroup} />
         ) : (
           <Field label={t('Название')}>
             <input name="name" required maxLength={120} defaultValue={item?.name || ''} />
@@ -524,16 +555,18 @@ function DirectoryEditor({
         )}
         {kind === 'groups' && (
           <>
-            <Field label={t('Курс')}>
-              <input
-                name="course"
-                type="number"
-                min={1}
-                max={6}
-                required
-                defaultValue={oldGroup?.course || 1}
-              />
-            </Field>
+            {!structuredGroup && (
+              <Field label={t('Курс')}>
+                <input
+                  name="course"
+                  type="number"
+                  min={1}
+                  max={6}
+                  required
+                  defaultValue={oldGroup?.course || 1}
+                />
+              </Field>
+            )}
             <SearchField
               label={t('Куратор')}
               name="curatorId"
@@ -579,21 +612,37 @@ export function AdminOverview() {
   const scope = scheduleScope(data, user);
   const filters = normalizeScheduleFilters(selection, scope, user);
   const labels = scheduleFilterLabels[locale];
+  const copy = dashboardLabels[locale];
   const filtered = scope.lessons.filter((lesson) =>
-    matchesScheduleFilters(lesson, filters, data.lessons),
+    matchesScheduleFilters(lesson, filters, scope.roomBuildings),
   );
   const active = filtered
     .filter((lesson) => lessonStatus(lesson, now) === 'current')
     .sort((a, b) => lessonSortKey(a, data.lessons).localeCompare(lessonSortKey(b, data.lessons)));
   const today = dateKey(new Date(now));
-  const next = filtered
-    .filter((lesson) => lessonStatus(lesson, now) === 'upcoming' && lessonDay(lesson) === today)
+  const upcoming = filtered
+    .filter((lesson) => lessonStatus(lesson, now) === 'upcoming')
     .sort((a, b) => lessonSortKey(a, data.lessons).localeCompare(lessonSortKey(b, data.lessons)));
+  const upcomingDay = upcoming.length ? lessonDay(upcoming[0]) : today;
+  const next = upcoming.filter((lesson) => lessonDay(lesson) === upcomingDay);
   return (
     <div className={registerStyles.workspace}>
-      <PageHeading
-        title={t('Обзор занятий')}
-        description={t('Кто сейчас на занятии, в какой группе и аудитории.')}
+      <DashboardHeader
+        metrics={[
+          {
+            label: copy.students,
+            value: data.users.filter((person) => person.role === 'student').length,
+            icon: 'users',
+            href: '/people',
+            linkText: copy.goPeople,
+          },
+          { label: copy.groups, value: scope.groups.length, icon: 'book' },
+          {
+            label: copy.rooms,
+            value: scope.rooms.length,
+            icon: 'building',
+          },
+        ]}
         action={
           <button type="button" className="button primary" onClick={() => setEditing('new')}>
             <Icon name="plus" className="sm" />
@@ -602,64 +651,77 @@ export function AdminOverview() {
         }
       />
       <SetupHint onOpen={() => setEditing('new')} />
-      <div className={`control-panel ${registerStyles.filters}`}>
-        <div className="control-grid">
-          <LessonFilters
-            filters={filters}
-            resetKey={filterResetKey}
-            onChange={setSelection}
-            scope={scope}
-            user={user}
-          />
+      <details className={todayStyles.filters}>
+        <summary>
+          <Icon name="settings" className="sm" />
+          {copy.filters}
+        </summary>
+        <div className={`control-panel ${registerStyles.filters}`}>
+          <div className="control-grid">
+            <LessonFilters
+              filters={filters}
+              resetKey={filterResetKey}
+              onChange={setSelection}
+              scope={scope}
+              user={user}
+            />
+          </div>
+          <div className="control-actions">
+            <p className="control-status" role="status">
+              {labels.results}: {active.length + next.length}
+            </p>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setSelection(emptyScheduleFilters);
+                setFilterResetKey((key) => key + 1);
+              }}
+            >
+              {labels.reset}
+            </button>
+          </div>
         </div>
-        <div className="control-actions">
-          <p className="control-status" role="status">
-            {labels.results}: {active.length + next.length}
+        <Statistics
+          items={[
+            [active.length, t('Занятий идут сейчас')],
+            [new Set(active.map((lesson) => lesson.teacherId)).size, t('Преподавателей на парах')],
+            [
+              new Set(active.map((lesson) => lesson.roomId).filter(Boolean)).size,
+              labels.occupiedRooms,
+            ],
+          ]}
+        />
+      </details>
+      <div className={todayStyles.dashboardGrid}>
+        <DashboardPanel
+          title={active.length ? t('Сейчас на занятиях') : t('Следующие занятия')}
+          icon="clock"
+        >
+          <p className={todayStyles.day}>
+            {formatDate(active.length ? today : upcomingDay, locale)}
           </p>
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
-              setSelection(emptyScheduleFilters);
-              setFilterResetKey((key) => key + 1);
-            }}
+          <LessonList
+            lessons={active.length ? active : next.slice(0, 4)}
+            now={now}
+            onEdit={setEditing}
+          />
+        </DashboardPanel>
+        <DashboardWeek lessons={filtered} />
+        {active.length > 0 && (
+          <DashboardPanel
+            title={t('Следующие занятия')}
+            icon="calendar"
+            href="/schedule"
+            linkText={copy.timetable}
           >
-            {labels.reset}
-          </button>
+            <LessonList lessons={next.slice(0, 4)} now={now} onEdit={setEditing} />
+          </DashboardPanel>
+        )}
+        <div className={todayStyles.managedNotices}>
+          <AnnouncementsPanel />
         </div>
       </div>
-      <Statistics
-        items={[
-          [active.length, t('Занятий идут сейчас')],
-          [new Set(active.map((lesson) => lesson.teacherId)).size, t('Преподавателей на парах')],
-          [
-            new Set(active.map((lesson) => lesson.roomId).filter(Boolean)).size,
-            labels.occupiedRooms,
-          ],
-        ]}
-      />
-      <div className={registerStyles.overviewSections}>
-        <section className={registerStyles.section}>
-          <div className={registerStyles.sectionHeader}>
-            <h2>{t('Сейчас на занятиях')}</h2>
-            <time dateTime={new Date(now).toISOString()} className={registerStyles.snapshot}>
-              <span>{formatDate(new Date(now).toISOString(), locale)}</span>
-              <strong>{formatTime(new Date(now).toISOString())}</strong>
-            </time>
-          </div>
-          <LessonList lessons={active} now={now} onEdit={setEditing} />
-        </section>
-        <section className={registerStyles.section}>
-          <div className={registerStyles.sectionHeader}>
-            <h2>{t('Следующие занятия')}</h2>
-            <Link href="/schedule" className="button small">
-              {t('Расписание')}
-            </Link>
-          </div>
-          <LessonList lessons={next.slice(0, 6)} now={now} onEdit={setEditing} />
-        </section>
-      </div>
-      <AnnouncementsPanel />
       {editing && (
         <LessonEditor
           lesson={editing === 'new' ? undefined : editing}
@@ -686,7 +748,7 @@ export function SchedulePage() {
   const filters = normalizeScheduleFilters(storage.value, scope, user);
   const mode = filters.mode;
   const filtered = scope.lessons.filter((lesson) =>
-    matchesScheduleFilters(lesson, filters, data.lessons),
+    matchesScheduleFilters(lesson, filters, scope.roomBuildings),
   );
   const [editing, setEditing] = useState<Lesson | 'new' | null>(null);
   const admin = user?.role === 'admin';
@@ -716,18 +778,46 @@ export function SchedulePage() {
   const shown = [...lessonsByDay.values()].reduce((count, lessons) => count + lessons.length, 0);
   return (
     <div className={`${registerStyles.workspace} ${scheduleStyles.page}`}>
-      <PageHeading
-        title={t('Расписание')}
-        description={t('Занятия, преподаватели и аудитории.')}
-        action={
-          canCreateLesson && (
+      {user?.role === 'dean' ? (
+        <DashboardHeader
+          metrics={[
+            {
+              label: dashboardLabels[locale].groups,
+              value: scope.groups.length,
+              icon: 'users',
+            },
+            {
+              label: dashboardLabels[locale].teachers,
+              value: scope.teachers.length,
+              icon: 'user',
+            },
+            {
+              label: dashboardLabels[locale].rooms,
+              value: scope.rooms.length,
+              icon: 'building',
+            },
+          ]}
+          action={
             <button type="button" className="button primary" onClick={() => setEditing('new')}>
               <Icon name="plus" className="sm" />
               {t('Добавить занятие')}
             </button>
-          )
-        }
-      />
+          }
+        />
+      ) : (
+        <PageHeading
+          title={t('Расписание')}
+          description={t('Занятия, преподаватели и аудитории.')}
+          action={
+            canCreateLesson && (
+              <button type="button" className="button primary" onClick={() => setEditing('new')}>
+                <Icon name="plus" className="sm" />
+                {t('Добавить занятие')}
+              </button>
+            )
+          }
+        />
+      )}
       <div className={`control-panel ${registerStyles.filters} ${scheduleStyles.controls}`}>
         <div className={`control-actions schedule-controls ${scheduleStyles.calendarBar}`}>
           <Field label={t('Дата')}>
@@ -768,61 +858,50 @@ export function SchedulePage() {
             ))}
           </div>
         </div>
-        <div className="control-grid">
-          <LessonFilters
-            filters={filters}
-            resetKey={filterResetKey}
-            onChange={storage.setValue}
-            scope={scope}
-            user={user}
-            full
-            disabled={!storage.ready}
-          />
-        </div>
-        <div className="control-actions">
-          <p className="control-status" role="status">
-            {labels.results}: {shown}
-          </p>
-          <button
-            type="button"
-            className="button"
-            disabled={!storage.ready}
-            onClick={() => {
-              storage.reset();
-              setFilterResetKey((key) => key + 1);
-            }}
-          >
-            {labels.reset}
-          </button>
-        </div>
-        <StorageFeedback status={storage.status} />
+        <details className={scheduleStyles.filtersDisclosure}>
+          <summary>{dashboardLabels[locale].filters}</summary>
+          <div className="control-grid">
+            <LessonFilters
+              filters={filters}
+              resetKey={filterResetKey}
+              onChange={storage.setValue}
+              scope={scope}
+              user={user}
+              full
+              disabled={!storage.ready}
+            />
+          </div>
+          <div className="control-actions">
+            <p className="control-status" role="status">
+              {labels.results}: {shown}
+            </p>
+            <button
+              type="button"
+              className="button"
+              disabled={!storage.ready}
+              onClick={() => {
+                storage.reset();
+                setFilterResetKey((key) => key + 1);
+              }}
+            >
+              {labels.reset}
+            </button>
+          </div>
+          <StorageFeedback status={storage.status} />
+        </details>
       </div>
       {admin && <SetupHint onOpen={() => setEditing('new')} />}
-      <div className={`${scheduleStyles.days} ${mode === 'week' ? scheduleStyles.week : ''}`}>
-        {dates.map((day) => {
-          const lessons = (lessonsByDay.get(day) ?? []).sort((a, b) =>
-            lessonSortKey(a, data.lessons).localeCompare(lessonSortKey(b, data.lessons)),
-          );
-          return (
-            <section key={day} className={scheduleStyles.day}>
-              <header className={scheduleStyles.dayHeading}>
-                <h2 className="schedule-date-title">
-                  <time dateTime={day} aria-current={day === today ? 'date' : undefined}>
-                    {formatDate(day, locale)}
-                  </time>
-                </h2>
-                {day === today && <span className={scheduleStyles.today}>{t('Сегодня')}</span>}
-              </header>
-              <LessonList
-                lessons={lessons}
-                now={now}
-                onEdit={admin ? setEditing : undefined}
-                compact
-              />
-            </section>
-          );
-        })}
-      </div>
+      <ScheduleCalendar
+        dates={dates}
+        lessonsByDay={lessonsByDay}
+        today={today}
+        selected={date}
+        onDay={(day) => {
+          setDate(day);
+          storage.setValue({ ...filters, mode: 'day' });
+        }}
+        onEdit={admin ? setEditing : undefined}
+      />
       {editing && (admin || (canCreateLesson && editing === 'new')) && (
         <LessonEditor
           lesson={editing === 'new' ? undefined : editing}

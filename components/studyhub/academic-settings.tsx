@@ -1,5 +1,6 @@
 'use client';
 
+import { GroupIdentityFields, readGroupIdentity } from './group-identity-fields';
 import { SearchSelect } from './search-select';
 import { lessonToolsLabels } from '@/lib/studyhub/lesson-tools-labels';
 
@@ -7,7 +8,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Group } from '@/lib/studyhub/api-contract';
 import { campusDate, lessonPeriod } from '@/lib/studyhub/lesson-rules.mjs';
 import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
-import { assignmentOptions, groupDisplayName } from '@/lib/studyhub/campus-filters';
+import { assignmentOptions } from '@/lib/studyhub/campus-filters';
 import { campusLabels } from '@/lib/studyhub/campus-labels';
 import { useStudyHub } from './context';
 import { useI18n } from './preferences';
@@ -185,29 +186,15 @@ function TeacherProfile({
 }
 
 function GroupProfile({ group }: { group: Group }) {
-  const { now } = useStudyHub();
   const { locale } = useI18n();
   const labels = campusLabels[locale];
-  const academicYear = lessonPeriod(campusDate(now)).academicYear;
-  const [program, setProgram] = useState(group.program || '');
-  const [intakeYear, setIntakeYear] = useState(
-    String(group.intakeYear || academicYear - group.course + 1),
-  );
-  const [language, setLanguage] = useState(group.language || '');
-  const name = groupDisplayName(program, Number(intakeYear), language);
-  const course = academicYear - Number(intakeYear) + 1;
   const { save, busy, error } = useSave();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!name) return;
     await save(
       `/api/groups/${group.id}`,
       {
-        name,
-        program,
-        intakeYear: Number(intakeYear),
-        language,
-        course,
+        ...readGroupIdentity(new FormData(event.currentTarget)),
         curatorId: group.curatorId,
         version: group.version,
       },
@@ -220,48 +207,7 @@ function GroupProfile({ group }: { group: Group }) {
         {labels.profile}: {group.name}
       </h2>
       <fieldset disabled={busy} className="campus-form">
-        <div className="control-grid">
-          <Field label={labels.program}>
-            <select
-              value={program}
-              required
-              onChange={(event) => setProgram(event.target.value as typeof program)}
-            >
-              <option value="">{labels.select}</option>
-              <option value="IS">{labels.programs.IS}</option>
-              <option value="VTIPO">{labels.programs.VTIPO}</option>
-              <option value="DS">{labels.programs.DS}</option>
-            </select>
-          </Field>
-          <Field label={labels.intake}>
-            <input
-              type="number"
-              min={academicYear - 5}
-              max={academicYear}
-              step={1}
-              required
-              value={intakeYear}
-              onChange={(event) => setIntakeYear(event.target.value)}
-            />
-          </Field>
-          <Field label={labels.language}>
-            <select
-              required
-              value={language}
-              onChange={(event) => setLanguage(event.target.value as typeof language)}
-            >
-              <option value="">{labels.select}</option>
-              <option value="kk">{labels.kk}</option>
-              <option value="ru">{labels.ru}</option>
-            </select>
-          </Field>
-        </div>
-        <p>
-          <strong>{name || group.name}</strong>
-          {name && Number.isInteger(course) && course >= 1 && course <= 6
-            ? ` · ${labels.course}: ${course}`
-            : ''}
-        </p>
+        <GroupIdentityFields group={group} />
         <p className="campus-notice">{labels.profileHint}</p>
         {error && (
           <p className="error-text" role="alert">

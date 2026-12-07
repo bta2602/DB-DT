@@ -13,6 +13,51 @@ export const normalizeTheme = (value?: string | null): Theme =>
 
 // Russian source text is the fallback. User-entered content is never translated.
 export const dictionary: Record<string, readonly [kk: string, en: string]> = {
+  'Журнал (ЖТУ)': ['Үлгерім журналы', 'Academic journal'],
+  Статистика: ['Статистика', 'Statistics'],
+  'Справки и транскрипт': ['Анықтамалар мен транскрипт', 'Certificates and transcript'],
+  'Калькулятор и прогноз': ['Калькулятор және болжам', 'Calculator and forecast'],
+  Обзор: ['Шолу', 'Overview'],
+  Студенты: ['Студенттер', 'Students'],
+  Преподаватели: ['Оқытушылар', 'Instructors'],
+  Занятия: ['Сабақтар', 'Classes'],
+  'По группам': ['Топтар бойынша', 'By group'],
+  'По преподавателям': ['Оқытушылар бойынша', 'By instructor'],
+  Поиск: ['Іздеу', 'Search'],
+  'Нет данных': ['Дерек жоқ', 'No data'],
+  'По выбранным условиям нет записей.': [
+    'Таңдалған шарттарға сәйкес жазба жоқ.',
+    'No records match these criteria.',
+  ],
+  'Сдано работ': ['Тапсырылған жұмыстар', 'Submissions'],
+  'Средний балл за работы': ['Жұмыстардың орташа балы', 'Mean reviewed score'],
+  'Вид документа': ['Құжат түрі', 'Document type'],
+  'Справка об обучении': ['Оқу орнынан анықтама', 'Certificate of enrollment'],
+  'Академический транскрипт': ['Академиялық транскрипт', 'Academic transcript'],
+  Транскрипт: ['Транскрипт', 'Transcript'],
+  'Печать / PDF': ['Басып шығару / PDF', 'Print / PDF'],
+  'Документы появятся после зачисления в группу.': [
+    'Топқа қабылданған кезде құжаттар қолжетімді болады.',
+    'Documents will be available after enrollment in a group.',
+  ],
+  'Подтверждается обучение студента в указанной группе.': [
+    'Студенттің көрсетілген топта білім алатыны расталады.',
+    'This certifies that the student is enrolled in the group listed below.',
+  ],
+  'Код специальности': ['Мамандық коды', 'Program code'],
+  'Год поступления': ['Оқуға түскен жыл', 'Admission year'],
+  'Язык обучения': ['Оқыту тілі', 'Language of instruction'],
+  Казахский: ['Қазақ тілі', 'Kazakh'],
+  Русский: ['Орыс тілі', 'Russian'],
+  'Текущий средний': ['Ағымдағы орташа балл', 'Current average'],
+  'Шкала 0–100. Прочерк означает, что результат ещё не выставлен.': [
+    'Бағалау шкаласы 0–100. Сызықша нәтиже әлі қойылмағанын білдіреді.',
+    'Scores use a 0–100 scale. A dash indicates a result has not been recorded.',
+  ],
+  'Учебный образец из экспериментальной версии StudyHub.': [
+    'StudyHub тәжірибелік нұсқасынан алынған оқу үлгісі.',
+    'Sample document from the experimental version of StudyHub.',
+  ],
   'Для публикации задания администратору нужно настроить учебный план группы, язык обучения и специализацию преподавателя.':
     [
       'Тапсырманы жариялау үшін әкімші топтың оқу жоспарын, оқыту тілін және оқытушының мамандануын баптауы керек.',

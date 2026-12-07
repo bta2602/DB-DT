@@ -1,11 +1,12 @@
 'use client';
 
-import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+
 import { SearchSelect } from './search-select';
 import { SortHeading } from './sort-heading';
 import { sortRows, nextSort, type SortState } from '@/lib/studyhub/table-sort';
 import { useState, type FormEvent } from 'react';
-import type { Assignment, Bootstrap, Submission, User } from '@/lib/studyhub/api-contract';
+import type { Assignment, Bootstrap, Submission } from '@/lib/studyhub/api-contract';
 import { allowedSubmissionExtensions, maxSubmissionBytes } from '@/lib/studyhub/api-contract';
 import {
   deadlineFilters,
@@ -21,21 +22,23 @@ import {
   formatTime,
   gradeLabel,
   numericGrade,
-  lessonStatus,
-  lessonSchedule,
-  lessonDay,
-  lessonSortKey,
   lessonKindLabel,
-  roles,
   statusNames,
 } from '@/lib/studyhub/client-utils';
-import { ApiError, useStudyHub } from './context';
+import { useStudyHub } from './context';
 import { useI18n } from './preferences';
 import { Badge, EmptyState, Field, Icon, Modal, PageHeading } from './shared';
-import { AnnouncementsPanel } from './publication-panels';
+import {
+  DashboardHeader,
+  DashboardPanel,
+  DashboardAgenda,
+  DashboardWeek,
+  DashboardAnnouncements,
+  dashboardLabels,
+} from './dashboard-summary';
 import { useBrowserStorage } from './use-browser-storage';
 import { StorageFeedback } from './storage-feedback';
-import { readUserName, UserNameFields } from './user-name-fields';
+import { ProfileForm } from './profile-form';
 import { StudentJournal } from './student-journal';
 import todayStyles from './today.module.css';
 import {
@@ -78,11 +81,15 @@ function AssignmentCards({
         return (
           <button
             type="button"
-            className="card assignment-card"
+            className="card assignment-card student-work-card"
             key={assignment.id}
             onClick={() => onOpen(assignment.id)}
           >
-            <div className="flex between">
+            <span className="student-work-topline">
+              <span className="student-work-subject">
+                <Icon name="book" className="sm" />
+                {data.subjects.find((subject) => subject.id === assignment.subjectId)?.name}
+              </span>
               <Badge
                 kind={
                   submission?.status === 'revision'
@@ -94,24 +101,28 @@ function AssignmentCards({
               >
                 {t(statusNames[assignmentStatus(submission)])}
               </Badge>
-              <small>
-                {data.subjects.find((subject) => subject.id === assignment.subjectId)?.name}
-              </small>
-            </div>
-            <h3>{assignment.title}</h3>
-            <p>{t(lessonKindLabel(assignment.type))}</p>
+            </span>
+            <strong className="student-work-title">{assignment.title}</strong>
+            <span className="student-work-type">{t(lessonKindLabel(assignment.type))}</span>
             {flag && (
               <Badge kind={flag === 'overdue' ? 'red' : 'amber'}>{deadlineText[flag]}</Badge>
             )}
-            <footer>
-              {submission?.status === 'reviewed'
-                ? t('Оценка {value0} из 100', { value0: String(submission.grade ?? '—') })
-                : t('До {value0}, {value1}', {
+            <span className="student-work-footer">
+              {submission?.status === 'reviewed' ? (
+                <span>
+                  {t('Оценка {value0} из 100', { value0: String(submission.grade ?? '—') })}
+                </span>
+              ) : (
+                <time dateTime={assignment.dueAt}>
+                  <Icon name="clock" className="sm" />
+                  {t('До {value0}, {value1}', {
                     value0: String(formatDate(assignment.dueAt, locale)),
                     value1: String(formatTime(assignment.dueAt)),
                   })}
+                </time>
+              )}
               <Icon name="arrow" className="sm" />
-            </footer>
+            </span>
           </button>
         );
       })}
@@ -251,130 +262,117 @@ function AssignmentDialog({
 }
 
 export function StudentToday() {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   const { data, user, now } = useStudyHub();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const today = dateKey(new Date(now));
-  const lessons = data.lessons
-    .filter((lesson) => !lesson.archivedAt)
+  const labels = dashboardLabels[locale];
+  const lessons = data.lessons.filter(
+    (lesson) =>
+      user?.groupId &&
+      lesson.groupId === user.groupId &&
+      !lesson.archivedAt &&
+      lesson.status !== 'cancelled',
+  );
+  const assignments = data.assignments.filter(
+    (item) => user?.groupId && item.groupId === user.groupId,
+  );
+  const submissions = new Map(
+    data.submissions
+      .filter((item) => item.studentId === user?.id)
+      .map((item) => [item.assignmentId, item]),
+  );
+  const tasks = assignments
     .filter(
-      (lesson) =>
-        lesson.groupId === user?.groupId &&
-        lessonDay(lesson) === today &&
-        lesson.status !== 'cancelled',
+      (item) => !['submitted', 'reviewed'].includes(submissions.get(item.id)?.status || 'missing'),
     )
-    .sort((a, b) => lessonSortKey(a, data.lessons).localeCompare(lessonSortKey(b, data.lessons)));
-  const tasks = data.assignments
-    .filter(
-      (assignment) =>
-        assignment.groupId === user?.groupId &&
-        !['submitted', 'reviewed'].includes(
-          assignmentStatus(
-            data.submissions.find(
-              (submission) =>
-                submission.assignmentId === assignment.id && submission.studentId === user?.id,
-            ),
-          ),
-        ),
-    )
-    .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
-  const selected = data.assignments.find((assignment) => assignment.id === selectedId);
+    .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
+  const marks = data.grades.filter((item) => item.studentId === user?.id).map(numericGrade);
+  const mark = average(marks);
+  const handedIn = assignments.length - tasks.length;
+  const academicDate = dateKey(new Date(now));
+  const autumn = Number(academicDate.slice(5, 7)) >= 9;
+  const currentYear = Number(academicDate.slice(0, 4)) - (autumn ? 0 : 1);
+  const curriculum = data.groupSubjects.filter(
+    (item) =>
+      item.groupId === user?.groupId &&
+      item.semester === (autumn ? 1 : 2) &&
+      item.academicYear === currentYear,
+  );
+  const selected = assignments.find((item) => item.id === selectedId);
   return (
     <>
-      <PageHeading
-        title={t('С возвращением, {value0}!', {
-          value0: user?.givenName || user?.name.split(' ')[0] || t('студент'),
-        })}
-        description={formatDate(today, locale)}
+      <DashboardHeader
+        metrics={[
+          {
+            label: labels.average,
+            value:
+              mark === null
+                ? '—'
+                : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(mark),
+            unit: mark === null ? undefined : labels.outOf,
+            icon: 'chart',
+            href: '/subjects',
+            linkText: labels.gradebook,
+          },
+          {
+            label: labels.submitted,
+            value: handedIn,
+            unit: '/ ' + assignments.length,
+            icon: 'tasks',
+            percent: assignments.length
+              ? Math.round((100 * handedIn) / assignments.length)
+              : undefined,
+            detail: labels.remaining + ' ' + tasks.length,
+          },
+          {
+            label: labels.courses,
+            value: curriculum.length
+              ? new Set(curriculum.map((item) => item.subjectId)).size
+              : data.subjects.length,
+            icon: 'book',
+            detail: curriculum.length ? labels.coursePlan : undefined,
+          },
+        ]}
       />
-      <dl className={todayStyles.facts}>
-        {[
-          [lessons.length, t('Занятий сегодня')],
-          [tasks.length, t('Заданий к выполнению')],
-          [data.subjects.length, t('Учебных предметов')],
-        ].map(([count, label]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{count}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className={todayStyles.layout}>
-        <div className={todayStyles.main}>
-          <section className={todayStyles.agenda}>
-            <div className={todayStyles.sectionHead}>
-              <h2>{t('Сегодня на парах')}</h2>
-              <Link href="/schedule" className="button small">
-                {t('Всё расписание')}{' '}
-              </Link>
-            </div>
-            {lessons.length ? (
-              <div className={todayStyles.agendaRows}>
-                {lessons.map((lesson) => {
-                  const schedule = lessonSchedule(lesson, data.lessons);
-                  const status = lessonStatus(lesson, now);
-                  return (
-                    <div
-                      key={lesson.id}
-                      className={todayStyles.agendaRow}
-                      data-current={status === 'current' || undefined}
-                    >
-                      <div className="lesson-time">
-                        {lesson.kind === 'srsp' ? t('СРСП') : formatTime(schedule.startsAt)}
-                        {lesson.kind === 'srsp' && <small>{formatTime(schedule.startsAt)}</small>}
-                        {schedule.endsAt && <small>{formatTime(schedule.endsAt)}</small>}
-                      </div>
-                      <div className={todayStyles.agendaSubject}>
-                        <strong>
-                          {data.subjects.find((item) => item.id === lesson.subjectId)?.name}
-                        </strong>
-                        <p className={todayStyles.metadata}>
-                          <span>{t(lessonKindLabel(lesson.kind))}</span>
-                          <span>
-                            {data.users.find((item) => item.id === lesson.teacherId)?.name}
-                          </span>
-                        </p>
-                        <small className={todayStyles.metadata}>
-                          <span>
-                            {data.groups.find((item) => item.id === lesson.groupId)?.name}
-                          </span>
-                          {schedule.roomId && (
-                            <span>
-                              {t('Аудитория')}{' '}
-                              {data.rooms.find((item) => item.id === schedule.roomId)?.name}
-                            </span>
-                          )}
-                        </small>
-                      </div>
-                      <Badge kind={status === 'current' ? '' : 'neutral'}>
-                        {t(statusNames[status])}
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className={todayStyles.emptyAgenda}>
-                <EmptyState
-                  title={t('На сегодня занятий нет')}
-                  description={t('Опубликованные занятия можно посмотреть в расписании.')}
-                />
-              </div>
-            )}
-          </section>
-          <section className={todayStyles.relatedCards}>
-            <div className={todayStyles.sectionHead}>
-              <h2>{t('Ближайшие задания')}</h2>
-              <Link href="/tasks" className="button small">
-                {t('Все задания')}{' '}
-              </Link>
-            </div>
-            <AssignmentCards assignments={tasks.slice(0, 3)} onOpen={setSelectedId} />
-          </section>
-        </div>
-        <aside className={todayStyles.rail}>
-          <AnnouncementsPanel />
-        </aside>
+      <div className={todayStyles.dashboardGrid}>
+        <DashboardAgenda lessons={lessons} />
+        <DashboardWeek lessons={lessons} />
+        <DashboardPanel title={labels.due} icon="tasks" href="/tasks" linkText={labels.allTasks}>
+          {tasks.length ? (
+            <ul className={todayStyles.tasks}>
+              {tasks.slice(0, 4).map((item) => {
+                const flag = deadlineFlag(
+                  item.dueAt,
+                  submissions.get(item.id)?.status || 'missing',
+                  now,
+                );
+                return (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => setSelectedId(item.id)}>
+                      <span className={todayStyles.taskIcon}>
+                        <Icon name="file" />
+                      </span>
+                      <span className={todayStyles.taskName}>
+                        <strong>{item.title}</strong>
+                        <small>{data.subjects.find((s) => s.id === item.subjectId)?.name}</small>
+                      </span>
+                      <time
+                        dateTime={item.dueAt}
+                        className={todayStyles.taskDate}
+                        data-status={flag || undefined}
+                      >
+                        {formatDate(item.dueAt, locale)}
+                      </time>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className={todayStyles.empty}>{labels.allDone}</p>
+          )}
+        </DashboardPanel>
+        <DashboardAnnouncements />
       </div>
       {selected && (
         <AssignmentDialog
@@ -546,6 +544,18 @@ export function TasksPage() {
 }
 
 function subjectGrades(data: Bootstrap, studentId: string | undefined, subjectId: string) {
+  const tasks = new Map(
+    data.assignments.filter((a) => a.subjectId === subjectId).map((a) => [a.id, a]),
+  );
+  const linked = new Map<string, { title: string; comment: string }[]>();
+  for (const review of data.submissions) {
+    const task = tasks.get(review.assignmentId);
+    if (review.studentId === studentId && review.status === 'reviewed' && task?.lessonId) {
+      const items = linked.get(task.lessonId) ?? [];
+      items.push({ title: task.title, comment: review.comment });
+      linked.set(task.lessonId, items);
+    }
+  }
   const lessonGrades = data.grades.flatMap((grade) => {
     const lesson = data.lessons.find(
       (item) => item.id === grade.lessonId && item.subjectId === subjectId,
@@ -555,11 +565,20 @@ function subjectGrades(data: Bootstrap, studentId: string | undefined, subjectId
           {
             id: `lesson-${lesson.id}`,
             source: 'lesson' as const,
-            title: lessonKindLabel(lesson.kind),
+            title:
+              linked
+                .get(lesson.id)
+                ?.map((t) => t.title)
+                .join(' · ') || lessonKindLabel(lesson.kind),
             date: lesson.startsAt || lesson.date,
             grade: numericGrade(grade),
             label: String(gradeLabel(grade)),
-            comment: '',
+            comment:
+              linked
+                .get(lesson.id)
+                ?.map((t) => t.comment)
+                .filter(Boolean)
+                .join(' · ') || '',
           },
         ]
       : [];
@@ -569,6 +588,7 @@ function subjectGrades(data: Bootstrap, studentId: string | undefined, subjectId
       (item) => item.id === submission.assignmentId && item.subjectId === subjectId,
     );
     return assignment &&
+      !assignment.lessonId &&
       submission.studentId === studentId &&
       submission.status === 'reviewed' &&
       submission.grade !== null
@@ -589,12 +609,20 @@ function subjectGrades(data: Bootstrap, studentId: string | undefined, subjectId
 }
 
 export function SubjectsPage() {
+  const tools = useSearchParams().get('tools') === 'grades';
+  return <SubjectBrowser key={String(tools)} openTools={tools} />;
+}
+
+function SubjectBrowser({ openTools }: { openTools: boolean }) {
   const { t, locale } = useI18n();
   const { data, user, downloadFile, notify } = useStudyHub();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
   const [tab, setTab] = useState<'journal' | 'grades' | 'materials'>('journal');
   const [sort, setSort] = useState<SortState>({ key: 'date', direction: 'desc' });
-  const subject = data.subjects.find((item) => item.id === selectedId);
+  const subject =
+    selectedId === undefined && openTools
+      ? data.subjects[0]
+      : data.subjects.find((item) => item.id === selectedId);
   if (!subject)
     return (
       <>
@@ -615,15 +643,20 @@ export function SubjectsPage() {
                     setTab('journal');
                   }}
                 >
-                  <span className="subject-icon">
-                    <Icon name="book" />
+                  <span className="subject-card-top">
+                    <span className="subject-icon">
+                      <Icon name="book" />
+                    </span>
+                    <Icon name="chevron" />
                   </span>
                   <h3>{item.name}</h3>
-                  <p>
-                    {t('Средний балл:')}{' '}
-                    {score === null
-                      ? '—'
-                      : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(score)}
+                  <p className="subject-score">
+                    {t('Средний балл')}
+                    <strong>
+                      {score === null
+                        ? '—'
+                        : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(score)}
+                    </strong>
                   </p>
                 </button>
               );
@@ -680,7 +713,9 @@ export function SubjectsPage() {
           </button>
         ))}
       </div>
-      {tab === 'journal' && <StudentJournal key={subject.id} subjectId={subject.id} />}
+      {tab === 'journal' && (
+        <StudentJournal key={subject.id} subjectId={subject.id} openTools={openTools} />
+      )}
       {tab === 'grades' &&
         (grades.length ? (
           <div className="card table-wrap">
@@ -762,57 +797,12 @@ export function SubjectsPage() {
   );
 }
 
-function ProfileForm({ user }: { user: User }) {
-  const { t } = useI18n();
-  const { data, mutate, notify, accountEmail } = useStudyHub();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [nameErrors, setNameErrors] = useState<Record<string, string>>({});
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const name = readUserName(new FormData(event.currentTarget));
-    setBusy(true);
-    setError('');
-    setNameErrors({});
-    try {
-      await mutate('PATCH', '/api/profile', { ...name, version: user.version });
-      notify(t('Профиль сохранён.'));
-    } catch (failure) {
-      setError(messageOf(failure));
-      if (failure instanceof ApiError) setNameErrors(failure.fields);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form onSubmit={submit} className="card card-pad profile-form" aria-busy={busy}>
-      <UserNameFields user={user} errors={nameErrors} disabled={busy} />
-      <Field label={t('Электронная почта')}>
-        <input type="email" value={accountEmail ?? user.email} disabled />
-      </Field>
-      <p className="muted">
-        {t(roles[user.role])}
-        {user.groupId
-          ? ` · ${data.groups.find((item) => item.id === user.groupId)?.name || t('Группа не указана')}`
-          : ''}
-      </p>
-      <p className="form-error error-text" role="alert">
-        {t(error)}
-      </p>
-      <button className="button primary mt" type="submit" disabled={busy}>
-        {busy ? t('Сохраняем…') : t('Сохранить')}
-      </button>
-    </form>
-  );
-}
-
 export function ProfilePage() {
   const { t } = useI18n();
   const { user } = useStudyHub();
   return (
     <>
-      <PageHeading title={t('Мой профиль')} description={t('Данные вашего аккаунта.')} />
+      <PageHeading title={t('Мой профиль')} />
       {user && <ProfileForm key={`${user.id}-${user.version}`} user={user} />}
     </>
   );

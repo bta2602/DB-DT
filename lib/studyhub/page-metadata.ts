@@ -6,7 +6,7 @@ export async function pageMetadata(title: string): Promise<Metadata> {
   const cookieStore = await cookies();
   const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE)?.value);
   return {
-    title: `StudyHUB · ${translate(title, locale)}`,
+    title: `StudyHub · ${translate(title, locale)}`,
     description: translate(
       'Расписание, задания и единый журнал оценок в одном учебном пространстве.',
       locale,

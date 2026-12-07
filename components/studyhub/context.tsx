@@ -54,11 +54,13 @@ function validateData(data: Bootstrap) {
 export function StudyHubProvider({
   children,
   initialSession,
+  deferWorkspace,
   initialData,
   initialNow,
 }: {
   children: ReactNode;
   initialSession: Session | null;
+  deferWorkspace: boolean;
   initialData: Bootstrap;
   initialNow: number;
 }) {
@@ -71,7 +73,7 @@ export function StudyHubProvider({
   const [session, setSession] = useState<Session | null>(initialSession);
   const user = session?.user ?? null;
   const [data, setData] = useState<Bootstrap>(initialData);
-  const [ready, setReady] = useState(Boolean(initialSession));
+  const [ready, setReady] = useState(Boolean(initialSession) && !deferWorkspace);
   const [switchingRole, setSwitchingRole] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -222,12 +224,12 @@ export function StudyHubProvider({
   }, [request, user, session?.availableModes, reloadSession]);
 
   useEffect(() => {
-    if (!initialSession && !startup.current) {
+    if ((!initialSession || deferWorkspace) && !startup.current) {
       startup.current = reloadSession().catch((cause) => {
         setError(cause instanceof Error ? cause.message : 'Не удалось загрузить сессию.');
       });
     }
-  }, [initialSession, reloadSession]);
+  }, [initialSession, deferWorkspace, reloadSession]);
 
   const switchRole = useCallback(
     async (role: AccountMode) => {

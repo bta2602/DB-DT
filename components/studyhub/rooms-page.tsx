@@ -8,6 +8,7 @@ import { sortRows, nextSort, type SortState } from '@/lib/studyhub/table-sort';
 import type { Room, RoomType } from '@/lib/studyhub/api-contract';
 import { formatTime, lessonStatus } from '@/lib/studyhub/client-utils';
 import { campusLabels } from '@/lib/studyhub/campus-labels';
+import { roomBuildings, calendarCopy } from '@/lib/studyhub/buildings';
 import {
   emptyRoomFilters,
   isRoomFilters,
@@ -27,7 +28,9 @@ const roomNumberPattern = '[0-9]{1,5}[А-ЯA-Z]?';
 function RoomEditor({ room, onClose }: { room?: Room; onClose: () => void }) {
   const { locale } = useI18n();
   const labels = campusLabels[locale];
-  const { mutate, notify } = useStudyHub();
+  const { data, mutate, notify } = useStudyHub();
+  const buildings = roomBuildings(data.rooms);
+  const [buildingId, setBuildingId] = useState(room?.buildingId || '');
   const [number, setNumber] = useState(room?.number || '');
   const [type, setType] = useState<RoomType | ''>(room?.type || '');
   const [busy, setBusy] = useState(false);
@@ -40,7 +43,14 @@ function RoomEditor({ room, onClose }: { room?: Room; onClose: () => void }) {
     setError('');
     try {
       await mutate(room ? 'PATCH' : 'POST', room ? `/api/rooms/${room.id}` : '/api/rooms', {
-        name: `${number.trim()} · ${campusLabels.ru.roomsType[type]}`,
+        name: [
+          number.trim(),
+          campusLabels.ru.roomsType[type],
+          buildings.find((item) => item.id === buildingId)?.name,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        ...(buildingId ? { buildingId } : {}),
         number: number.trim(),
         type,
         floor: Number(fields.get('floor')),
@@ -60,6 +70,22 @@ function RoomEditor({ room, onClose }: { room?: Room; onClose: () => void }) {
       <form onSubmit={save}>
         <fieldset disabled={busy} className="campus-form">
           <div className="control-grid">
+            {buildings.length > 0 && (
+              <Field label={calendarCopy[locale].building}>
+                <select
+                  required
+                  value={buildingId}
+                  onChange={(event) => setBuildingId(event.target.value)}
+                >
+                  <option value="">{calendarCopy[locale].pickBuilding}</option>
+                  {buildings.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <Field label={labels.number}>
               <input
                 value={number}
@@ -180,6 +206,20 @@ export function RoomsPage() {
       />
       <div className={`control-panel ${registerStyles.filters} ${registerStyles.registryFilters}`}>
         <div className="control-grid">
+          <Field label={calendarCopy[locale].building}>
+            <select
+              value={filters.building || ''}
+              disabled={!storage.ready}
+              onChange={(event) => change('building', event.target.value)}
+            >
+              <option value="">{calendarCopy[locale].allBuildings}</option>
+              {roomBuildings(data.rooms).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label={labels.search}>
             <input
               type="search"
@@ -287,6 +327,9 @@ export function RoomsPage() {
                   <tr key={room.id}>
                     <td>
                       <strong>{room.number || room.name}</strong>
+                      {room.number && room.name.trim() && room.name.trim() !== room.number && (
+                        <small className={registerStyles.roomName}>{room.name}</small>
+                      )}
                     </td>
                     <td>{room.floor ?? '—'}</td>
                     <td>{room.type ? labels.roomsType[room.type] : labels.unknown}</td>

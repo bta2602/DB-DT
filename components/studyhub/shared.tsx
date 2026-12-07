@@ -3,6 +3,7 @@
 import { useI18n } from './preferences';
 
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
+import Image from 'next/image';
 import type { User } from '@/lib/studyhub/api-contract';
 import { initials, roles } from '@/lib/studyhub/client-utils';
 import { ICONS } from '@/lib/studyhub/icons';
@@ -27,12 +28,15 @@ export function Icon({ name, className = '' }: { name: string; className?: strin
 export function Brand() {
   return (
     <div className="brand">
-      <span className="brand-mark">
-        <Icon name="book" />
-      </span>
-      <span>
-        Study<span>HUB</span>
-      </span>
+      <Image
+        className="campus-brand-mark"
+        src="/icon.svg"
+        alt=""
+        width={48}
+        height={48}
+        unoptimized
+      />
+      <strong className="campus-brand-title">StudyHub</strong>
     </div>
   );
 }

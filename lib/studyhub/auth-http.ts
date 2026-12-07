@@ -34,6 +34,8 @@ import { userNameFields } from './user-names.mjs';
 import { databaseErrorInfo } from '../../database/connection.mjs';
 import { periodMarksFields } from './period-marks.mjs';
 import { isInstructorRole } from './roles.mjs';
+import { workspaceStatistics } from './workspace-statistics.mjs';
+import { getDatabase } from '../../database/connection.mjs';
 
 const COOKIE = 'studyhub_session';
 const BODY_LIMIT = 16 * 1024;
@@ -301,6 +303,15 @@ export function bootstrap(request: NextRequest) {
   });
 }
 
+export function statisticsRead(request: NextRequest) {
+  return execute(request, async () => {
+    const { user } = await currentSession(request, true);
+    if (!user || !['admin', 'teacher', 'dean'].includes(user.role))
+      throw new AuthError(403, 'FORBIDDEN', 'Недостаточно прав.');
+    return json(await workspaceStatistics(await getDatabase(), user));
+  });
+}
+
 export function updateProfile(request: NextRequest) {
   return execute(request, async () => {
     const session = await mutationSession(request, true);
@@ -313,9 +324,9 @@ export function updateProfile(request: NextRequest) {
 type DirectoryKind = 'users' | 'groups' | 'subjects' | 'rooms' | 'teaching-assignments';
 const directoryFields: Record<DirectoryKind, string[]> = {
   users: ['name', ...userNameFields, 'email', 'role', 'groupId'],
-  groups: ['name', 'course', 'curatorId', 'program', 'intakeYear', 'language'],
+  groups: ['name', 'course', 'curatorId', 'program', 'intakeYear', 'language', 'admissionTrack'],
   subjects: ['name'],
-  rooms: ['name', 'capacity', 'number', 'floor', 'type'],
+  rooms: ['name', 'capacity', 'number', 'floor', 'type', 'buildingId'],
   'teaching-assignments': ['teacherId', 'groupId', 'subjectId', 'date'],
 };
 
@@ -359,6 +370,7 @@ export function lessonMutation(request: NextRequest, id = '') {
       'groupId',
       'teacherId',
       'roomId',
+      'buildingId',
       'startsAt',
       'endsAt',
       'date',
@@ -453,7 +465,7 @@ export function assignmentMutation(request: NextRequest) {
 export function roomAvailability(request: NextRequest) {
   return execute(request, async () => {
     const session = await currentSession(request, true);
-    const allowed = new Set(['date', 'slotId', 'groupId', 'excludeLessonId']);
+    const allowed = new Set(['date', 'slotId', 'groupId', 'buildingId', 'excludeLessonId']);
     const input: Record<string, string> = {};
     for (const [key, value] of request.nextUrl.searchParams) {
       if (!allowed.has(key) || key in input) {

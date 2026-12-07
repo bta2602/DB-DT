@@ -3,6 +3,7 @@ import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { postgresStudyProgramsUpgrade } from '../database/migrations/study-programs.mjs';
 import test from 'node:test';
 import {
   accountModesSchema,
@@ -111,6 +112,8 @@ function recordingTarget(
         initialized = true;
       } else if (sql === postgresDeanRoleUpgrade) {
         events.push('upgrade-dean-role');
+      } else if (sql === postgresStudyProgramsUpgrade) {
+        events.push('upgrade-study-programs');
       } else if (sql === periodExamScoreUpgrade) {
         if (
           !sqlite
@@ -209,6 +212,7 @@ test('Importer copies academic rows before installing their rules, and repeats w
   assert.deepEqual(target.events, [
     'begin',
     'upgrade-dean-role',
+    'upgrade-study-programs',
     'extend-empty-target',
     'install',
     'commit',
@@ -218,6 +222,7 @@ test('Importer copies academic rows before installing their rules, and repeats w
   assert.deepEqual(target.events, [
     'begin',
     'upgrade-dean-role',
+    'upgrade-study-programs',
     'extend-empty-target',
     'install',
     'commit',
@@ -391,6 +396,7 @@ test('Importer rolls back copied rows and markers if academic object installatio
   assert.deepEqual(target.events, [
     'begin',
     'upgrade-dean-role',
+    'upgrade-study-programs',
     'extend-empty-target',
     'install',
     'rollback',
@@ -417,7 +423,13 @@ test('Backend-only snapshots remain supported without installing data-extension 
   assert.equal(snapshot.tables.school_academic_seed_map, undefined);
   const target = recordingTarget(t);
   assert.equal((await importSqliteSnapshot(target.adapter, snapshot)).imported, true);
-  assert.deepEqual(target.events, ['begin', 'upgrade-dean-role', 'extend-empty-target', 'commit']);
+  assert.deepEqual(target.events, [
+    'begin',
+    'upgrade-dean-role',
+    'upgrade-study-programs',
+    'extend-empty-target',
+    'commit',
+  ]);
   assert.equal((await importSqliteSnapshot(target.adapter, snapshot)).imported, false);
   assert.equal(target.sqlite.prepare('SELECT count(*) AS count FROM school_groups').get().count, 2);
 });

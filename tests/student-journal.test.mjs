@@ -153,7 +153,6 @@ test('the journal keeps the student’s marks and uses the practice date for lin
     ['lesson-cancelled', 'practice', 'Н'],
     ['lesson-practice', 'practice', 0],
     ['lesson-archived', 'srsp', 'н.п.'],
-    ['lesson-srsp', 'srsp', null],
     ['work-legacy', 'srsp', null],
     ['work-task', 'srsp', 78],
   ];

@@ -1,4 +1,5 @@
 import type { Bootstrap, PeriodMarks, User } from './api-contract';
+import { reviewedMean } from './assessment-controls.mjs';
 import { assessmentKind } from './assessment-kind.mjs';
 import { dateKey, gradeLabel } from './client-utils';
 import { isPeriodScore } from './final-grade.mjs';
@@ -63,35 +64,50 @@ function journalEntries(data: Bootstrap, user: Student, subjectId: string) {
   );
   const entries: StudentJournalEntry[] = [];
 
+  const tasks = data.assignments.filter(matches);
+  const linked = new Map<string, typeof tasks>();
+  for (const task of tasks) {
+    if (!task.lessonId || !lessonsById.has(task.lessonId)) continue;
+    const group = linked.get(task.lessonId) ?? [];
+    group.push(task);
+    linked.set(task.lessonId, group);
+  }
   for (const lesson of lessons) {
     const label = gradeLabel(grades.get(lesson.id));
     const date = datesById.get(lesson.id);
-    if (!date || (label === '—' && (lesson.archivedAt || lesson.status === 'cancelled'))) continue;
+    const work = linked.get(lesson.id) ?? [];
+    const reviews = work.map((item) => reviewed.get(item.id));
+    const mark =
+      reviewedMean(
+        reviews.flatMap((item) => (typeof item?.grade === 'number' ? [item.grade] : [])),
+      ) ?? (label === '—' ? null : label);
+    if (!date || (mark === null && (lesson.archivedAt || lesson.status === 'cancelled'))) continue;
     entries.push({
-      id: `lesson-${lesson.id}`,
+      id: work.length ? 'work-' + work[0].id : 'lesson-' + lesson.id,
       date,
       category: assessmentKind(lesson.kind),
-      title: '',
-      mark: label === '—' ? null : label,
-      comment: '',
+      title: work.map((item) => item.title).join(' · '),
+      mark,
+      comment: reviews
+        .map((item) => item?.comment)
+        .filter(Boolean)
+        .join(' · '),
     });
   }
 
-  for (const assignment of data.assignments.filter(matches)) {
+  for (const assignment of tasks) {
+    if (assignment.lessonId && lessonsById.has(assignment.lessonId)) continue;
     const submission = reviewed.get(assignment.id);
-    const date =
-      (assignment.lessonId && datesById.get(assignment.lessonId)) ||
-      calendarDay(assignment.dueAt) ||
-      calendarDay(submission?.submittedAt);
-    if (!date) continue;
-    entries.push({
-      id: `work-${assignment.id}`,
-      date,
-      category: assessmentKind(assignment.type),
-      title: assignment.title,
-      mark: submission?.grade ?? null,
-      comment: submission?.comment ?? '',
-    });
+    const date = calendarDay(assignment.dueAt) || calendarDay(submission?.submittedAt);
+    if (date)
+      entries.push({
+        id: 'work-' + assignment.id,
+        date,
+        category: assessmentKind(assignment.type),
+        title: assignment.title,
+        mark: submission?.grade ?? null,
+        comment: submission?.comment ?? '',
+      });
   }
 
   return entries.sort(compareEntries);

@@ -1,5 +1,10 @@
+import { universityDirectorySchema } from './university-directory.mjs';
+import { admissionIdentityIndex, admissionTrackColumn } from './migrations/group-admission.mjs';
+
 // Рабочая схема SQLite. CREATE IF NOT EXISTS сохраняет существующие записи.
 // Пароли, сессии и учебные данные находятся в одной серверной базе.
+
+import { studyProgramCheck } from '../lib/studyhub/study-programs.mjs';
 
 export const authUserRoleCheck = "CHECK (role IN ('student','teacher','admin','dean'))";
 
@@ -100,9 +105,10 @@ export const schoolSchema = `
         id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
         course INTEGER NOT NULL CHECK(course BETWEEN 1 AND 6),
         curator_id TEXT REFERENCES auth_users(id), version INTEGER NOT NULL DEFAULT 1,
-        program TEXT CHECK(program IN ('IS','VTIPO','DS')),
+        program TEXT ${studyProgramCheck},
         intake_year INTEGER CHECK(intake_year BETWEEN 1900 AND 9999),
-        language TEXT CHECK(language IN ('kk','ru'))
+        language TEXT CHECK(language IN ('kk','ru')),
+        admission_track ${admissionTrackColumn}
       );
       CREATE TABLE IF NOT EXISTS school_subjects (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
@@ -120,6 +126,7 @@ export const schoolSchema = `
         subject_id TEXT NOT NULL REFERENCES school_subjects(id),
         PRIMARY KEY(teacher_id, group_id, subject_id)
       );
+      ${universityDirectorySchema}
       ${academicRelationsSchema}
       ${lessonsSchema}
       CREATE INDEX IF NOT EXISTS school_lessons_time ON school_lessons(starts_at, ends_at);
@@ -235,7 +242,7 @@ export const academicSeedSchema = `
   CREATE INDEX IF NOT EXISTS school_group_curriculum ON school_group_subjects(group_id,academic_year,semester);
   CREATE INDEX IF NOT EXISTS school_lessons_practice ON school_lessons(practice_id);
   CREATE INDEX IF NOT EXISTS school_assignments_lesson ON school_assignments(lesson_id);
-  CREATE UNIQUE INDEX IF NOT EXISTS school_group_academic_identity ON school_groups(program,intake_year,language)
-    WHERE program IS NOT NULL AND intake_year IS NOT NULL AND language IS NOT NULL;
-  CREATE UNIQUE INDEX IF NOT EXISTS school_room_number ON school_rooms(number) WHERE number IS NOT NULL;
+  ${admissionIdentityIndex}
+  DROP INDEX IF EXISTS school_room_number;
+  CREATE INDEX IF NOT EXISTS school_rooms_by_number ON school_rooms(number) WHERE number IS NOT NULL;
 `;

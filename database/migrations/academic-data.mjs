@@ -1,13 +1,17 @@
 import { academicRelationsSchema, academicSeedSchema, lessonsSchema } from '../schema.mjs';
 import { lessonSlots } from '../../lib/studyhub/lesson-rules.mjs';
+import { studyProgramCheck } from '../../lib/studyhub/study-programs.mjs';
+import { postgresStudyProgramsUpgrade } from './study-programs.mjs';
+import { admissionTrackColumn, migrateSqliteAdmission } from './group-admission.mjs';
 
 export const academicMigrationKey = 'academic_data_v1';
 
 const columns = {
   school_groups: {
-    program: "TEXT CHECK(program IN ('IS','VTIPO','DS'))",
+    program: `TEXT ${studyProgramCheck}`,
     intake_year: 'INTEGER CHECK(intake_year BETWEEN 1900 AND 9999)',
     language: "TEXT CHECK(language IN ('kk','ru'))",
+    admission_track: admissionTrackColumn,
   },
   school_rooms: {
     number: 'TEXT',
@@ -408,6 +412,7 @@ export function migrateSqliteAcademic(db) {
   db.exec('PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON; BEGIN IMMEDIATE;');
   try {
     if (sqliteHasMarker(db)) {
+      migrateSqliteAdmission(db);
       if (db.prepare('PRAGMA foreign_key_check').all().length)
         throw new Error('Foreign key check failed.');
       db.exec('COMMIT');
@@ -489,6 +494,7 @@ export async function migratePostgresAcademic(client) {
       academicMigrationKey,
     ]);
     if (marker.rows.length) {
+      await client.query(postgresStudyProgramsUpgrade);
       await client.query('COMMIT');
       return { migrated: false };
     }
@@ -503,6 +509,7 @@ export async function migratePostgresAcademic(client) {
     await client.query(
       'ALTER TABLE school_lessons ALTER COLUMN room_id DROP NOT NULL, ALTER COLUMN starts_at DROP NOT NULL, ALTER COLUMN ends_at DROP NOT NULL;',
     );
+    await client.query(postgresStudyProgramsUpgrade);
     await installPostgresAcademicDataObjects(client);
     // Previously NOT VALID foreign keys must also pass validation before the marker.
     const constraints = await client.query(

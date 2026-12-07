@@ -778,6 +778,15 @@ test('StudyHUB: API, permissions, forms and page routes', async (t) => {
     assert.equal(work.status, 'reviewed');
     assert.equal(work.grade, 0);
     assert.equal(work.comment, 'Работа выполнена верно.');
+    const reviewedLesson = (await student.bootstrap()).grades.find(
+      (row) => row.lessonId === lesson.id,
+    );
+    assert.equal(reviewedLesson.grade, 0);
+    await teacher.call(
+      `/api/lessons/${lesson.id}/grades/${studentUser.id}`,
+      { method: 'PUT', body: { status: 'graded', grade: 78, version: reviewedLesson.version } },
+      409,
+    );
     for (const grade of [-1, 101, 50.5]) {
       await teacher.call(
         path,

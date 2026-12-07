@@ -76,6 +76,34 @@ const kazakhMonths = [
   'қараша',
   'желтоқсан',
 ];
+const kazakhWeekdays = {
+  short: ['жс', 'дс', 'сс', 'ср', 'бс', 'жм', 'сб'],
+  long: ['жексенбі', 'дүйсенбі', 'сейсенбі', 'сәрсенбі', 'бейсенбі', 'жұма', 'сенбі'],
+};
+const weekdayFormatters = Object.fromEntries(
+  Object.entries(localeTags)
+    .filter(([locale]) => locale !== 'kk')
+    .map(([locale, tag]) => [
+      locale,
+      {
+        short: new Intl.DateTimeFormat(tag, { weekday: 'short', timeZone: 'UTC' }),
+        long: new Intl.DateTimeFormat(tag, { weekday: 'long', timeZone: 'UTC' }),
+      },
+    ]),
+);
+
+/** Format a campus calendar date (YYYY-MM-DD) independently of the device time zone. */
+export function formatWeekday(
+  day: string,
+  locale: keyof typeof localeTags,
+  width: 'short' | 'long' = 'short',
+): string {
+  const date = new Date(`${day}T12:00:00Z`);
+  return locale === 'kk'
+    ? kazakhWeekdays[width][date.getUTCDay()]
+    : weekdayFormatters[locale][width].format(date);
+}
+
 const timeFormatter = new Intl.DateTimeFormat('ru-RU', {
   timeZone: TIME_ZONE,
   hour: '2-digit',
@@ -102,23 +130,30 @@ export function lessonDay(lesson: Pick<Lesson, 'date' | 'startsAt'>) {
 export function isVisibleLesson(lesson: Pick<Lesson, 'archivedAt'>) {
   return !lesson.archivedAt;
 }
-/** СРСП shows the schedule of its own practice, without reserving another room/slot. */
+/** Independent work follows the practice date and has no meeting time or location. */
 export function lessonSchedule(lesson: Lesson, lessons: Lesson[]) {
-  const source =
-    lesson.kind === 'srsp'
-      ? lessons.find((item) => item.id === lesson.practiceId) || lesson
-      : lesson;
+  if (lesson.kind === 'srsp') {
+    const practice = lessons.find((item) => item.id === lesson.practiceId);
+    return {
+      startsAt: null,
+      endsAt: null,
+      roomId: null,
+      slotId: null,
+      date: lessonDay(practice || lesson),
+    };
+  }
   return {
-    startsAt: source.startsAt,
-    endsAt: source.endsAt,
-    roomId: source.roomId,
-    slotId: source.slotId,
-    date: lessonDay(source),
+    startsAt: lesson.startsAt,
+    endsAt: lesson.endsAt,
+    roomId: lesson.roomId,
+    slotId: lesson.slotId,
+    date: lessonDay(lesson),
   };
 }
 /** Sort timetable rows by displayed time, keeping each practice and its СРСП together. */
 export function lessonSortKey(lesson: Lesson, lessons: Lesson[] = []) {
-  const schedule = lessonSchedule(lesson, lessons);
+  const practice = lesson.kind === 'srsp' && lessons.find((item) => item.id === lesson.practiceId);
+  const schedule = practice || lesson;
   const time = schedule.startsAt || `${schedule.date}T23:59:59+05:00`;
   const practiceId = lesson.kind === 'srsp' ? lesson.practiceId || lesson.id : lesson.id;
   return `${time}:${practiceId}:${lesson.kind === 'srsp' ? 1 : 0}:${lesson.id}`;

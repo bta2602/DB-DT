@@ -1,0 +1,237 @@
+.calendar {
+  --calendar-rule: color-mix(in srgb, var(--campus-rule) 60%, transparent);
+  --hour: 62px;
+  overflow: hidden;
+  border: 1px solid var(--campus-edge);
+  border-radius: 22px;
+  background: var(--campus-paper);
+  color: var(--campus-ink);
+  box-shadow: var(--campus-shadow);
+}
+.scroll {
+  overflow-x: auto;
+}
+.grid {
+  min-width: calc(48px + var(--days) * 60px);
+  display: grid;
+  grid-template-columns: 48px repeat(var(--days), minmax(0, 1fr));
+}
+.corner,
+.date {
+  border-bottom: 1px solid var(--calendar-rule);
+}
+.date {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-height: 63px;
+  padding: 4px;
+  background: transparent;
+  color: var(--campus-ink);
+  border-radius: 0;
+  font-variant-numeric: tabular-nums;
+}
+.date span {
+  font-size: 11px;
+  color: var(--campus-muted);
+  text-transform: uppercase;
+}
+.date strong {
+  font-size: 18px;
+  border-radius: 7px;
+  padding: 0 5px;
+  line-height: 1.35;
+}
+.date[data-today] strong {
+  background: var(--campus-action);
+  color: white;
+}
+.date:is(:hover, :focus-visible) {
+  background: var(--campus-hover);
+}
+.untimedLabel,
+.untimedDay {
+  border-bottom: 1px solid var(--calendar-rule);
+}
+.untimedLabel {
+  align-content: center;
+  text-align: center;
+  font-size: 10px;
+  color: var(--campus-muted);
+}
+.untimedDay {
+  min-width: 0;
+  padding: 4px 2px;
+}
+.untimedDay button {
+  display: grid;
+  text-align: start;
+  width: 100%;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--campus-accent);
+  background: var(--campus-hover);
+}
+.untimedDay strong,
+.untimedDay span,
+.event span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.untimedDay strong {
+  font-size: 11px;
+}
+.untimedDay span {
+  font-size: 10px;
+}
+.hours,
+.day {
+  height: calc(var(--hour) * var(--hours));
+}
+.hours {
+  display: grid;
+  grid-template-rows: repeat(var(--hours), var(--hour));
+  text-align: center;
+}
+.hours time {
+  align-self: start;
+  padding-top: 2px;
+  color: var(--campus-muted);
+  font:
+    10px/1.35 var(--font-inter),
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.day {
+  position: relative;
+  min-width: 0;
+  border-inline-start: 1px solid var(--calendar-rule);
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--calendar-rule) 0 1px,
+    transparent 1px var(--hour)
+  );
+}
+.day[data-today] {
+  background-color: color-mix(in srgb, var(--campus-accent) 4%, transparent);
+}
+.event {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  min-width: 0;
+  align-items: stretch;
+  text-align: start;
+  padding: 4px 6px;
+  border: 1px solid var(--campus-paper);
+  border-inline-start: 3px solid #98623d;
+  border-radius: 7px;
+  color: #54371e;
+  background: #f6e9dc;
+  line-height: 1.2;
+}
+.event[data-kind='practice'] {
+  border-inline-start-color: #338b80;
+  color: #124d49;
+  background: #dff2ed;
+}
+.event[data-kind='combined'] {
+  border-inline-start-color: #6a72b6;
+  color: #394277;
+  background: #e8eaf8;
+}
+.event[data-cancelled] {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.event strong {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+}
+.event span {
+  font-size: 10px;
+}
+.event:is(:focus-visible, :hover),
+.untimedDay button:hover {
+  outline: 2px solid var(--campus-accent);
+  outline-offset: -2px;
+  z-index: 1;
+}
+.now {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: #bb3757;
+  pointer-events: none;
+}
+.now::before {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  top: -2px;
+  border-radius: 50%;
+  background: inherit;
+}
+.detailList {
+  display: grid;
+  gap: 15px;
+}
+.detailList article + article {
+  border-block-start: 1px solid var(--calendar-rule, var(--line));
+  padding-block-start: 12px;
+}
+.detailList article > span,
+.detailList p {
+  color: var(--campus-muted);
+  font-size: 13px;
+}
+.detailList h3 {
+  margin: 3px 0 5px;
+}
+.detailList p {
+  margin: 0 0 8px;
+}
+:global(html[data-theme='dark']) .event {
+  color: #f7dec6;
+  background: #493a35;
+  border-inline-start-color: #cd9172;
+}
+:global(html[data-theme='dark']) .event[data-kind='practice'] {
+  color: #d2eee9;
+  background: #234744;
+  border-inline-start-color: #74b7aa;
+}
+:global(html[data-theme='dark']) .event[data-kind='combined'] {
+  color: #e1e3fd;
+  background: #373b5a;
+  border-inline-start-color: #99a2ef;
+}
+@media (max-width: 680px) {
+  .calendar {
+    --hour: 56px;
+    border-radius: 16px;
+  }
+  .grid {
+    grid-template-columns: 37px repeat(var(--days), minmax(0, 1fr));
+    min-width: calc(37px + var(--days) * 52px);
+  }
+  .event {
+    padding: 3px;
+    border-inline-start-width: 2px;
+  }
+  .event strong {
+    font-size: 10px;
+  }
+  .event span,
+  .untimedDay span {
+    font-size: 9px;
+  }
+}

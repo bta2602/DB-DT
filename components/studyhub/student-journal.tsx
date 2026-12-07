@@ -11,13 +11,19 @@ import { JournalFeedback, JournalMatrix, JournalTabs, type JournalView } from '.
 import { useSemesterJournal } from './use-semester-journal';
 import styles from './student-journal.module.css';
 
-export function StudentJournal({ subjectId }: { subjectId: string }) {
+export function StudentJournal({
+  subjectId,
+  openTools = false,
+}: {
+  subjectId: string;
+  openTools?: boolean;
+}) {
   const { data, user, now } = useStudyHub();
   const { t } = useI18n();
   const headingId = useId();
   const semesterId = useId();
   const [selectedKey, setSelectedKey] = useState('');
-  const [view, setView] = useState<JournalView>('weekly');
+  const [view, setView] = useState<JournalView>(openTools ? 'results' : 'weekly');
 
   const current = journalPeriodOf(now);
   const groupId = user?.groupId || '';
@@ -85,6 +91,7 @@ export function StudentJournal({ subjectId }: { subjectId: string }) {
         <>
           <StudentSemesterResults marks={row.marks} />
           <GradeForecast
+            openTools={openTools}
             subjectId={subjectId}
             academicYear={period.academicYear}
             semester={period.semester}

@@ -3,7 +3,7 @@ import { StudyHubApp } from '@/components/studyhub/studyhub-app';
 import { SubjectsPage } from '@/components/studyhub/student-pages';
 
 export async function generateMetadata() {
-  return pageMetadata('Предметы');
+  return pageMetadata('Журнал (ЖТУ)');
 }
 
 export default function Page() {

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Fragment,
   Suspense,
@@ -24,11 +24,13 @@ import type { Role } from '@/lib/studyhub/api-contract';
 import { isInstructorRole } from '@/lib/studyhub/roles.mjs';
 import { useStudyHub } from './context';
 import { AuthPage } from './auth-page';
+import { ProfileForm } from './profile-form';
 import { RoleControl } from './role-control';
 import { Brand, EmptyState, Icon, Modal } from './shared';
 import { useI18n } from './preferences';
 import { PreferenceControls } from './preference-controls';
 import { campusLabels } from '@/lib/studyhub/campus-labels';
+import { shellLabels } from '@/lib/studyhub/shell-labels';
 
 const mobileNavigation = '(max-width: 60rem)';
 
@@ -50,26 +52,32 @@ const titles: Record<string, string> = {
   journal: 'Журнал',
   review: 'Проверка работ',
   assignments: 'Мои задания',
-  subjects: 'Предметы',
+  subjects: 'Журнал (ЖТУ)',
+  gradeTools: 'Калькулятор и прогноз',
+  documents: 'Справки и транскрипт',
+  statistics: 'Статистика',
   tasks: 'Задания',
   profile: 'Профиль',
   academic: 'Учебные настройки',
 };
 const menus: Record<Role, [string, string][]> = {
-  dean: teachingMenu,
+  dean: [...teachingMenu, ['statistics', 'chart']],
   admin: [
     ['overview', 'grid'],
+    ['statistics', 'chart'],
     ['schedule', 'calendar'],
     ['rooms', 'building'],
     ['people', 'users'],
     ['academic', 'book'],
   ],
-  teacher: teachingMenu,
+  teacher: [...teachingMenu, ['statistics', 'chart']],
   student: [
     ['today', 'home'],
     ['schedule', 'calendar'],
     ['subjects', 'book'],
+    ['gradeTools', 'math'],
     ['tasks', 'tasks'],
+    ['documents', 'file'],
   ],
 };
 
@@ -82,20 +90,10 @@ export function StudyHubApp({
   children?: ReactNode;
 }) {
   const { t, locale } = useI18n();
-  const {
-    user,
-    data,
-    ready,
-    error,
-    now,
-    request,
-    reloadSession,
-    refresh,
-    notify,
-    switchingRole,
-    accountEmail,
-  } = useStudyHub();
+  const { user, data, ready, error, now, request, reloadSession, refresh, notify, switchingRole } =
+    useStudyHub();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [menu, setMenu] = useState(false);
   const compact = useSyncExternalStore(subscribeNavigation, isCompactNavigation, isCompactOnServer);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -107,6 +105,8 @@ export function StudyHubApp({
   const navigation = useRef<HTMLElement>(null);
   const accountReturnFocus = useRef<HTMLElement | null>(null);
   const page = section || homeSection(user?.role);
+  const activeNav =
+    page === 'subjects' && searchParams.get('tools') === 'grades' ? 'gradeTools' : page;
   const refreshLabel = t('Обновить данные');
 
   useEffect(() => {
@@ -150,10 +150,8 @@ export function StudyHubApp({
     };
   }, [menu, accountOpen, closeMenu]);
 
-  function openAccount() {
-    accountReturnFocus.current = window.matchMedia(mobileNavigation).matches
-      ? mobileMenuButton.current
-      : accountButton.current;
+  function openAccount(trigger: HTMLElement) {
+    accountReturnFocus.current = menu ? mobileMenuButton.current : trigger;
     setMenu(false);
     setAccountOpen(true);
   }
@@ -211,13 +209,9 @@ export function StudyHubApp({
   const nav = menus[user.role];
   const allowed = nav.some(([item]) => item === page) || page === 'profile';
   const waiting = data.submissions.filter((submission) => submission.status === 'submitted').length;
-  const pageTitle =
-    page === 'academic' ? campusLabels[locale].academic : t(titles[page] || 'StudyHUB');
-  const workspaceDescription = isInstructorRole(user.role)
-    ? t('Журнал и проверка работ')
-    : user.role === 'admin'
-      ? t('Управление платформой')
-      : data.groups.find((group) => group.id === user.groupId)?.name || t('Личный кабинет');
+  const home = homeSection(user.role);
+  const pageHasDate =
+    page === 'today' || page === 'overview' || (user.role === 'dean' && page === 'schedule');
 
   return (
     <>
@@ -249,51 +243,51 @@ export function StudyHubApp({
             <Icon name="close" />
           </button>
         </div>
-        <div className="workspace">
-          <strong>{t('Учебное пространство')}</strong>
-          <small>{workspaceDescription}</small>
-        </div>
-        <nav className="nav-list" aria-labelledby="hub-nav-title">
-          <p className="nav-label" id="hub-nav-title">
-            {t(user.role === 'admin' ? 'Администрирование' : 'Личный кабинет')}
-          </p>
+        <nav className="nav-list" aria-label={t('Главная навигация')}>
           {nav.map(([item, icon]) => (
             <Link
               key={item}
-              href={'/' + item}
-              className={`nav-item ${page === item ? 'active' : ''}`}
-              aria-current={page === item ? 'page' : undefined}
+              href={item === 'gradeTools' ? '/subjects?tools=grades' : '/' + item}
+              className={`nav-item ${activeNav === item ? 'active' : ''}`}
+              aria-current={activeNav === item ? 'page' : undefined}
               onClick={() => setMenu(false)}
             >
               <span className="nav-icon">
                 <Icon name={icon} />
               </span>
               <span className="nav-title">
-                {item === 'academic' ? campusLabels[locale].academic : t(titles[item])}
+                {item === 'overview'
+                  ? t('Обзор')
+                  : item === home && item !== 'schedule'
+                    ? shellLabels[locale].home
+                    : item === 'academic'
+                      ? campusLabels[locale].academic
+                      : t(titles[item])}
               </span>
               {item === 'review' && waiting > 0 && <span className="nav-count">{waiting}</span>}
             </Link>
           ))}
+          <button
+            type="button"
+            className="nav-item"
+            aria-haspopup="dialog"
+            onClick={(event) => openAccount(event.currentTarget)}
+          >
+            <span className="nav-icon">
+              <Icon name="user" />
+            </span>
+            <span className="nav-title">{t('Мой профиль')}</span>
+          </button>
         </nav>
         <div className="sidebar-spacer" />
-        <button
-          ref={accountButton}
-          type="button"
-          className="profile-btn"
-          aria-haspopup="dialog"
-          aria-expanded={accountOpen}
-          aria-label={t('Открыть меню аккаунта: {name}', { name: user.name })}
-          onClick={openAccount}
-        >
-          <span className="avatar teacher">{initials(user.name)}</span>
-          <span className="grow">
-            <strong>{user.name}</strong>
-            <small>{t(roles[user.role])}</small>
-          </span>
-          <Icon name="chevron" className="sm" />
-        </button>
+        <small className="campus-team-credit" lang="en">
+          Developed by the DB-DT team for Astana International University
+        </small>
       </aside>
-      <div className="main-shell hub-main" inert={menu || undefined}>
+      <div
+        className={`main-shell hub-main ${pageHasDate ? 'campus-landing' : ''}`}
+        inert={menu || undefined}
+      >
         <header className="topbar">
           <div className="hub-topbar-title">
             <button
@@ -307,9 +301,12 @@ export function StudyHubApp({
             >
               <Icon name="menu" />
             </button>
-            <div className="breadcrumb">
-              <strong>{pageTitle}</strong>
-            </div>
+            {!pageHasDate && (
+              <time dateTime={dateKey(new Date(now))} className="campus-top-date">
+                <Icon name="calendar" className="sm" />
+                {formatDate(dateKey(new Date(now)), locale)}
+              </time>
+            )}
           </div>
           <div className="top-actions">
             <PreferenceControls />
@@ -322,6 +319,18 @@ export function StudyHubApp({
               onClick={() => void refreshData()}
             >
               <Icon name="refresh" />
+            </button>
+            <button
+              ref={accountButton}
+              type="button"
+              className="campus-account-button"
+              aria-haspopup="dialog"
+              aria-expanded={accountOpen}
+              aria-label={t('Открыть меню аккаунта: {name}', { name: user.name })}
+              title={`${user.name} · ${t(roles[user.role])}`}
+              onClick={(event) => openAccount(event.currentTarget)}
+            >
+              {initials(user.name)}
             </button>
           </div>
         </header>
@@ -345,42 +354,21 @@ export function StudyHubApp({
               />
             )}
           </Suspense>
-          <footer className="page-footer">
-            <span>
-              <Icon name="book" className="sm" /> StudyHUB
-            </span>
-            <span>{formatDate(dateKey(new Date(now)), locale)}</span>
-          </footer>
         </main>
       </div>
       {accountOpen && (
         <Modal
-          title={t('Аккаунт')}
-          className="account-dialog"
+          title={t('Мой профиль')}
+          className="account-dialog profile-sheet"
           closeDisabled={loggingOut || switchingRole}
           returnFocusRef={accountReturnFocus}
           onClose={() => setAccountOpen(false)}
         >
-          <div className="account-summary">
-            <span className="avatar teacher account-avatar">{initials(user.name)}</span>
-            <div>
-              <h3>{user.name}</h3>
-              <p className="account-role">{t(roles[user.role])}</p>
-              <p className="account-email">{accountEmail ?? user.email}</p>
-            </div>
-          </div>
-          <Link
-            className="button full account-profile-link"
-            href="/profile"
-            aria-disabled={busy || switchingRole}
-            onClick={(event) => {
-              if (busy || switchingRole) event.preventDefault();
-              else setAccountOpen(false);
-            }}
-          >
-            <Icon name="users" className="sm" />
-            {t('Открыть профиль')}
-          </Link>
+          <ProfileForm key={`${user.id}-${user.version}`} user={user} />
+          <section className="sheet-preferences">
+            <h3>{t('Настройки интерфейса')}</h3>
+            <PreferenceControls />
+          </section>
           <RoleControl disabled={busy} onSelected={() => setAccountOpen(false)} />
           <div className="account-actions">
             <button

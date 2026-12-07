@@ -2,13 +2,17 @@
 
 import { useI18n } from './preferences';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { homeSection, teachingMenu } from '@/lib/studyhub/client-utils';
 import { ApiError, useStudyHub } from './context';
 import { Brand, Icon } from './shared';
+import { shellLabels } from '@/lib/studyhub/shell-labels';
 import { PreferenceControls } from './preference-controls';
 import { readUserName, UserNameFields } from './user-name-fields';
+
+const mainBuildingPhoto = 'https://aiu.kz/media/photos/2022/03/04/1H7A7990_1-min.jpg';
 
 function AuthField({
   name,
@@ -44,6 +48,11 @@ function AuthField({
           aria-describedby={`auth-${name}-error${hint ? ` auth-${name}-hint` : ''}`}
           {...props}
         />
+        {name === 'email' && (
+          <span className="campus-input-icon" aria-hidden="true">
+            <Icon name="mail" />
+          </span>
+        )}
         {password && (
           <button
             type="button"
@@ -87,7 +96,7 @@ export function AuthPage({
   register?: boolean;
   returnPath?: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { request, reloadSession, ready, switchingRole, error: sessionError } = useStudyHub();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -133,7 +142,7 @@ export function AuthPage({
   return (
     <main
       id="main"
-      className={`publication-login hallmark-auth ${register ? 'registration-page' : ''}`}
+      className={`publication-login hallmark-auth campus-auth ${register ? 'registration-page' : ''}`}
     >
       <header className="hallmark-auth-header">
         <Brand />
@@ -144,23 +153,7 @@ export function AuthPage({
       <div className="hallmark-auth-layout">
         <section className="login-form-panel" aria-labelledby="auth-title">
           <div className="login-form-inner">
-            <nav className="auth-mode-switch" aria-label={t('Доступ к аккаунту')}>
-              <Link
-                href="/login"
-                className={!register ? 'active' : ''}
-                aria-current={!register ? 'page' : undefined}
-              >
-                {t('Вход')}
-              </Link>
-              <Link
-                href="/register"
-                className={register ? 'active' : ''}
-                aria-current={register ? 'page' : undefined}
-              >
-                {t('Регистрация')}
-              </Link>
-            </nav>
-            <h1 id="auth-title">{register ? t('Создать аккаунт') : t('Войти в StudyHUB')}</h1>
+            <h1 id="auth-title">{register ? t('Создать аккаунт') : shellLabels[locale].login}</h1>
             {sessionError && (
               <div className="publication-error" role="alert">
                 <span>{t(sessionError)}</span>
@@ -187,7 +180,7 @@ export function AuthPage({
                 autoComplete="username"
                 maxLength={254}
                 error={fields.email}
-                placeholder="name@college.kz"
+                placeholder="name@example.com"
               />
               <AuthField
                 name="password"
@@ -228,6 +221,7 @@ export function AuthPage({
                   : register
                     ? t('Создать аккаунт')
                     : t('Войти')}
+                <Icon name="arrow" className="sm" />
               </button>
             </form>
             <p className="auth-switch-help">
@@ -236,36 +230,41 @@ export function AuthPage({
                 {register ? t('Войти') : t('Зарегистрироваться')}
               </Link>
             </p>
-            <p className="login-help">
-              {register
-                ? t(
-                    'После регистрации откроется личный кабинет студента. Группу и доступ преподавателя назначает администратор.',
-                  )
-                : t(
-                    'Войдите с почтой и паролем своего аккаунта. Если вы преподаватель, права доступа назначает администратор.',
-                  )}
-            </p>
+            {register && (
+              <p className="login-help">
+                {t(
+                  'После регистрации откроется личный кабинет студента. Группу и доступ преподавателя назначает администратор.',
+                )}
+              </p>
+            )}
           </div>
         </section>
         <section className="login-story" aria-labelledby="auth-story-title">
+          {register && (
+            <Image
+              className="registration-campus-photo"
+              src={mainBuildingPhoto}
+              alt={shellLabels[locale].mainBuilding}
+              fill
+              sizes="(max-width: 43rem) 100vw, 1400px"
+              loading="eager"
+            />
+          )}
           <div className="login-story-copy">
+            <span className="campus-story-institution">Astana International University</span>
             <h2 id="auth-story-title">{t('Учебное пространство')}</h2>
             <p>{t('Расписание, задания и единый журнал оценок в одном учебном пространстве.')}</p>
-            <ul className="login-benefits">
-              {(
-                [
-                  ['calendar', 'Расписание'],
-                  ['tasks', 'Задания'],
-                  ['chart', 'Результаты'],
-                ] as const
-              ).map(([icon, label]) => (
-                <li key={icon}>
-                  <Icon name={icon} />
-                  {t(label)}
-                </li>
-              ))}
-            </ul>
           </div>
+          {register && (
+            <a
+              className="registration-photo-credit"
+              href={mainBuildingPhoto}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {shellLabels[locale].photoCredit}
+            </a>
+          )}
         </section>
       </div>
     </main>

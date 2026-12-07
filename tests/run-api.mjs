@@ -106,6 +106,7 @@ try {
       'tests/deadlines.test.mjs',
       'tests/grading.test.mjs',
       'tests/period-marks.test.mjs',
+      'tests/assessment-controls.test.mjs',
       'tests/final-grade.test.mjs',
       'tests/postgres-target.test.mjs',
       'tests/i18n.test.mjs',

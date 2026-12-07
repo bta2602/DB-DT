@@ -1,10 +1,12 @@
 import { academicRelationsSchema, lessonsSchema } from '../schema.mjs';
+import { studyProgramCheck } from '../../lib/studyhub/study-programs.mjs';
+import { postgresStudyProgramsUpgrade } from './study-programs.mjs';
 
 export const academicMigrationKey = 'academic_rules_v1';
 
 const extraColumns = {
   school_groups: {
-    program: "TEXT CHECK(program IN ('IS','VTIPO','DS'))",
+    program: `TEXT ${studyProgramCheck}`,
     intake_year: 'INTEGER CHECK(intake_year BETWEEN 1900 AND 9999)',
     language: "TEXT CHECK(language IN ('kk','ru'))",
   },
@@ -143,6 +145,7 @@ export async function migratePostgresAcademic(client) {
       academicMigrationKey,
     ]);
     if (marker.rows.length) {
+      await client.query(postgresStudyProgramsUpgrade);
       await client.query('COMMIT');
       return { migrated: false };
     }
@@ -176,6 +179,7 @@ export async function migratePostgresAcademic(client) {
         await client.query(`ALTER TABLE school_lessons ADD CONSTRAINT ${name} CHECK(${condition})`);
       }
     }
+    await client.query(postgresStudyProgramsUpgrade);
     await client.query(academicRelationsSchema + academicIndexes);
     await client.query('INSERT INTO studyhub_settings(key,value) VALUES ($1,$2)', [
       academicMigrationKey,

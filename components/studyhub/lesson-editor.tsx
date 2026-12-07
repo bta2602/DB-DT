@@ -28,6 +28,9 @@ import { useI18n } from './preferences';
 import { Field, Modal } from './shared';
 import { SearchSelect } from './search-select';
 import { lessonToolsLabels } from '@/lib/studyhub/lesson-tools-labels';
+import { campusLabels } from '@/lib/studyhub/campus-labels';
+import { isStudyProgram } from '@/lib/studyhub/study-programs.mjs';
+import { roomBuildings, calendarCopy } from '@/lib/studyhub/buildings';
 
 export function LessonTypeButtons({
   value,
@@ -100,6 +103,14 @@ export function LessonEditor({
       '',
   );
   const [roomId, setRoomId] = useState(lesson?.roomId || '');
+  const selectableRooms = data.rooms.filter((room) => user?.role !== 'dean' || room.inDeanBuilding);
+  const buildings = roomBuildings(selectableRooms);
+  const [selectedBuilding, setBuilding] = useState(
+    data.rooms.find((room) => room.id === lesson?.roomId)?.buildingId || '',
+  );
+  const building = user?.role === 'dean' ? buildings[0]?.id || '' : selectedBuilding;
+  const requiresBuilding = user?.role === 'dean' || buildings.length > 0;
+  const copy = calendarCopy[locale];
   const [note, setNote] = useState(lesson?.note || '');
   const [busy, setBusy] = useState(false);
   const [confirmHide, setConfirmHide] = useState(false);
@@ -118,8 +129,13 @@ export function LessonEditor({
     failed?: boolean;
   }>({ key: '' });
   const selfStudy = kind === 'srsp';
-  const practices = practicesForGroup(data, groupId, lesson?.id).filter(
-    (item) => !firstSemesterOnly || isFirstSemester(item.date),
+  const homeRooms = new Set(selectableRooms.map((room) => room.id));
+  const practices = (
+    selfStudy && groupId ? practicesForGroup(data, groupId, lesson?.id) : []
+  ).filter(
+    (item) =>
+      !firstSemesterOnly ||
+      (isFirstSemester(item.date) && !!item.roomId && homeRooms.has(item.roomId)),
   );
   const invalidDateForDean = firstSemesterOnly && !!date && !isFirstSemester(date);
   const subjects = selfStudy
@@ -139,11 +155,17 @@ export function LessonEditor({
   );
   const practice = matchingPractices.find((item) => item.id === practiceId);
   const query =
-    !selfStudy && !invalidDateForDean && groupId && date && slotId
+    !selfStudy &&
+    !invalidDateForDean &&
+    groupId &&
+    date &&
+    slotId &&
+    (!requiresBuilding || building)
       ? new URLSearchParams({
           groupId,
           date,
           slotId,
+          ...(building ? { buildingId: building } : {}),
           ...(lesson ? { excludeLessonId: lesson.id } : {}),
         }).toString()
       : '';
@@ -163,22 +185,24 @@ export function LessonEditor({
   const floors = [
     ...new Set(data.rooms.map((room) => room.floor).filter((value) => value != null)),
   ].sort((a, b) => a! - b!);
-  const roomOptions = data.rooms.map((room) => {
-    const state = availabilityByRoom.get(room.id);
-    const status = !state
-      ? labels.unknown
-      : !state.available
-        ? labels.busy
-        : !state.capacityOk
-          ? labels.tooSmall
-          : labels.free;
-    return {
-      id: room.id,
-      name: room.name + ' · ' + status,
-      search: room.number || '',
-      disabled: !state?.available || !state.capacityOk,
-    };
-  });
+  const roomOptions = selectableRooms
+    .filter((room) => !requiresBuilding || room.buildingId === building)
+    .map((room) => {
+      const state = availabilityByRoom.get(room.id);
+      const status = !state
+        ? labels.unknown
+        : !state.available
+          ? labels.busy
+          : !state.capacityOk
+            ? labels.tooSmall
+            : labels.free;
+      return {
+        id: room.id,
+        name: room.name + ' · ' + status,
+        search: room.number || '',
+        disabled: !state?.available || !state.capacityOk,
+      };
+    });
   const filteredRooms = roomOptions.filter((option) => {
     const room = roomsById.get(option.id)!;
     return (
@@ -289,6 +313,7 @@ export function LessonEditor({
             subjectId,
             teacherId,
             roomId,
+            ...(building ? { buildingId: building } : {}),
             date,
             slotId: slotId as LessonSlotId,
             kind,
@@ -307,9 +332,8 @@ export function LessonEditor({
       <Field label={t('Дата')}>
         <input
           type="date"
-          required={!selfStudy}
-          disabled={selfStudy}
-          value={selfStudy ? practice?.date || '' : date}
+          required
+          value={date}
           onChange={(event) => {
             setDate(event.target.value);
             setRoomId('');
@@ -318,23 +342,14 @@ export function LessonEditor({
       </Field>
       <Field label={t('Время занятия')}>
         <select
-          required={!selfStudy}
-          disabled={selfStudy}
-          value={
-            selfStudy
-              ? practice?.slotId ||
-                (practice?.startsAt && practice.endsAt
-                  ? slotForInterval(practice.startsAt, practice.endsAt)
-                  : '') ||
-                ''
-              : slotId
-          }
+          required
+          value={slotId}
           onChange={(event) => {
             setSlotId(event.target.value);
             setRoomId('');
           }}
         >
-          <option value="">{selfStudy ? '—' : t('Выберите пару')}</option>
+          <option value="">{t('Выберите пару')}</option>
           {lessonSlots.map((slot) => (
             <option key={slot.id} value={slot.id}>
               {slot.start}–{slot.end}
@@ -376,13 +391,13 @@ export function LessonEditor({
                 {ui.program}
                 <select value={program} onChange={(event) => setProgram(event.target.value)}>
                   <option value="">{ui.all}</option>
-                  {[...new Set(data.groups.map((group) => group.program).filter(Boolean))].map(
-                    (value) => (
-                      <option key={value!} value={value!}>
-                        {value === 'IS' ? 'ИС' : value === 'VTIPO' ? 'ВТиПО' : value}
-                      </option>
-                    ),
-                  )}
+                  {[
+                    ...new Set(data.groups.map((group) => group.program).filter(isStudyProgram)),
+                  ].map((value) => (
+                    <option key={value} value={value}>
+                      {campusLabels[locale].programs[value]}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>
@@ -493,15 +508,30 @@ export function LessonEditor({
               <p className="small muted">{ui.inherited}</p>
             </>
           )}
-          {selfStudy && timingFields}
-          {selfStudy ? (
-            <Field label={t('Аудитория')}>
-              <input
-                disabled
-                value={data.rooms.find((room) => room.id === practice?.roomId)?.name || '—'}
-              />
+          {!selfStudy && requiresBuilding && (
+            <Field label={copy.building}>
+              <select
+                value={building}
+                required
+                disabled={user?.role === 'dean'}
+                onChange={(event) => {
+                  setBuilding(event.target.value);
+                  setRoomId('');
+                  setFloor('');
+                }}
+              >
+                <option value="">
+                  {user?.role === 'dean' ? copy.noBuilding : copy.pickBuilding}
+                </option>
+                {buildings.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
             </Field>
-          ) : (
+          )}
+          {!selfStudy && (
             <SearchSelect
               label={t('Аудитория')}
               options={filteredRooms}

@@ -6,6 +6,7 @@ import {
   readSession,
   runAuthRequest,
 } from '@/lib/studyhub/auth-store.mjs';
+import { gradeOutlook } from '@/lib/studyhub/grade-outlook.mjs';
 import { finalGradeFor } from '@/lib/studyhub/final-grade.mjs';
 
 export const runtime = 'nodejs';
@@ -76,43 +77,45 @@ export function GET(request: NextRequest) {
         academicYear,
         semester,
       });
-      const marks = journal.students.find(({ studentId }) => studentId === student.id)?.marks;
-      if (!marks || !isScore(marks.r1)) return reply({ status: 'waiting' });
-      if (isScore(marks.examScore)) return reply({ status: 'exam_recorded' });
-      if (isScore(marks.admissionRating) && marks.admissionRating < 50)
-        return reply({ status: 'no_admission' });
-
+      const row = journal.students.find(({ studentId }) => studentId === student.id);
+      if (!row) return reply({ status: 'waiting' });
+      const fallback = gradeOutlook(row);
+      const { marks } = row;
+      if (!['estimated', 'exam_below_50'].includes(fallback.status)) return reply(fallback);
       const serviceUrl = process.env.STUDYHUB_FORECAST_URL;
-      if (!serviceUrl) return reply({ status: 'not_configured' });
-      const endpoint = new URL('/v1/forecast', serviceUrl);
-      if (!['http:', 'https:'].includes(endpoint.protocol)) return reply({ status: 'unavailable' });
-
-      const priorAverage = await previousAverage(student.id, academicYear, semester);
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ r1: marks.r1, r2: marks.r2 ?? null, prior_average: priorAverage }),
-        cache: 'no-store',
-        redirect: 'error',
-        signal: AbortSignal.timeout(3500),
-      });
-      if (!response.ok) return reply({ status: 'unavailable' });
-      const forecast = await response.json();
-      const examScore = isScore(forecast?.exam_score) ? forecast.exam_score : null;
-      const finalGrade = isScore(forecast?.final_grade) ? forecast.final_grade : null;
-      // The model approximates admission from R1 and R2. Only StudyHUB computes the journal's admission rating.
-      if (forecast?.status === 'rating_below_50')
-        return reply({ status: 'unavailable_for_ratings' });
-      if (forecast?.status === 'exam_below_50' && examScore !== null)
-        return reply({ status: 'exam_below_50', examScore });
-      if (forecast?.status !== 'estimated' || finalGrade === null)
-        return reply({ status: 'unavailable' });
-      return reply({
-        status: 'estimated',
-        stage: isScore(marks.r2) ? 'late' : 'early',
-        examScore,
-        finalGrade,
-      });
+      if (!serviceUrl || !isScore(marks.r1)) return reply(fallback);
+      try {
+        const endpoint = new URL('/v1/forecast', serviceUrl);
+        if (!['https:', 'http:'].includes(endpoint.protocol)) return reply(fallback);
+        const priorAverage = await previousAverage(student.id, academicYear, semester);
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ r1: marks.r1, r2: marks.r2 ?? null, prior_average: priorAverage }),
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(3500),
+        });
+        if (!response.ok) return reply(fallback);
+        const forecast = await response.json();
+        if (forecast?.status === 'exam_below_50' && isScore(forecast.exam_score))
+          return reply({
+            status: 'exam_below_50',
+            examScore: forecast.exam_score,
+            method: 'model',
+          });
+        if (forecast?.status === 'estimated' && isScore(forecast.final_grade))
+          return reply({
+            status: 'estimated',
+            method: 'model',
+            stage: isScore(marks.r2) ? 'late' : 'early',
+            examScore: isScore(forecast.exam_score) ? forecast.exam_score : null,
+            finalGrade: forecast.final_grade,
+          });
+      } catch {
+        // The optional model must not prevent estimation from actual course marks.
+      }
+      return reply(fallback);
     } catch (error) {
       if (error instanceof AuthError)
         return reply({ error: { message: error.message, code: error.code } }, error.status);

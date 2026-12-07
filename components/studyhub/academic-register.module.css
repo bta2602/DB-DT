@@ -1,16 +1,14 @@
-/* Hallmark · shape: app screen · academic register · modes: light+dark */
 .workspace {
   min-inline-size: 0;
 }
 
 .workspace .filters {
-  margin-block-end: var(--space-6);
-  padding: var(--space-3) 0;
-  border: 0;
-  border-block: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  margin-block-end: 18px;
+  padding: clamp(14px, 1.6vw, 22px);
+  border: 1px solid var(--campus-glass-edge);
+  border-radius: var(--radius-card);
+  background: var(--campus-glass-raised);
+  box-shadow: var(--shadow-card);
 }
 
 .workspace .filters > :global(.control-grid) + :global(.control-actions) {
@@ -30,8 +28,11 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0 0 var(--space-6);
-  padding-block: var(--space-3);
-  border-block: 1px solid var(--line);
+  padding: var(--space-4);
+  border: 1px solid var(--campus-glass-edge);
+  border-radius: var(--radius-card);
+  background: var(--campus-glass);
+  box-shadow: var(--shadow-card);
 }
 
 .figures > div {
@@ -109,38 +110,48 @@
   margin-block-start: var(--space-1);
 }
 
+.roomName {
+  display: block;
+  max-inline-size: 34ch;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .workspace .directoryTabs {
   display: flex;
-  inline-size: 100%;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   flex-wrap: wrap;
   justify-content: flex-start;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 4px;
+  border: 1px solid var(--campus-glass-edge);
+  border-radius: 14px;
+  background: var(--campus-glass);
 }
 
 .workspace .directoryTabs button {
   flex: 0 0 auto;
-  padding-inline: var(--space-2);
-  border-radius: 0;
-  border-block-end: 2px solid transparent;
+  padding-inline: var(--space-3);
+  border-radius: 10px;
   background: transparent;
   white-space: nowrap;
 }
 
 .workspace .directoryTabs button:global(.active) {
   color: var(--green);
-  border-block-end-color: var(--green);
-  background: transparent;
+  background: var(--soft);
   box-shadow: none;
 }
 
 .workspace .table {
   margin: 0;
-  border-radius: var(--radius-sm);
-  box-shadow: none;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
 .workspace .table :global(.data-table) th {
@@ -211,7 +222,16 @@
   }
 
   .workspace .table :global(.data-table) {
-    min-inline-size: max-content;
+    min-inline-size: 100%;
+  }
+  .workspace .table :global(.data-table):has(thead th:nth-child(4)) {
+    min-inline-size: 35rem;
+  }
+  .workspace .table :global(.data-table):has(thead th:nth-child(6)) {
+    min-inline-size: 42rem;
+  }
+  .workspace .table[data-actions='true'] td:last-child button {
+    white-space: nowrap;
   }
 
   .workspace .table :is(th, td) {
@@ -248,6 +268,7 @@
   }
 
   .workspace .table[data-actions='true'] :is(th, td):last-child {
+    width: auto;
     inset-inline-end: 0;
     border-inline-start: 1px solid var(--line);
   }

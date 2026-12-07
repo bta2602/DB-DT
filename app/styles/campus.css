@@ -1,0 +1,368 @@
+body {
+  min-height: 100dvh;
+  isolation: isolate;
+  background-color: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The wash stays still while the glass surfaces and the page scroll over it. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 76% 86% at 34% -50%,
+      transparent 88.4%,
+      var(--campus-curve) 88.6%,
+      transparent 89.2%
+    ),
+    radial-gradient(
+      ellipse 85% 80% at 104% 98%,
+      transparent 81.6%,
+      var(--campus-curve) 81.8%,
+      transparent 82.2%
+    ),
+    var(--campus-wash);
+}
+
+::selection {
+  color: var(--ink);
+  background: var(--soft);
+}
+input,
+select,
+progress,
+textarea {
+  accent-color: var(--green);
+}
+
+.content .page-heading {
+  gap: 12px 24px;
+  align-items: center;
+  margin: 0 0 clamp(18px, 2.3vw, 30px);
+  padding: 0;
+  border: 0;
+}
+.content .page-heading h1,
+.teacher-content .page-heading h1 {
+  font-size: var(--text-title);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.11;
+}
+.page-heading p {
+  color: var(--muted);
+}
+.content h2,
+.studyhub-dialog h2 {
+  letter-spacing: -0.032em;
+  line-height: 1.24;
+}
+.content h3 {
+  letter-spacing: -0.017em;
+}
+
+.card,
+[data-theme='dark'] .card,
+.campus-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background-color: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.control-panel,
+[data-theme='dark'] .control-panel {
+  padding: clamp(14px, 1.65vw, 22px);
+  border: 1px solid var(--campus-glass-edge);
+  border-radius: var(--radius-card);
+  background: var(--campus-glass-raised);
+  box-shadow: var(--shadow-card);
+}
+.control-group,
+.control-actions {
+  gap: 8px;
+}
+
+.button,
+.button.small {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--campus-glass-raised);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(27 39 80 / 5%);
+  font-weight: 550;
+}
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  transform: none;
+  color: var(--ink);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-card);
+}
+.button.primary,
+[data-theme='dark'] .button.primary {
+  color: var(--on-primary);
+  background: var(--primary-fill);
+  border-color: transparent;
+}
+.button.primary:hover:not(:disabled),
+[data-theme='dark'] .button.primary:hover:not(:disabled) {
+  color: var(--on-primary);
+  border-color: transparent;
+  background: var(--primary-fill-hover);
+}
+.button.danger {
+  color: var(--red);
+}
+.button.soft {
+  color: var(--green);
+  background: var(--soft);
+  border-color: transparent;
+}
+
+.tabs,
+[data-theme='dark'] .tabs {
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  gap: 2px;
+  border: 1px solid var(--campus-glass-edge);
+  border-radius: 14px;
+  background: var(--campus-glass);
+  box-shadow: 0 1px 3px rgb(30 45 80 / 8%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.tabs button,
+[data-theme='dark'] .tabs button {
+  border-radius: 10px;
+}
+.tabs button.active,
+[data-theme='dark'] .tabs button.active {
+  color: var(--green);
+  background: var(--soft);
+  box-shadow: none;
+}
+
+.pill {
+  border-radius: 999px;
+}
+.pill.neutral,
+[data-theme='dark'] .pill.neutral {
+  color: var(--muted);
+  background: var(--control-surface);
+}
+.field :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea),
+.search-field,
+[data-theme='dark']
+  .field
+  :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+  border-color: var(--control-border);
+  border-radius: var(--radius-input);
+  background-color: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+}
+.field :is(input, select, textarea):disabled {
+  background-color: var(--control-surface);
+  color: var(--muted);
+}
+.field :is(input, select, textarea):focus-visible,
+.search-field:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.field :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--green);
+}
+.select,
+.dropzone {
+  border-color: var(--control-border);
+  background-color: var(--surface-alt);
+}
+.feedback {
+  background: var(--campus-glass-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.studyhub-dialog,
+[data-theme='dark'] .studyhub-dialog {
+  color: var(--ink);
+  background: var(--campus-glass-raised);
+  border: 1px solid var(--campus-glass-edge);
+  border-radius: var(--radius-stock);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+.studyhub-dialog::backdrop,
+[data-theme='dark'] .studyhub-dialog::backdrop {
+  background: var(--overlay-scrim);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.studyhub-dialog .publication-dialog-head {
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+}
+.studyhub-dialog .publication-dialog-head h2 {
+  font-size: 1.28rem;
+}
+.studyhub-dialog .icon-btn {
+  border-radius: 50%;
+  background: var(--control-surface);
+  color: var(--muted);
+}
+
+.table-wrap,
+.teacher-table-wrap {
+  border-radius: var(--radius-card);
+}
+.data-table,
+.entity-table,
+.review-table {
+  font-variant-numeric: tabular-nums;
+}
+.data-table tbody tr:hover td {
+  background-color: var(--surface-alt);
+}
+.data-table td {
+  line-height: 1.4;
+}
+.grade {
+  color: var(--green);
+  background: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.avatar {
+  border-radius: 50%;
+}
+.content .empty {
+  padding: clamp(20px, 3.5vw, 42px) 16px;
+  color: var(--muted);
+}
+.empty p {
+  font-size: 0.875rem;
+}
+
+.subject-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 14px;
+}
+.subject-grid .subject-card {
+  display: grid;
+  align-content: space-between;
+  grid-template-rows: auto 1fr auto;
+  gap: 16px;
+  min-height: 190px;
+  padding: 21px;
+  text-align: start;
+}
+.subject-card:hover,
+.subject-card:focus-visible {
+  border-color: var(--control-border);
+}
+.subject-card-top,
+.subject-score {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.subject-card-top > .icon {
+  color: var(--muted);
+  width: 15px;
+}
+.subject-card .subject-icon {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  border-radius: 11px;
+  color: var(--green);
+  background: var(--soft);
+}
+.subject-card:nth-child(4n + 2) .subject-icon {
+  color: var(--success);
+  background: var(--success-bg);
+}
+.subject-card:nth-child(4n + 3) .subject-icon {
+  color: var(--blue);
+  background: var(--blue-bg);
+}
+.subject-card:nth-child(4n + 4) .subject-icon {
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+.subject-card h3 {
+  margin: 0;
+  align-self: end;
+  font-size: 1.2rem;
+  line-height: 1.24;
+}
+.subject-card .subject-score {
+  color: var(--muted);
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+.subject-score strong {
+  font-size: 1.2rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.profile-form-summary {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 22px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.profile-form-summary .avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: var(--soft);
+  color: var(--green);
+  font-weight: 650;
+}
+.profile-form-summary strong {
+  font-size: 1.12rem;
+  overflow-wrap: anywhere;
+}
+.profile-form-summary p {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 720px) {
+  .subject-grid .subject-card {
+    min-height: 144px;
+    padding: 16px;
+    gap: 12px;
+  }
+  .content .page-heading {
+    align-items: flex-start;
+  }
+  .field :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme='dark'] {
+    --campus-glass: var(--surface);
+    --campus-glass-raised: var(--surface);
+    --campus-glass-edge: var(--line);
+  }
+  .studyhub-dialog::backdrop {
+    backdrop-filter: none;
+  }
+}

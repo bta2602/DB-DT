@@ -24,9 +24,9 @@ export const lessonFormLabels = {
     chooseValid: 'Выберите доступные группу, предмет, преподавателя и аудиторию.',
     type: 'Тип занятия',
     break: 'После 3-й, 6-й и 9-й пары — перемена 15 минут. Последняя пара заканчивается в 19:25.',
-    assignmentType: 'Тип задания',
+    assignmentType: 'Куда поставить оценку',
     assignmentHint:
-      'Тип задания определяется выбранным занятием. Кнопки показывают занятия соответствующего типа.',
+      'Выберите практику или СРСП и дату занятия. Оценка за проверенную работу появится в этой ячейке журнала.',
     noLessons: 'Нет доступных занятий выбранного типа.',
   },
   kk: {
@@ -54,9 +54,9 @@ export const lessonFormLabels = {
     chooseValid: 'Қолжетімді топты, пәнді, оқытушыны және аудиторияны таңдаңыз.',
     type: 'Сабақ түрі',
     break: '3-ші, 6-шы және 9-шы жұптан кейін 15 минут үзіліс. Соңғы жұп 19:25-те аяқталады.',
-    assignmentType: 'Тапсырма түрі',
+    assignmentType: 'Баға қай сабаққа қойылады',
     assignmentHint:
-      'Тапсырма түрі таңдалған сабаққа сәйкес келеді. Батырмалар сол түрдегі сабақтарды көрсетеді.',
+      'Практиканы немесе ОСӨЖ-ді және сабақ күнін таңдаңыз. Тексерілген жұмыстың бағасы сол сабаққа қойылады.',
     noLessons: 'Таңдалған түрдегі қолжетімді сабақтар жоқ.',
   },
   en: {
@@ -84,9 +84,9 @@ export const lessonFormLabels = {
     chooseValid: 'Select an eligible group, subject, teacher and room.',
     type: 'Lesson type',
     break: 'A 15-minute break follows slots 3, 6 and 9. The last class ends at 19:25.',
-    assignmentType: 'Assignment type',
+    assignmentType: 'Grade counts toward',
     assignmentHint:
-      'The assignment inherits its lesson type. Use these buttons to filter matching lessons.',
+      'Select a practice class or supervised independent study session and its date. The reviewed grade goes in that journal cell.',
     noLessons: 'No available lessons of this type.',
   },
 };

@@ -28,6 +28,10 @@ import './styles/table-tools.css';
 import './styles/interface.css';
 import './styles/hallmark.css';
 import './styles/hallmark-shell.css';
+import './styles/campus.css';
+import './styles/campus-academic.css';
+import './styles/campus-shell.css';
+import './styles/workspace-tools.css';
 
 const inter = localFont({
   src: './fonts/InterVariable.woff2',
@@ -39,7 +43,10 @@ const inter = localFont({
 export async function generateMetadata() {
   return pageMetadata('Учебное пространство');
 }
-export const viewport: Viewport = { themeColor: '#f7f4f1' };
+export async function generateViewport(): Promise<Viewport> {
+  const theme = normalizeTheme((await cookies()).get(THEME_COOKIE)?.value);
+  return { themeColor: theme === 'dark' ? '#131726' : '#eff1f8' };
+}
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -59,23 +66,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         demoRoles: [],
       } as Session)
     : null;
-  const initialData: Bootstrap = stored?.user
-    ? JSON.parse(JSON.stringify(await bootstrapFor(stored.user, { workspace: true })))
-    : emptyData();
+  // Large staff timetables travel once as JSON instead of being embedded in the HTML and RSC payload.
+  const deferWorkspace = Boolean(stored?.user && stored.user.role !== 'student');
+  const initialData: Bootstrap =
+    stored?.user && !deferWorkspace
+      ? JSON.parse(JSON.stringify(await bootstrapFor(stored.user, { workspace: true })))
+      : emptyData();
   // eslint-disable-next-line react-hooks/purity -- A single request-time clock snapshot is serialized for identical SSR and hydration.
   const initialNow = Date.now();
   return (
     <html lang={locale} data-theme={theme} className={inter.variable}>
-      <head>
-        <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&amp;display=swap" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- This App Router root layout covers every route. */}
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&amp;display=swap" />
-      </head>
       <body>
         <PreferencesProvider initialLocale={locale} initialTheme={theme}>
           <SkipLink />
           <StudyHubProvider
             initialSession={initialSession}
+            deferWorkspace={deferWorkspace}
             initialData={initialData}
             initialNow={initialNow}
           >

@@ -1,10 +1,28 @@
-/* Hallmark · redesign: full · shape: app screen · theme: Coral · genre: modern-minimal · v2.0.0 */
-/* Critique: forecasts read as a note beneath the actual semester results. */
+.tools {
+  display: grid;
+  gap: var(--space-4);
+  scroll-margin-top: 1rem;
+}
+.tools:focus {
+  outline: none;
+}
+.calculator {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+.calculator input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
 
 .card {
   padding: var(--space-4) var(--space-6);
-  border-inline-start: 2px solid var(--line-strong, var(--control-border));
-  background: var(--surface-alt, var(--control-surface));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(115deg, var(--soft), var(--surface) 80%);
 }
 
 .heading {
@@ -63,10 +81,10 @@
 .scores dd {
   margin: var(--space-1) 0 0;
   color: var(--ink);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
-  font-weight: 400;
+  font-weight: 650;
 }
 
 @media (max-width: 35rem) {

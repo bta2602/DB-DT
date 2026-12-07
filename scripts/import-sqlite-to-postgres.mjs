@@ -5,7 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { closeDatabase, getDatabase, postgresSchema } from '../database/connection.mjs';
 import { postgresDeanRoleUpgrade } from '../database/migrations/dean-role.mjs';
+import { postgresStudyProgramsUpgrade } from '../database/migrations/study-programs.mjs';
 import { academicSeedMapSchema } from '../database/schema.mjs';
+import { universityTables } from '../database/university-directory.mjs';
 import { periodExamScoreUpgrade } from '../database/migrations/period-marks.mjs';
 import {
   lessonArchiveIndexes,
@@ -42,7 +44,12 @@ const importedTables = [
 const requiredTemporaryTables = ['auth_sessions', 'auth_limits'];
 const temporaryTables = [...requiredTemporaryTables, 'auth_session_modes'];
 // Earlier backups predate these features. Personal profile links survive a transfer.
-const optionalTables = ['school_academic_seed_map', 'school_period_marks', 'auth_account_modes'];
+const optionalTables = [
+  'school_academic_seed_map',
+  'school_period_marks',
+  'auth_account_modes',
+  ...universityTables,
+];
 const allTables = [...importedTables, ...optionalTables, ...temporaryTables];
 const applicationViews = ['school_academic_lessons', 'school_academic_groups'];
 
@@ -349,6 +356,7 @@ export async function importSqliteSnapshot(db, snapshot, { supabase = false } = 
       throw new ImportError('Целевая база не пуста; перенос без точного маркера запрещён.');
     }
     await tx.exec(postgresDeanRoleUpgrade);
+    await tx.exec(postgresStudyProgramsUpgrade);
     // A previously initialized but empty backend schema may predate the data extension.
     // Add its nullable lesson fields only after verifying that this target is empty.
     await tx.exec(`

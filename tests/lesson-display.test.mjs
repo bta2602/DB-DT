@@ -12,6 +12,7 @@ import {
   emptyScheduleFilters,
 } from '../lib/studyhub/schedule-filters.ts';
 import { scopeBootstrap } from '../lib/studyhub/policy.mjs';
+import { calendarLayout } from '../lib/studyhub/calendar-layout.ts';
 
 const practice = {
   id: 'p',
@@ -46,11 +47,11 @@ test('SRSP display follows only its linked practice and does not mutate the stor
     endsAt: '2026-11-18T14:25:00.000Z',
   };
   assert.deepEqual(lessonSchedule(srsp, [other, moved]), {
-    roomId: '1101',
-    slotId: 'p12',
+    roomId: null,
+    slotId: null,
     date: moved.date,
-    startsAt: moved.startsAt,
-    endsAt: moved.endsAt,
+    startsAt: null,
+    endsAt: null,
   });
   assert.equal(srsp.roomId, null);
   assert.equal(srsp.startsAt, null);
@@ -128,11 +129,34 @@ test('Archived timetable records are hidden and do not occupy a room', () => {
   assert.deepEqual(lessonConflicts(candidate, [hidden, srsp]), []);
 });
 
-test('Room filters include SRSP under the room of its own practice', () => {
+test('Calendar shares lanes for overlapping lessons and starts a new block for adjacent periods', () => {
+  const same = { ...practice, id: 'second' };
+  const next = {
+    ...practice,
+    id: 'next',
+    startsAt: practice.endsAt,
+    endsAt: '2026-11-17T04:40:00Z',
+  };
+  const clusters = calendarLayout([next, same, srsp, practice]);
+  assert.deepEqual(
+    clusters.map((c) => [c.start, c.end, c.columns]),
+    [
+      [480, 530, 2],
+      [530, 580, 1],
+    ],
+  );
+  assert.deepEqual(
+    clusters[0].events.map((e) => e.column),
+    [0, 1],
+  );
+});
+
+test('Room and building filters only include sessions occupying a room', () => {
   const filter = { ...emptyScheduleFilters, room: 'r' };
-  assert.equal(matchesScheduleFilters(srsp, filter, [practice, srsp]), true);
-  assert.equal(matchesScheduleFilters(srsp, { ...filter, room: 'elsewhere' }, [practice]), false);
-  assert.equal(matchesScheduleFilters(practice, filter, [practice]), true);
+  const buildings = new Map([['r', 'west']]);
+  assert.equal(matchesScheduleFilters(srsp, filter, buildings), false);
+  assert.equal(matchesScheduleFilters(practice, { ...filter, building: 'east' }, buildings), false);
+  assert.equal(matchesScheduleFilters(practice, { ...filter, building: 'west' }, buildings), true);
 });
 
 test('Timetables hide archived lessons while authorized teacher and student history retains them', () => {

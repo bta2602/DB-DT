@@ -451,6 +451,19 @@ test('Academic rules protect real storage and retain historical records', async 
           .prepare("SELECT id FROM school_lessons WHERE note='second-semester-practice'")
           .get();
         const first = { ...practice, note: 'dean-practice' };
+        await assert.rejects(() => saveLesson(dean, first), { code: 'DEAN_BUILDING_ONLY' });
+        await db.exec(`
+          INSERT INTO school_buildings VALUES ('home','Home campus','Home address'),('other','Other campus','Other address');
+          INSERT INTO school_faculties VALUES ('faculty','Faculty','F','dean');
+          INSERT INTO school_faculty_buildings VALUES ('faculty','home');
+          INSERT INTO school_room_buildings VALUES ('r','home'),('r2','other');
+        `);
+        await assert.rejects(() => saveLesson(dean, { ...first, roomId: 'r2' }), {
+          code: 'DEAN_BUILDING_ONLY',
+        });
+        await assert.rejects(() => saveLesson(admin, { ...first, buildingId: 'other' }), {
+          code: 'ROOM_BUILDING_MISMATCH',
+        });
         await saveLesson(dean, first);
         const saved = await db
           .prepare("SELECT id, version FROM school_lessons WHERE note='dean-practice'")
@@ -480,6 +493,10 @@ test('Academic rules protect real storage and retain historical records', async 
           date: practice.date,
           slotId: practice.slotId,
         });
+        assert.deepEqual(
+          availability.rooms.map((room) => room.roomId),
+          [first.roomId],
+        );
         assert.equal(
           availability.rooms.find((room) => room.roomId === practice.roomId).available,
           false,
@@ -542,6 +559,7 @@ test('Academic rules protect real storage and retain historical records', async 
       });
       await saveLesson(dean, {
         ...ordinary,
+        kind: 'practice',
         teacherId: dean.id,
         date: '2024-12-02',
         note: 'dean-teaching',

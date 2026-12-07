@@ -1,15 +1,23 @@
 import type { Bootstrap, Room, RoomType } from './api-contract';
 import { lessonPeriod } from './lesson-rules.mjs';
 import { isInstructorRole } from './roles.mjs';
+import { isStudyProgram, studyProgramPrefixes } from './study-programs.mjs';
 
 export const roomTypes: RoomType[] = ['computer', 'lecture', 'laboratory', 'ordinary'];
-export type RoomFilters = { query: string; floor: string; type: string; occupancy: string };
+export type RoomFilters = {
+  query: string;
+  floor: string;
+  type: string;
+  occupancy: string;
+  building?: string;
+};
 export const emptyRoomFilters: RoomFilters = { query: '', floor: '', type: '', occupancy: '' };
 
 export function isRoomFilters(value: unknown): value is RoomFilters {
   if (!value || typeof value !== 'object') return false;
   const item = value as RoomFilters;
   return (
+    (item.building === undefined || typeof item.building === 'string') &&
     typeof item.query === 'string' &&
     item.query.length <= 100 &&
     typeof item.floor === 'string' &&
@@ -27,6 +35,9 @@ export function normalizeRoomFilters(
 ): RoomFilters {
   return {
     ...filters,
+    ...(filters.building && !rooms.some((room) => room.buildingId === filters.building)
+      ? { building: '' }
+      : {}),
     floor: rooms.some((room) => String(room.floor ?? '') === filters.floor) ? filters.floor : '',
     occupancy: availabilityKnown ? filters.occupancy : '',
   };
@@ -35,6 +46,7 @@ export function normalizeRoomFilters(
 export function matchesRoom(room: Room, filters: RoomFilters, occupied: boolean) {
   const query = filters.query.trim().toLocaleLowerCase();
   return (
+    (!filters.building || room.buildingId === filters.building) &&
     (!query || `${room.number ?? ''} ${room.name}`.toLocaleLowerCase().includes(query)) &&
     (!filters.floor || String(room.floor) === filters.floor) &&
     (!filters.type || room.type === filters.type) &&
@@ -42,17 +54,21 @@ export function matchesRoom(room: Room, filters: RoomFilters, occupied: boolean)
   );
 }
 
-export function groupDisplayName(program: string, intakeYear: number, language: string) {
-  const prefix: Record<string, string> = { IS: 'ИС', VTIPO: 'ВТиПО', DS: 'DS' };
+export function groupDisplayName(
+  program: string,
+  intakeYear: number,
+  language: string,
+  admissionTrack = 'school',
+) {
   if (
-    !prefix[program] ||
+    !isStudyProgram(program) ||
     !Number.isInteger(intakeYear) ||
     intakeYear < 2000 ||
     intakeYear > 9998 ||
     !['kk', 'ru'].includes(language)
   )
     return '';
-  return `${prefix[program]}-${String(intakeYear).slice(-2)}${language === 'kk' ? 'А' : 'Б'}`;
+  return `${studyProgramPrefixes[program]}-${String(intakeYear).slice(-2)}${language === 'kk' ? 'А' : 'Б'}${admissionTrack === 'college' ? ' ТиПО' : ''}`;
 }
 
 export function assignmentOptions(

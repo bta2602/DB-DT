@@ -27,12 +27,12 @@ export async function repairLessons(db, { planOnly = false } = {}) {
   while (true) {
     const page = (
       await db.query(
-        "SELECT * FROM school_lessons WHERE academic_year=2026 AND semester=1 AND archived_at IS NULL AND status='scheduled' AND id>$1 ORDER BY id LIMIT 250",
+        "SELECT * FROM school_lessons WHERE academic_year=2026 AND semester=1 AND archived_at IS NULL AND status='scheduled' AND id>$1 ORDER BY id LIMIT 1000",
         [last],
       )
     ).rows;
     lessons.push(...page);
-    if (page.length < 250) break;
+    if (page.length < 1000) break;
     last = page.at(-1).id;
   }
   const rooms = await get(
@@ -190,33 +190,52 @@ export async function repairLessons(db, { planOnly = false } = {}) {
   };
   if (planOnly) return report;
   // Merge repeated controls in the same weekly cell. All work and files retain their IDs.
-  for (const old of surplus) {
-    await db.query(
-      `INSERT INTO school_grades(lesson_id,student_id,grade,status,version)
-     SELECT $2,student_id,grade,status,version FROM school_grades WHERE lesson_id=$1
-     ON CONFLICT(lesson_id,student_id) DO UPDATE SET
-       grade=CASE WHEN school_grades.status='graded' AND excluded.status='graded' THEN round((school_grades.grade+excluded.grade)::numeric/2)::int
-         WHEN excluded.status='graded' THEN excluded.grade ELSE school_grades.grade END,
-       status=CASE WHEN excluded.status='graded' OR school_grades.status='unmarked' THEN excluded.status ELSE school_grades.status END,
-       version=school_grades.version+1`,
-      [old.id, old.keeper],
-    );
-    await db.query(
-      'INSERT INTO school_attendance(lesson_id,student_id,status) SELECT $2,student_id,status FROM school_attendance WHERE lesson_id=$1 ON CONFLICT DO NOTHING',
-      [old.id, old.keeper],
-    );
-    await db.query(
-      'UPDATE school_assignments SET lesson_id=$2,version=version+1 WHERE lesson_id=$1',
-      [old.id, old.keeper],
-    );
-    await db.query(
-      'UPDATE school_lessons SET practice_id=$2,version=version+1 WHERE practice_id=$1',
-      [old.id, old.keeper],
-    );
-    await db.query('DELETE FROM school_grades WHERE lesson_id=$1', [old.id]);
-    await db.query('DELETE FROM school_attendance WHERE lesson_id=$1', [old.id]);
-    await db.query('DELETE FROM school_lessons WHERE id=$1', [old.id]);
-  }
+  await db.query('DROP INDEX IF EXISTS school_assignments_lesson');
+  await db.query('CREATE INDEX school_assignments_lesson ON school_assignments(lesson_id)');
+  await db.query(
+    `CREATE TEMP TABLE repair_merged(id text PRIMARY KEY, keeper text) ON COMMIT DROP`,
+  );
+  await db.query(
+    `INSERT INTO repair_merged SELECT id,keeper FROM jsonb_to_recordset($1::jsonb) x(id text,keeper text)`,
+    [JSON.stringify(surplus)],
+  );
+  await db.query(`CREATE TEMP TABLE repair_assignment_cells ON COMMIT DROP AS
+    SELECT DISTINCT coalesce(m.keeper,a.lesson_id) lesson_id FROM school_assignments a
+    LEFT JOIN repair_merged m ON m.id=a.lesson_id`);
+  await db.query('CREATE UNIQUE INDEX ON repair_assignment_cells(lesson_id)');
+  await db.query(`CREATE TEMP TABLE repair_transferred_marks ON COMMIT DROP AS
+    SELECT coalesce(m.keeper,g.lesson_id) lesson_id,g.student_id,round(avg(g.grade))::int grade
+    FROM school_grades g LEFT JOIN repair_merged m ON m.id=g.lesson_id
+    JOIN repair_assignment_cells a ON a.lesson_id=coalesce(m.keeper,g.lesson_id)
+    WHERE g.status='graded' GROUP BY 1,2`);
+  await db.query(`DELETE FROM school_grades g USING repair_assignment_cells a
+    WHERE g.lesson_id=a.lesson_id AND g.status IN ('graded','not_required')`);
+  await db.query(`INSERT INTO school_grades(lesson_id,student_id,grade,status,version)
+    SELECT m.keeper,g.student_id,g.grade,g.status,g.version FROM school_grades g JOIN repair_merged m ON m.id=g.lesson_id
+    WHERE g.status NOT IN ('graded','not_required') OR NOT EXISTS
+      (SELECT 1 FROM repair_assignment_cells a WHERE a.lesson_id=m.keeper)
+    ON CONFLICT(lesson_id,student_id) DO UPDATE SET
+    grade=CASE WHEN school_grades.status='graded' AND excluded.status='graded' THEN round((school_grades.grade+excluded.grade)::numeric/2)::int
+      WHEN excluded.status='graded' THEN excluded.grade ELSE school_grades.grade END,
+    status=CASE WHEN excluded.status='graded' OR school_grades.status='unmarked' THEN excluded.status ELSE school_grades.status END,
+    version=school_grades.version+1`);
+  await db.query(
+    `INSERT INTO school_attendance SELECT m.keeper,a.student_id,a.status FROM school_attendance a JOIN repair_merged m ON m.id=a.lesson_id ON CONFLICT DO NOTHING`,
+  );
+  await db.query(
+    `UPDATE school_assignments a SET lesson_id=m.keeper,version=a.version+1 FROM repair_merged m WHERE a.lesson_id=m.id`,
+  );
+  await db.query(
+    `UPDATE school_lessons l SET practice_id=m.keeper,version=l.version+1 FROM repair_merged m WHERE l.practice_id=m.id`,
+  );
+  await db.query(`DELETE FROM school_grades g USING repair_merged m WHERE g.lesson_id=m.id`);
+  await db.query(`DELETE FROM school_attendance a USING repair_merged m WHERE a.lesson_id=m.id`);
+  await db.query(`DELETE FROM school_lessons l USING repair_merged m WHERE l.id=m.id`);
+  // Release old slots together before placing the already checked replacements.
+  // Otherwise row-level overlap checks can see a slot awaiting its own move.
+  await db.query(`UPDATE school_lessons SET status='cancelled' WHERE id=ANY($1::text[])`, [
+    changes.filter((l) => !l.isNew && l.kind !== 'srsp').map((l) => l.id),
+  ]);
   for (let start = 0; start < changes.length; start += 500) {
     const chunk = changes.slice(start, start + 500);
     await db.query(
@@ -226,7 +245,7 @@ export async function repairLessons(db, { planOnly = false } = {}) {
      FROM jsonb_to_recordset($1::jsonb) AS x(id text,group_id text,subject_id text,teacher_id text,room_id text,
        starts_at text,ends_at text,kind text,note text,version int,attendance_version int,practice_id text,slot_id text)
      ON CONFLICT(id) DO UPDATE SET starts_at=EXCLUDED.starts_at,ends_at=EXCLUDED.ends_at,room_id=EXCLUDED.room_id,
-       slot_id=EXCLUDED.slot_id,practice_id=EXCLUDED.practice_id,version=school_lessons.version+1`,
+       slot_id=EXCLUDED.slot_id,practice_id=EXCLUDED.practice_id,status='scheduled',version=school_lessons.version+1`,
       [JSON.stringify(chunk)],
     );
   }

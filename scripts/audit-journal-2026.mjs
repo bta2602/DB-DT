@@ -66,6 +66,14 @@ export async function auditJournal(client) {
       (SELECT count(*) FROM marks WHERE week=15 AND filled) AS week_15_marks,
       (SELECT count(*) FROM roster r LEFT JOIN school_period_marks p ON (r.group_id,r.subject_id,r.student_id)=(p.group_id,p.subject_id,p.student_id)
         AND p.academic_year=2026 AND p.semester=1 WHERE p.rk1 IS NULL OR p.r1 IS NULL) AS missing_first_ratings,
+      (SELECT count(*) FROM (SELECT group_id,subject_id,student_id,avg(numeric_grade) mean
+        FROM marks WHERE week BETWEEN 1 AND 7 GROUP BY 1,2,3) m
+        JOIN school_period_marks p USING(group_id,subject_id,student_id)
+        WHERE p.academic_year=2026 AND p.semester=1 AND
+        p.r1 IS DISTINCT FROM (round((m.mean+p.rk1::numeric/100)/2,2)*100)::int) AS rating_mismatches,
+      (SELECT count(*) FROM school_grades g JOIN lessons l ON l.id=g.lesson_id
+        WHERE g.status IN ('graded','not_required') AND EXISTS
+        (SELECT 1 FROM school_assignments a WHERE a.lesson_id=l.id)) AS manual_assignment_marks,
       (SELECT count(*) FROM school_period_marks WHERE academic_year=2026 AND semester=1 AND
         (rk2 IS NOT NULL OR r2 IS NOT NULL OR exam_score IS NOT NULL)) AS excluded_final_marks,
       (SELECT count(*) FROM lessons WHERE kind='srsp' AND (practice_kind IS DISTINCT FROM 'practice' OR
@@ -103,6 +111,8 @@ export function verifyAudit(report) {
     'courses_without_average',
     'week_15_marks',
     'missing_first_ratings',
+    'rating_mismatches',
+    'manual_assignment_marks',
     'excluded_final_marks',
     'invalid_srsp',
     'off_plan_lessons',

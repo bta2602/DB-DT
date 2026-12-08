@@ -49,11 +49,39 @@ try {
       0,
       'Unexpected non-demo enrolment; review its evidence before generating grades.',
     );
+    const archiveFingerprint = async () =>
+      (
+        await db.query(`SELECT count(*)::text AS rows,
+        sum(hashtextextended(row_to_json(r)::text,0)::numeric)::text AS checksum
+        FROM school_archived_results r`)
+      ).rows[0];
+    const archiveBefore = await archiveFingerprint();
+    if (mode === '--apply') {
+      // Reuse the pre-repair backup only if every complete row still matches.
+      // Avoid duplicating the same backup on storage-constrained projects.
+      const backup = 'journal_backup_20261207';
+      for (const table of [
+        'school_lessons',
+        'school_grades',
+        'school_attendance',
+        'school_assignments',
+        'school_period_marks',
+      ]) {
+        const { rows } = await db.query(`SELECT count(*)::text n,
+          sum(hashtextextended(row_to_json(r)::text,0)::numeric)::text checksum FROM public.${table} r
+          UNION ALL SELECT count(*)::text,
+          sum(hashtextextended(row_to_json(r)::text,0)::numeric)::text checksum FROM ${backup}.${table} r`);
+        assert.deepEqual(rows[0], rows[1], 'Refresh backup before applying: ' + table);
+      }
+      console.log('Verified backup schema', backup);
+    }
     console.log('Course calendar', JSON.stringify(await repairLessons(db)));
     console.log('Course marks', JSON.stringify(await repairCurrentJournalMarks(db)));
     const report = await auditJournal(db);
     console.log('Journal verification', JSON.stringify(report));
     verifyAudit(report);
+    assert.deepEqual(await archiveFingerprint(), archiveBefore, 'Archived results changed');
+    console.log('Archived results preserved', archiveBefore.rows);
   }
   await db.query(mode === '--apply' ? 'COMMIT' : 'ROLLBACK');
   console.log(mode === '--apply' ? 'Committed.' : 'Read/verification complete.');

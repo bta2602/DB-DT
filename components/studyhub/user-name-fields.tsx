@@ -10,7 +10,7 @@ const fields = [
   { key: 'givenName', label: 'Имя', autocomplete: 'given-name', required: true },
   {
     key: 'patronymic',
-    label: 'Отчество (если есть)',
+    label: 'Отчество',
     autocomplete: 'additional-name',
     required: false,
   },
@@ -31,10 +31,12 @@ export function UserNameFields({
   user,
   errors = {},
   disabled = false,
+  optionalPatronymicHint = false,
 }: {
   user?: NameSource;
   errors?: Record<string, string>;
   disabled?: boolean;
+  optionalPatronymicHint?: boolean;
 }) {
   const { t } = useI18n();
   const prefix = useId();
@@ -45,9 +47,10 @@ export function UserNameFields({
       {fields.map(({ key, label, autocomplete, required }) => {
         const id = `${prefix}-${key}`;
         const error = errors[key];
+        const fieldLabel = key === 'patronymic' && optionalPatronymicHint ? 'Отчество (если есть)' : label;
         return (
           <div className="field auth-field" key={key}>
-            <label htmlFor={id}>{t(label)}</label>
+            <label htmlFor={id}>{t(fieldLabel)}</label>
             <input
               id={id}
               name={key}

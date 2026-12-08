@@ -2,10 +2,9 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { useI18n } from './preferences';
-import { Icon } from './shared';
 import styles from './compact-filters.module.css';
 
-export function CompactFilters({ summary, children }: { summary?: string; children: ReactNode }) {
+export function CompactFilters({ children }: { summary?: string; children: ReactNode }) {
   const { locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
@@ -18,12 +17,10 @@ export function CompactFilters({ summary, children }: { summary?: string; childr
         aria-controls={panelId}
         onClick={() => setExpanded(!expanded)}
       >
-        <Icon name="settings" className="sm" />
-        <span className={styles.label}>
-          <strong>{{ ru: 'Фильтры', kk: 'Сүзгілер', en: 'Filters' }[locale]}</strong>
-          {summary && <small>{summary}</small>}
-        </span>
-        <Icon name="down" className="sm" />
+        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+          <path d="M3 1.5 10 6 3 10.5Z" fill="currentColor" />
+        </svg>
+        <span>{{ ru: 'Фильтры', kk: 'Сүзгілер', en: 'Filters' }[locale]}</span>
       </button>
       <div id={panelId} className={styles.content}>
         {children}

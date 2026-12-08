@@ -21,7 +21,7 @@ const inbox = endpoint + '/inbox';
 const fields = {
   familyName: 'Фамилия',
   givenName: 'Имя',
-  patronymic: 'Отчество (если есть)',
+  patronymic: 'Отчество',
   birthDate: 'Дата рождения',
 } as const;
 const keys = Object.keys(fields) as (keyof IdentityValues)[];

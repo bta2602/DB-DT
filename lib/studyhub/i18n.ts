@@ -664,6 +664,7 @@ export const dictionary: Record<string, readonly [kk: string, en: string]> = {
   'Имя и фамилия': ['Аты-жөні', 'Full name'],
   Фамилия: ['Тегі', 'Last name'],
   Имя: ['Аты', 'First name'],
+  Отчество: ['Әкесінің аты', 'Patronymic'],
   'Отчество (если есть)': ['Әкесінің аты (бар болса)', 'Patronymic (if any)'],
   Название: ['Атауы', 'Name'],
   Почта: ['Пошта', 'Email'],

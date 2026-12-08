@@ -198,21 +198,6 @@ export function ProfileForm({ user }: { user: User }) {
         </p>
       )}
       <dl className={styles.details}>
-        {user.role === 'student' && (
-          <div>
-            <dt>{t('GPA по итоговым оценкам')}</dt>
-            <dd>
-              {gpa === null
-                ? '—'
-                : new Intl.NumberFormat(locale, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  }).format(gpa) + ' / 4'}
-              <br />
-              <small>{t('Все дисциплины имеют одинаковый вес')}</small>
-            </dd>
-          </div>
-        )}
         <div>
           <dt>{t('Фамилия')}</dt>
           <dd>{names.familyName || '—'}</dd>
@@ -222,7 +207,7 @@ export function ProfileForm({ user }: { user: User }) {
           <dd>{names.givenName || '—'}</dd>
         </div>
         <div>
-          <dt>{t('Отчество (если есть)')}</dt>
+          <dt>{t('Отчество')}</dt>
           <dd>{names.patronymic || '—'}</dd>
         </div>
         <div>
@@ -241,6 +226,19 @@ export function ProfileForm({ user }: { user: User }) {
           <dt>{t('Электронная почта')}</dt>
           <dd>{accountEmail ?? user.email}</dd>
         </div>
+        {user.role === 'student' && (
+          <div className={styles.email}>
+            <dt>{t('GPA по итоговым оценкам')}</dt>
+            <dd>
+              {gpa === null
+                ? '—'
+                : new Intl.NumberFormat(locale, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  }).format(gpa) + ' / 4'}
+            </dd>
+          </div>
+        )}
         {user.role === 'teacher' && (
           <>
             <div className={styles.email}>

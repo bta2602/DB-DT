@@ -126,6 +126,7 @@ export function NotificationCenter({
             type="button"
             className="nav-item"
             aria-label={bellLabel}
+            title={bellLabel}
             aria-haspopup="dialog"
             aria-expanded={open}
             onClick={openInbox}

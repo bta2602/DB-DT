@@ -181,7 +181,7 @@ export function AuthPage({
               aria-labelledby="auth-title"
               aria-busy={busy}
             >
-              {register && <UserNameFields errors={fields} disabled={busy} />}
+              {register && <UserNameFields errors={fields} disabled={busy} optionalPatronymicHint />}
               {register && (
                 <BirthDateField max={campusDate(now)} error={fields.birthDate} disabled={busy} />
               )}

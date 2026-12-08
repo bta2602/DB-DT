@@ -248,6 +248,17 @@ export function StudyHubApp({
         <div className="hub-navigation-header">
           <Brand />
           <button
+            type="button"
+            className="icon-btn hub-desktop-nav-toggle"
+            aria-label={t(sidebar.value ? 'Развернуть боковую панель' : 'Свернуть боковую панель')}
+            title={t(sidebar.value ? 'Развернуть боковую панель' : 'Свернуть боковую панель')}
+            aria-controls="main-navigation"
+            aria-expanded={!sidebar.value}
+            onClick={() => sidebar.setValue(!sidebar.value)}
+          >
+            <Icon name={sidebar.value ? 'chevron' : 'left'} className="sm" />
+          </button>
+          <button
             ref={mobileCloseButton}
             type="button"
             className="icon-btn mobile-menu hub-nav-close"
@@ -258,33 +269,37 @@ export function StudyHubApp({
           </button>
         </div>
         <nav className="nav-list" aria-label={t('Главная навигация')}>
-          {nav.map(([item, icon]) => (
-            <Link
-              key={item}
-              href={item === 'gradeTools' ? '/subjects?tools=grades' : '/' + item}
-              className={`nav-item ${activeNav === item ? 'active' : ''}`}
-              aria-current={activeNav === item ? 'page' : undefined}
-              onClick={() => setMenu(false)}
-            >
-              <span className="nav-icon">
-                <Icon name={icon} />
-              </span>
-              <span className="nav-title">
-                {item === 'overview'
-                  ? t('Обзор')
-                  : item === home && item !== 'schedule' && item !== 'welcome'
-                    ? shellLabels[locale].home
-                    : item === 'academic'
-                      ? campusLabels[locale].academic
-                      : t(titles[item])}
-              </span>
-              {item === 'review' && waiting > 0 && <span className="nav-count">{waiting}</span>}
-            </Link>
-          ))}
+          {nav.map(([item, icon]) => {
+            const label =
+              item === 'overview'
+                ? t('Обзор')
+                : item === home && item !== 'schedule' && item !== 'welcome'
+                  ? shellLabels[locale].home
+                  : item === 'academic'
+                    ? campusLabels[locale].academic
+                    : t(titles[item]);
+            return (
+              <Link
+                key={item}
+                href={item === 'gradeTools' ? '/subjects?tools=grades' : '/' + item}
+                className={`nav-item ${activeNav === item ? 'active' : ''}`}
+                aria-current={activeNav === item ? 'page' : undefined}
+                title={sidebar.value ? label : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <span className="nav-icon">
+                  <Icon name={icon} />
+                </span>
+                <span className="nav-title">{label}</span>
+                {item === 'review' && waiting > 0 && <span className="nav-count">{waiting}</span>}
+              </Link>
+            );
+          })}
           <button
             type="button"
             className="nav-item"
             aria-haspopup="dialog"
+            title={sidebar.value ? t('Мой профиль') : undefined}
             onClick={(event) => openAccount(event.currentTarget)}
           >
             <span className="nav-icon">
@@ -299,6 +314,8 @@ export function StudyHubApp({
           href="/support"
           className="campus-assistant-link"
           aria-current={activeNav === 'support' ? 'page' : undefined}
+          aria-label={sidebar.value ? `${t('Айна')} · ${t('ИИ-помощник')}` : undefined}
+          title={sidebar.value ? `${t('Айна')} · ${t('ИИ-помощник')}` : undefined}
           onClick={() => setMenu(false)}
         >
           <AinaMark size={32} />
@@ -311,7 +328,7 @@ export function StudyHubApp({
         <small className="campus-team-credit" lang="en">
           Developed by the DB-DT team for Astana International University
         </small>
-        <nav aria-label={t('Документы и контакты')} className={legalStyles.sidebarLink}>
+        <nav aria-label={t('Документы и контакты')} className={`${legalStyles.sidebarLink} hub-legal-links`}>
             <LegalLink page="privacy">{t('Правовая информация')}</LegalLink>
             <LegalLink page="contacts">{t('Контакты')}</LegalLink>
           </nav>
@@ -341,17 +358,6 @@ export function StudyHubApp({
             )}
           </div>
           <div className="top-actions">
-            <button
-              type="button"
-              className="icon-btn hub-desktop-nav-toggle"
-              aria-label={t(sidebar.value ? 'Развернуть боковую панель' : 'Свернуть боковую панель')}
-              title={t(sidebar.value ? 'Развернуть боковую панель' : 'Свернуть боковую панель')}
-              aria-controls="main-navigation"
-              aria-expanded={!sidebar.value}
-              onClick={() => sidebar.setValue(!sidebar.value)}
-            >
-              <Icon name="menu" />
-            </button>
             <PreferenceControls />
             <NotificationCenter key={user.id} sidebar={notificationSlot} onNavigate={() => setMenu(false)} />
             <button

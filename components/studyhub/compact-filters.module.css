@@ -4,40 +4,38 @@
 
 .toggle {
   grid-column: 1 / -1;
-  display: flex;
+  justify-self: start;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--touch-target);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-input);
-  color: var(--ink);
+  gap: 6px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--campus-accent);
   background: transparent;
   font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
   text-align: start;
+  cursor: pointer;
 }
-.label {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  gap: 0.125rem;
-  overflow-wrap: anywhere;
-}
-.label strong {
-  font-size: var(--text-sm);
-}
-.label small {
-  color: var(--muted);
-  font-size: var(--text-xs);
+.toggle:focus-visible {
+  outline: 2px solid var(--campus-accent);
+  outline-offset: 2px;
 }
 .toggle svg {
   flex: none;
-  color: var(--green);
+  transition: transform 140ms ease;
 }
-.toggle[aria-expanded='true'] > svg:last-child {
-  transform: rotate(180deg);
+.toggle[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
 }
 .toggle[aria-expanded='false'] + .content {
   display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toggle svg {
+    transition: none;
+  }
 }
